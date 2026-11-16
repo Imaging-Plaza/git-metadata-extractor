@@ -33,6 +33,9 @@ class ExtractionRunModel(BaseModel):
     prov_startedAtTime: datetime | None = Field(
         None, alias="prov:startedAtTime", description="Started At"
     )
+    prov_used: list[str] | None = Field(
+        None, alias="prov:used", description="Used Snapshot"
+    )
     pulse_extractedBy: str | None = Field(
         None, alias="pulse:extractedBy", description="Extracted By"
     )

@@ -48,6 +48,10 @@ from git_metadata_extractor.pipeline.stages.canonical_projection import (
     organization_ror,
     profile_iri,
 )
+from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
+    observed_snapshot_lineage,
+    snapshot_lineage,
+)
 from git_metadata_extractor.pipeline.stages.source_attribution import split_by_source
 from git_metadata_extractor.providers.sources_service import (
     current_source_mode,
@@ -128,9 +132,12 @@ def source_snapshot(platform: str) -> dict[str, Any] | None:
     """The `pulse:SourceSnapshot` an output `prov:used`, when there is one."""
     if current_source_mode() == "snapshot":
         slug = platform.removeprefix("pulse:").lower()
-        snapshot = next((item for item in current_source_snapshots() if item.source == slug), None)
+        candidates = [item for item in current_source_snapshots() if item.source == slug]
+        snapshot = candidates[0] if len(candidates) == 1 else None
         if platform not in _INDEX_BACKED or snapshot is None:
             return None
+        if snapshot.catalog_id or snapshot.upstream:
+            return {**snapshot_lineage(snapshot)[0], "pulse:platform": platform}
         identity = sha256(snapshot.model_dump_json().encode()).hexdigest()
         return {
             "@id": source_snapshot_iri(platform, identity),
@@ -628,6 +635,7 @@ def project_raw(
     minted: dict[str, dict[str, Any]] = {}
     outputs: dict[str, dict[str, Any]] = {}
     snapshots: dict[str, dict[str, Any]] = {}
+    snapshots.update({node["@id"]: node for node in observed_snapshot_lineage()})
     skipped: dict[str, int] = {}
 
     for node in nodes:

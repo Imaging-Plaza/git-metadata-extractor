@@ -44,7 +44,12 @@
       "@type": "xsd:dateTime"
     },
     "prov:used": {
-      "@type": "@id"
+      "@type": "@id",
+      "@container": "@set"
+    },
+    "prov:wasDerivedFrom": {
+      "@type": "@id",
+      "@container": "@set"
     },
     "prov:wasGeneratedBy": {
       "@type": "@id"
@@ -334,6 +339,10 @@
     },
     "pulse:xetObjectCount": {
       "@type": "xsd:integer"
+    },
+    "schema:additionalProperty": {
+      "@type": "@id",
+      "@container": "@set"
     },
     "schema:author": {
       "@type": "@id",

@@ -61,6 +61,7 @@ from git_metadata_extractor.providers.detection.models import GitHubURLClassific
 from git_metadata_extractor.providers.sources_service import (
     current_source_gaps,
     current_source_mode,
+    current_source_snapshots,
     current_sources_fingerprint,
     sources_scope,
 )
@@ -235,6 +236,9 @@ async def _execute(  # noqa: C901, PLR0912, PLR0913, PLR0915 - preserve relocate
     pipeline_cache_enabled = (
         pipeline_cache is not None and settings.is_pipeline_cache_enabled()
         and not current_source_gaps()
+        # Remote objects cannot all be validated before an agent chooses one.
+        # Their mutable HTTP identity is checked at query time instead.
+        and not (current_source_mode() == "snapshot" and resolved_runtime.value != "rule_based")
     )
     pipeline_cache_key: str | None = None
     if pipeline_cache_enabled:
@@ -526,6 +530,7 @@ async def _execute(  # noqa: C901, PLR0912, PLR0913, PLR0915 - preserve relocate
         pipeline_cache is not None
         and pipeline_cache_key is not None
         and not current_source_gaps()
+        and not any(item.catalog_id for item in current_source_snapshots())
         and not _has_degraded_contributor_coverage(gathered_context)
         and not any(
             result.stats.get("unavailable_providers")

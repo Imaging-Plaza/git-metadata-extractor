@@ -81,5 +81,16 @@ Suggested branch/commit per patch:
 | 07 | `feat/source-platform-enumerations` | `feat(enumerations): add the five indexed sources that had no platform term` |
 | 08 | `feat/source-snapshot` | `feat(shapes): let an ExtractionOutput name the source version it read` |
 
+### Snapshot lineage (patch 10)
+
+`10-snapshot-upstream-lineage.patch` extends the current pinned shapes so an
+extraction run can `prov:used` multiple `pulse:SourceSnapshot` nodes, and each
+Rete materialization can `prov:wasDerivedFrom` its original `prov:Entity` export.
+`schema:additionalProperty` links bounded metadata assertions represented as
+`schema:PropertyValue` nodes. These distinguish the Rete format/engine and HTTP
+validators from original dataset versions/dates and the evidence for them.
+No original version is inferred from an object upload or conversion timestamp.
+Generated Pydantic models/context and RDF/SHACL regression tests cover the change.
+
 Delete the patch file once its commit is merged. An empty `ontology/patches/`
 means the submodule pin alone describes the ontology, which is the goal.

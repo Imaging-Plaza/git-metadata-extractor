@@ -33,6 +33,17 @@ when adding caches; individual LLM verdict caching is disabled in snapshot mode
 until historical snapshot observations can be replayed. Missing or conflicting
 dataset identity must prevent caching an extraction as a complete result.
 
+The scholarly catalog tools (`list/inspect/search/query_scholar_snapshot(s)`)
+also expose the imported remote Rete inventory to snapshot-mode LLM agents and
+hybrid refiners. Sources owns `config/scholar-snapshots.json` and its upstream
+metadata; GME uses only authenticated HTTP. Discovery is not record-use evidence.
+Actual queries carry both the observed Rete file identity and original upstream
+dataset/export metadata. Preserve the `ExtractionRun prov:used SourceSnapshot
+prov:wasDerivedFrom prov:Entity` chain, keeping export dates, rebuild timestamps
+and HTTP Last-Modified separate. Remote artifact queries are never pipeline
+cached without revalidating their identities; snapshot LLM/hybrid lookup bypasses
+that cache. See `docs/snapshot-sources.md` and ontology patch 10.
+
 ## What this tool is
 
 A FastAPI service that turns a GitHub URL (repository / user / org) into

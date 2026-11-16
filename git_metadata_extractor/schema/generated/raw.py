@@ -702,8 +702,14 @@ class SourceSnapshotModel(BaseModel):
     prov_generatedAtTime: datetime | None = Field(
         None, alias="prov:generatedAtTime", description="Generated At"
     )
+    prov_wasDerivedFrom: list[str] | None = Field(
+        None, alias="prov:wasDerivedFrom", description="Derived From"
+    )
     pulse_platform: Platform | None = Field(
         None, alias="pulse:platform", description="Platform"
+    )
+    schema_additionalProperty: list[str] | None = Field(
+        None, alias="schema:additionalProperty", description="Snapshot Metadata"
     )
     schema_name: str | None = Field(None, alias="schema:name", description="Name")
     schema_softwareVersion: str | None = Field(

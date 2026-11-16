@@ -26,6 +26,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
+from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
+    observed_snapshot_lineage,
+)
 from git_metadata_extractor.schema.generated.provenance import (
     ExtractionRunModel,
     SoftwareAgentModel,
@@ -71,15 +74,20 @@ def build_extraction_run(  # noqa: PLR0913 — one keyword per recorded fact
     finished, which is the last thing that happens to it.
     """
     finished = ended_at or datetime.now(timezone.utc)
+    snapshots = observed_snapshot_lineage()
+    used = [node["@id"] for node in snapshots if node.get("@type") == "pulse:SourceSnapshot"]
     model = ExtractionRunModel(
         **{
             "prov:startedAtTime": started_at,
             "prov:endedAtTime": finished,
             "pulse:extractedBy": SOFTWARE_AGENT_IRI,
             "pulse:extractionSeed": [seed for seed in seeds if seed],
+            **({"prov:used": used} if used else {}),
         },
     )
     payload = model.model_dump(by_alias=True, exclude_none=True, mode="json")
+    if used:
+        payload["prov:used"] = [{"@id": iri} for iri in used]
     run = {
         "@id": run_iri(run_id),
         "@type": "pulse:ExtractionRun",
@@ -94,6 +102,7 @@ def build_extraction_run(  # noqa: PLR0913 — one keyword per recorded fact
         "@graph": [
             run,
             software_agent(name=package_name, version=package_version),
+            *snapshots,
         ],
     }
 

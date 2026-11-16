@@ -163,16 +163,16 @@ def test_snapshot_absent_from_prepared_manifest_disables_cache_and_attribution(a
 def test_conflicting_worker_response_cannot_restore_snapshot_attribution(monkeypatch):
     comparing = threading.Event()
     release = threading.Event()
-    original_equal = SnapshotDescriptor.__eq__
+    original_key = SnapshotDescriptor.identity_key
     descriptor = {"source": "ror", "id": "ror-fixture", "version": "v1"}
 
-    def compare(self, other):
-        if self.version == "v1" and isinstance(other, SnapshotDescriptor) and other.version == "v1":
+    def identity_key(self):
+        if self.version == "v1":
             comparing.set()
             assert release.wait(timeout=5)
-        return original_equal(self, other)
+        return original_key(self)
 
-    monkeypatch.setattr(SnapshotDescriptor, "__eq__", compare)
+    monkeypatch.setattr(SnapshotDescriptor, "identity_key", identity_key)
 
     def respond(request):
         if request.url.path.endswith("manifest"):

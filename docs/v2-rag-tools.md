@@ -7,6 +7,35 @@ extractor retains the agent tool interfaces. Configure `SOURCES_API_URL` and
 [cross-repo contract](cross-repo-contract.md). Index-specific settings below
 belong to sources unless they start with an extractor `V2_*` tool flag.
 
+## Scholar snapshots
+
+With `source_mode=snapshot`, agents also receive the `scholar.snapshots`
+tool component whenever `providers.sources` is configured. This uses the
+authenticated sources `/v2/scholar-snapshots/*` API; GME never imports Rete,
+opens a snapshot file, or accepts an arbitrary dataset URL from the model.
+
+| Tool | Purpose and bounds |
+|---|---|
+| `list_scholar_snapshots` | Discover catalog summaries, optionally filtered by dataset; 20 entries per page by default, at most 200. |
+| `inspect_scholar_snapshot` | Read a catalog entry and its data card before constructing a query; schema inspection may return unsupported. |
+| `search_scholar_snapshot` | Search terms in one catalog entry with `prefix` or `contains`; at most 100 results. |
+| `query_scholar_snapshot` | Send a read-only SPARQL `SELECT` to sources for one catalog entry; at most 100 rows. Sources enforces query safety and resource limits. |
+
+These tools are defaults for repository, person, organization, article,
+membership, contribution, context summary and context scout agents. Hybrid
+person, organization and repository refiners and the organization resolver
+also receive them. The membership hybrid refiner remains a role normalizer
+without retrieval tools. Direct mode does not register these tools, and the
+client rejects snapshot invocations in direct mode.
+
+Discovery does not mark datasets as queried. Successful search/query results
+include the actual snapshot descriptors and feed the extraction's scoped
+provenance. The existing observation wrapper records query arguments and
+retrieved values; `list_source_evidence` and `cite_source` remain available
+through the LLM runtime, without duplicate tool registration. Cite values
+copied from successful results, and keep original dataset/export versions
+distinct from the Rete artifact's build date and observed identity.
+
 
 LLM agents in the v2 pipeline can query several Qdrant-backed indices on
 demand: Infoscience, ETH Research Collection, HuggingFace Hub, OpenAlex,

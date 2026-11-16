@@ -26,6 +26,7 @@ from pydantic import (
 
 from git_metadata_extractor.models import DataModel
 from git_metadata_extractor.providers.base import ProviderError, ProviderNotFoundError
+from git_metadata_extractor.providers.snapshot_metadata import SnapshotDescriptor
 
 IndexName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$", max_length=100)]
 _INDEX = TypeAdapter(IndexName)
@@ -34,12 +35,6 @@ MAX_TIMEOUT_SECONDS = 300
 MAX_VERSION_LENGTH = 100
 _backend: ContextVar[str | None] = ContextVar("sources_backend", default=None)
 _scope: ContextVar[dict | None] = ContextVar("sources_run", default=None)
-
-
-class SnapshotDescriptor(DataModel):
-    source: IndexName
-    id: str = Field(min_length=1, max_length=512)
-    version: str = Field(min_length=1, max_length=512)
 
 
 class _SnapshotAvailability(SnapshotDescriptor):
@@ -173,6 +168,10 @@ class SourceOperationResult(DataModel):
     service_version: str | None = None
 
 
+class ScholarOperationResult(SourceOperationResult):
+    snapshots: list[SnapshotDescriptor] = Field(default_factory=list)
+
+
 class SourceRetrievalResult(DataModel):
     status: str
     data: dict[str, JsonValue] | list[dict[str, JsonValue]] | None = None
@@ -252,12 +251,19 @@ class SourcesClient:
         # conflict marking and attribution must be one atomic observation.
         with state["metadata_lock"]:
             for snapshot in snapshots:
-                source = snapshot.source
+                source = snapshot.catalog_id or snapshot.source
                 if source in state["snapshot_conflicts"]:
                     continue
                 previous = state["snapshots"].get(source)
                 expected = state["expected_snapshots"]
-                if (previous is not None and previous != snapshot) or (expected is not None and expected.get(source) != snapshot):
+                expected_item = expected.get(source) if expected is not None else None
+                changed = previous is not None and previous.identity_key() != snapshot.identity_key()
+                # The local manifest covers configured local adapters. Remote
+                # catalog tools validate their selected HTTP object per operation.
+                unexpected = not snapshot.catalog_id and expected is not None and (
+                    expected_item is None or expected_item.identity_key() != snapshot.identity_key()
+                )
+                if changed or unexpected:
                     state["snapshots"].pop(source, None)
                     state["snapshot_conflicts"].add(source)
                     record_source_gap(f"Snapshot identity changed during extraction: {source}")
@@ -342,6 +348,34 @@ class SourcesClient:
         self._observe_version(parsed.service_version)
         self._observe_snapshots(parsed.snapshots)
         return SourceOperationResult(status="ok", **parsed.model_dump(exclude={"snapshots"}))
+
+    async def scholar_operation(self, name: Literal["list", "inspect", "search", "query"], payload: dict) -> ScholarOperationResult:
+        """Read catalog entries or bounded scholarly snapshots through sources only."""
+        name = TypeAdapter(Literal["list", "inspect", "search", "query"]).validate_python(name)
+        if self.source_mode != "snapshot":
+            return ScholarOperationResult(status="unsupported", error="Scholar snapshot tools require source_mode=snapshot")
+        response = await self._request("POST", f"v2/scholar-snapshots/{name}", json=payload)
+        if isinstance(response, SourceResult):
+            return ScholarOperationResult(status=response.status, error=response.error)
+        try:
+            parsed = _OperationResponse.model_validate_json(response.content)
+            if name in {"search", "query"}:
+                self._require_snapshots(parsed.snapshots)
+        except ValueError:
+            record_source_gap(f"Scholar snapshot operation returned an invalid response: {name}")
+            return ScholarOperationResult(status="invalid_response", error="Sources response violates the scholar snapshot contract")
+        if name in {"search", "query"} and (
+            len(parsed.snapshots) != 1 or parsed.snapshots[0].catalog_id != payload.get("catalog_id")
+        ):
+            message = "Scholar response does not identify the requested catalog entry"
+            record_source_gap(message)
+            return ScholarOperationResult(status="invalid_response", error=message)
+        self._observe_version(parsed.service_version)
+        if name in {"search", "query"}:
+            self._observe_snapshots(parsed.snapshots)
+        else:
+            parsed.snapshots = []
+        return ScholarOperationResult(status="ok", **parsed.model_dump())
 
     async def retrieve(self, provider: str, method: str, payload: dict) -> SourceRetrievalResult:
         provider, method = _INDEX.validate_python(provider), _INDEX.validate_python(method)

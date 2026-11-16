@@ -10,6 +10,9 @@ from git_metadata_extractor.agents.llm.agent_tools.github_repository import (
     RepositoryToolOptions,
     make_repository_tool,
 )
+from git_metadata_extractor.agents.llm.agent_tools.scholar_snapshots import (
+    make_scholar_tools,
+)
 from git_metadata_extractor.agents.llm.agent_tools.selenium_fetch import (
     make_fetch_link_content_tool,
 )
@@ -38,6 +41,7 @@ def _identity(ctx, _options):
 
 def default_tool_catalog() -> ToolCatalog:
     catalog = ToolCatalog()
+    catalog.register("scholar.snapshots", make_scholar_tools, version="1", requires=("sources",))
     catalog.register("sources.search", make_sources_search_tool, version="1", requires=("sources",))
     catalog.register("sources.manifest", make_sources_manifest_tool, version="1", requires=("sources",))
     catalog.register_bundle("sources.remote", ["sources.manifest", "sources.search"])
@@ -281,5 +285,5 @@ def default_tool_catalog() -> ToolCatalog:
         ],
     )
     for role, defaults in catalog.defaults.items():
-        catalog.set_defaults(role, [*defaults, "sources.remote"])
+        catalog.set_defaults(role, [*defaults, "sources.remote", "scholar.snapshots"])
     return catalog

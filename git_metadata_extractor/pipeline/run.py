@@ -1194,11 +1194,20 @@ def _merge_into_meta_graph(
     meta_graph: str,
     nodes: list[dict[str, Any]],
 ) -> None:
-    """Append `nodes` to the document's meta graph, creating it if absent."""
+    """Merge metadata by IRI, retaining fields already emitted by projection."""
     entries = document.setdefault("@graph", [])
     for entry in entries:
         if isinstance(entry, dict) and entry.get("@id") == meta_graph:
-            entry.setdefault("@graph", []).extend(nodes)
+            graph = entry.setdefault("@graph", [])
+            existing = {node.get("@id"): node for node in graph if node.get("@id")}
+            for node in nodes:
+                identifier = node.get("@id")
+                if identifier and identifier in existing:
+                    existing[identifier].update(node)
+                else:
+                    graph.append(node)
+                    if identifier:
+                        existing[identifier] = node
             return
     entries.append({"@id": meta_graph, "@graph": list(nodes)})
 

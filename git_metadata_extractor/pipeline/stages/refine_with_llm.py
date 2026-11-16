@@ -30,6 +30,9 @@ from pydantic import Field
 from git_metadata_extractor.agents.llm.agent_tools.graph_neighbors import (
     make_get_entity_neighbors_tool,
 )
+from git_metadata_extractor.agents.llm.agent_tools.scholar_snapshots import (
+    make_scholar_snapshot_tools,
+)
 from git_metadata_extractor.agents.llm.refiners import (
     MembershipRefinerAgent,
     MembershipRefinerInput,
@@ -358,7 +361,7 @@ async def _refine_org(
     organization: dict[str, Any],
     refiner: OrganizationRefinerAgent,
     repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
+    tools: list[Any],
     semaphore: asyncio.Semaphore,
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
     async with semaphore:
@@ -368,7 +371,7 @@ async def _refine_org(
                     entity=deepcopy(organization),
                     repo_context_summary=repo_context_summary,
                 ),
-                tools=[neighbors_tool],
+                tools=tools,
             ),
             entity=organization,
             type_label="organization",
@@ -380,7 +383,7 @@ async def _refine_repo(
     repository: dict[str, Any],
     refiner: RepositoryRefinerAgent,
     repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
+    tools: list[Any],
     semaphore: asyncio.Semaphore,
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
     async with semaphore:
@@ -390,7 +393,7 @@ async def _refine_repo(
                     entity=deepcopy(repository),
                     repo_context_summary=repo_context_summary,
                 ),
-                tools=[neighbors_tool],
+                tools=tools,
             ),
             entity=repository,
             type_label="repository",
@@ -402,7 +405,7 @@ async def _refine_person(
     person: dict[str, Any],
     refiner: PersonRefinerAgent,
     repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
+    tools: list[Any],
     semaphore: asyncio.Semaphore,
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
     async with semaphore:
@@ -412,7 +415,7 @@ async def _refine_person(
                     entity=deepcopy(person),
                     repo_context_summary=repo_context_summary,
                 ),
-                tools=[neighbors_tool],
+                tools=tools,
             ),
             entity=person,
             type_label="person",
@@ -1550,6 +1553,7 @@ async def _run_org_resolver_pass(
         tools.append(make_github_organization_metadata_tool(providers.github))
     if getattr(providers, "sources", None) is not None:
         tools.append(make_search_snsf_grants_tool(SnsfGrantsProvider(client=providers.sources)))
+        tools.extend(make_scholar_snapshot_tools(providers.sources))
 
     if not tools:
         return (
@@ -2279,6 +2283,7 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
         contributions=reconciled.contributions,
     )
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
+    refiner_tools = [neighbors_tool, *make_scholar_snapshot_tools(getattr(providers, "sources", None))]
 
     org_name_index = {
         org["id"]: org.get("schema:name", "")
@@ -2296,7 +2301,7 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
                 organization=organization,
                 refiner=org_refiner,
                 repo_context_summary=repo_context_summary,
-                neighbors_tool=neighbors_tool,
+                tools=refiner_tools,
                 semaphore=semaphore,
             ),
         )
@@ -2308,7 +2313,7 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
                 repository=repository,
                 refiner=repo_refiner,
                 repo_context_summary=repo_context_summary_for_repo,
-                neighbors_tool=neighbors_tool,
+                tools=refiner_tools,
                 semaphore=semaphore,
             ),
         )
@@ -2320,7 +2325,7 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
                 person=person,
                 refiner=person_refiner,
                 repo_context_summary=repo_context_summary,
-                neighbors_tool=neighbors_tool,
+                tools=refiner_tools,
                 semaphore=semaphore,
             ),
         )
