@@ -50,7 +50,10 @@ def snapshot_factory(monkeypatch):
     return runtime.build_provider_resources
 
 
-def test_snapshot_factory_ignores_direct_overrides_and_owns_isolated_clients(snapshot_factory):
+def test_snapshot_factory_ignores_direct_overrides_and_owns_isolated_clients(snapshot_factory, monkeypatch):
+    # This case checks every adapter; developer configuration may disable some.
+    for registration in runtime.RAG_PROVIDERS:
+        monkeypatch.setenv(registration.env_var, "true")
     direct_ror = MockRORProvider()
     state = SimpleNamespace(v2_ror_provider=direct_ror)
     first = snapshot_factory(state, use_mock=True, source_mode="snapshot")
