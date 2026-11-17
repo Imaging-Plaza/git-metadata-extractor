@@ -44,6 +44,13 @@ and HTTP Last-Modified separate. Remote artifact queries are never pipeline
 cached without revalidating their identities; snapshot LLM/hybrid lookup bypasses
 that cache. See `docs/snapshot-sources.md` and ontology patch 10.
 
+Refiner entrypoints use `agents/llm/refiners/input_budget.py` to bound initial
+evidence, tool returns and accumulated model history. Keep identities and source
+descriptors complete, mark evidence selection explicitly, and observe provider
+results before selecting what the model sees. New refiners must use
+`run_refiner_prompt`; see `docs/v2-pipeline.md` for the `V2_REFINER_*` controls.
+Source query caching/concurrency belongs to sources, not the extractor.
+
 ## What this tool is
 
 A FastAPI service that turns a GitHub URL (repository / user / org) into

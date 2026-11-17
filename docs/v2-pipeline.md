@@ -169,6 +169,57 @@ languages; `pulse:language` is reserved for natural language.
 
 It reports violations as `result.warnings` instead of rejecting the graph, so conformance is the *upstream* stages' job. Four common violations are fixed deterministically rather than left to the gate: `pulse:ownedBy` IRI shape (`infer_owners`), redundant `pulse:ror` on ROR-identified orgs (`build_jsonld_output`), inverted Membership dates (both membership agents), and non-Person `schema:author` refs (`validate_author_classes`). If you add a shape, add the fix upstream — a red gate does not stop a response.
 
+### Refiner input budgets
+
+All hybrid refiner and affiliation/parent-resolver calls select bounded evidence
+before sending a prompt. Entity refiners retain the target identity, UUID, source
+tags, existing patchable values and descriptive facts; full gathered context and
+relationship lists are omitted. The neighbor tool remains available for related
+entities. Oversized text uses verbatim prefixes and record lists retain complete
+selected identifiers. `input_selection` explicitly marks incomplete evidence;
+absence from that selection must not be interpreted as a negative finding.
+These selections do not modify pipeline entities or recorded source observations.
+
+The budget counts serialized UTF-8 bytes, a conservative text-token upper bound
+for byte-fallback/BPE tokenizers including the deployed GPT-OSS model. It does
+not estimate tokens as characters divided by four. System instructions, output
+and tool schemas, and message history are included. Each model request (including
+tool rounds and retries) checks the history, with separate protocol and output
+reserves. Tool results are bounded after observation, preserving observed snapshot
+and upstream descriptors; source evidence/citations still refer to the original
+observation. Required identities that cannot fit produce an explicit refiner
+failure instead of a truncated identifier or fabricated evidence.
+
+| Environment variable | Default | Meaning |
+|---|---:|---|
+| `V2_REFINER_CONTEXT_TOKENS` | 131072 | Configured model context window |
+| `V2_REFINER_INPUT_TOKENS` | 64000 | Conservative full request input ceiling |
+| `V2_REFINER_OUTPUT_TOKENS` | 8192 | Reserved and enforced maximum output tokens |
+| `V2_REFINER_PROTOCOL_TOKENS` | 8192 | Reserve for provider framing and additional instructions |
+| `V2_REFINER_PROMPT_BYTES` | 24000 | Initial user prompt ceiling, further reduced for fixed scaffolding |
+| `V2_REFINER_TOOL_BYTES` | 8000 | Serialized result ceiling per tool call |
+
+Configure the context and input ceilings together when selecting a smaller model;
+input plus output must fit the context window. No window is inferred from a model
+name. The conservative byte bound applies to the tokenizer family above; other
+tokenizer families require a verified bound before deployment. Selection can omit
+relevant evidence beyond the retained prefixes/records, and accumulated reasoning
+or indispensable evidence can still exhaust the budget; such failures are reported
+by the existing refiner stage. This prevents oversized requests, not provider
+latency or all extraction timeouts.
+
+In a live SciPy snapshot-mode comparison on 17 November 2026, the old
+repository refiner was rejected for 299,426 input tokens against a 131,072-token
+window. The bounded refiner completed successfully with 2,752 input tokens and
+297 output tokens. Full extraction took 488.8 seconds before and 463.7 seconds
+after in that single matched pair; both canonical and substrate graphs passed
+SHACL. This verifies the oversized-prompt fix, not a general latency guarantee.
+The hybrid graphs were not semantically identical: the new run omitted a
+Quansight affiliation and selected a broad computer-engineering discipline.
+Those decisions need accuracy review; schema conformance alone does not validate
+them. The retained comparison is in
+`data/benchmarks/snapshot-performance-20261117/live/`.
+
 ---
 
 ## Load-bearing assumptions

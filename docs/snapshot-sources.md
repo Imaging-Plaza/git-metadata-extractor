@@ -163,3 +163,23 @@ The ontology extension is tracked in
 `ontology/patches/10-snapshot-upstream-lineage.patch`. Generated models and
 context allow `prov:used` on the run and derivation/metadata links on snapshots;
 the canonical entity shapes are unchanged.
+
+## Performance controls
+
+The sources service coalesces identical local snapshot requests and caches
+successful results against observed file identity and query configuration.
+Cached envelopes retain both snapshot and original-source provenance. Bounded
+per-source and global process limits have separate queue and execution
+deadlines; overload or a failed query remains an explicit error.
+
+ROR and Infoscience queries select matching IDs before bounded hydration,
+preserving substring matching. Linux-backed storage can reduce Docker Desktop
+file-access overhead. Settings and measured 2/4/8-slot comparisons live in the
+independent sources checkout's `docs/snapshot-performance.md`; these controls
+apply to mapped local snapshots, not generic remote scholar queries.
+
+Hybrid refiners also bound their initial evidence, tool results and cumulative
+history. This prevents oversized repository graphs from exhausting the model
+window. Selection is explicit and may omit evidence; it is not a reason to
+interpret omitted records as absent. See [refiner input budgets](v2-pipeline.md)
+for configuration and limits.

@@ -355,6 +355,15 @@ class V2LLMRuntime:
         run_started_at = perf_counter()
 
         try:
+            from git_metadata_extractor.agents.llm.refiners.input_budget import (  # noqa: PLC0415
+                active_budget,
+                prepare_tools_and_history,
+            )
+
+            budget = active_budget.get()
+            tools, agent_options = prepare_tools_and_history(
+                budget=budget, output_type=resolved_output_type, tools=tools,
+            )
             model = create_pydantic_ai_model(config)
             retries = config.get("max_retries")
             retry_count = retries if isinstance(retries, int) and retries > 0 else 1
@@ -364,10 +373,16 @@ class V2LLMRuntime:
                 system_prompt=system_prompt,
                 retries=retry_count,
                 tools=tools or [],
+                **agent_options,
             )
             run_kwargs: dict[str, Any] = {}
             run_parameters = inspect.signature(agent.run).parameters
             model_parameters = dict(get_model_parameters(config))
+            if budget is not None:
+                model_parameters["max_tokens"] = min(
+                    model_parameters.get("max_tokens") or budget.output_tokens,
+                    budget.output_tokens,
+                )
             timeout = config.get("timeout")
             if isinstance(timeout, (int, float)) and timeout > 0:
                 model_parameters["timeout"] = float(timeout)
