@@ -21,6 +21,65 @@ The bounded citation evidence probe checks root `CITATION.cff` files separately:
 as scholarly article requirements. Missing root files do not imply missing
 citations elsewhere; the semantic spot review also checks saved README evidence.
 
+## Completed local run: 2026-11-17 to 2026-11-18
+
+All **200 planned attempts** finished, one per repository and runtime, without
+retries. The run lasted from 22:49:49 to 02:52:22 UTC. GitHub collection was
+live; scholarly providers used strict snapshot mode. Matrix verification found
+100 unique repositories, exactly one start per case/runtime pair, 180 unique
+completed run IDs, and no pipeline-cache hits.
+
+| Runtime | Completed | Timed out | Successful median | Successful p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Rule-based | 100/100 | 0 | 180.1 s | 250.1 s |
+| Hybrid | 80/100 | 20 | 343.0 s | 520.7 s |
+
+Timeouts used the 600-second deadline and are excluded from successful latency
+statistics. Among the 80 completed pairs, the median per-case hybrid/rule-based
+ratio was 2.1 and the median additional elapsed time was 153.1 seconds. These
+are observations from one repetition, not a causal speedup measurement. Shared
+source caches warmed across the run; a host-launcher restart preserved active
+Docker results but required a source-service restart, resetting its cache.
+
+All 180 completed canonical and substrate graphs passed offline SHACL checks.
+All 525 recorded run-to-snapshot-to-upstream chains resolved, and all 540
+repository-identity fact checks on completed outputs matched. These checks do
+not establish factual correctness or completeness. In particular:
+
+- Nine outputs contain explicit identity collisions. Hybrid can duplicate
+  organizations with the same ROR or GitHub identity; CRAN is represented as
+  both organization and person in both modes.
+- Intermediate validation excluded 59 hybrid Person records for identifier
+  formatting: 27 bare GitHub handles in URL fields and 32 doubled ORCID URL
+  prefixes. The 1,596 excluded organization records were identifier-free UUID
+  stubs; none was a ROR-identified organization.
+- Citation enrichment remains incomplete. The supplemental audit of all 32
+  saved CFF files distinguishes preferred articles, optional references and
+  ambiguous identifiers. None of the 16 rule-based or 12 completed-hybrid
+  preferred-article opportunities had a matching article entity. Their root
+  citation links were retained in 13/16 and 9/12 cases respectively. README
+  review found additional omissions. Missing article descriptions and missing
+  citation links are different findings.
+- Linux produces 27 people and 25 contributions in both modes, but explicitly
+  reports incomplete recent-commit sampling. Its primary language is absent.
+  These counts are not lifetime contributor coverage.
+- Both Go runs retain two DOI-derived retrieval-source URIs with unescaped
+  angle brackets. They are provenance records, not article assertions about
+  Go. Their encoding needs correction even though the SHACL checks pass.
+
+The immutable GME image was built for application revision `c8af28f`; sources
+was pinned to `5b5a68d1d5b0b03f4639594f08661fc2f05e27ee`. Exact image IDs,
+input hashes, storage identities, recovery details and failed cases remain in
+`data/benchmarks/sources-100-20261117/`. The local `analysis/overview.md` links
+the structural, timing, diagnostic, citation and semantic-review reports.
+Raw results and local audit artifacts are intentionally ignored by Git.
+
+The corpus and results were kept on `feat/2026-11-refactor`; this benchmark did
+not change production behavior. The next corrections should address identifier
+normalization after refinement, identity consolidation, citation preservation,
+provenance URI encoding, and retaining partial observations when an extraction
+times out.
+
 ## Verification and reproducibility
 
 All 100 repositories returned HTTP 200 to authenticated, read-only
