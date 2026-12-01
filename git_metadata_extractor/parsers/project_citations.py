@@ -1,7 +1,7 @@
 """Conservative primary-paper references from fetched repository documents.
 
-These are citation IRIs, not inferred ScholarlyArticle entities: a reference
-does not supply a publication date or a resolvable Person author. Never scan
+These are citation facts, not inferred ScholarlyArticle entities. Preserve
+explicit bibliographic metadata for the article agent to validate. Never scan
 the whole README for DOI strings; incidental bibliographies are not project
 citations. A title explicitly requested in a citation section may, however,
 be matched exactly to a linked bibliography paragraph elsewhere in that file.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import date
 from typing import Any
 
 from git_metadata_extractor.canonicalization.doi import doi_iri
@@ -28,7 +29,7 @@ _CITATION_HEADING = re.compile(
     r"^(?:how to cite\b|citing\b|citations?\b)", re.IGNORECASE,
 )
 _REQUEST = re.compile(
-    r"(?:^\s*\*{0,2}citation\*{0,2}\s*:|"
+    r"(?:^\s*\*{0,2}(?:citation|paper_?)\*{0,2}\s*:|"
     r"\b(?:this|the)\s+(?:repo(?:sitory)?|code|program|software|toolbox)\b[^\n]*"
     r"(?:\bplease cite\b|\baccompan\w*\b[^\n]*\bpaper\b))",
     re.IGNORECASE,
@@ -39,6 +40,25 @@ class ProjectCitation(InternalModel):
     iri: str
     title: str | None = None
     source: str
+    authors: list[str] | None = None
+    publication_date: str | None = None
+    url: str | None = None
+
+
+def _publication_date(record: dict[str, Any]) -> str | None:
+    """A full observed publication date; never synthesize month or day."""
+    value = record.get("date-published") or record.get("date")
+    if not value and all(record.get(key) for key in ("year", "month", "day")):
+        try:
+            return date(*(int(record[key]) for key in ("year", "month", "day"))).isoformat()
+        except (ValueError, TypeError):
+            return None
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            pass
+    return None
 
 
 def _reference(text: str) -> str | None:
@@ -178,7 +198,12 @@ def _record_citation(
     iri = _reference(record.get("doi", "") + " " + record.get("url", ""))
     if not iri:
         iri = _arxiv_eprint(record) or _title_reference(title, paragraphs)
-    return ProjectCitation(iri=iri, title=title, source=source) if iri else None
+    return ProjectCitation(
+        iri=iri, title=title, source=source,
+        authors=[name.strip() for name in re.split(r"\s+and\s+", record.get("author", "")) if name.strip()] or None,
+        publication_date=_publication_date(record),
+        url=record.get("url"),
+    ) if iri else None
 
 
 def _readme_citations(readme: str) -> list[ProjectCitation]:
@@ -205,15 +230,28 @@ def _readme_citations(readme: str) -> list[ProjectCitation]:
 def _aux_citations(filename: str, content: str) -> list[ProjectCitation]:
     if filename.lower() == "citation.cff":
         parsed = parse_citation_cff(content) or {}
-        preferred = parsed.get("preferred-citation") or {}
+        preferred = parsed.get("preferred-citation") or parsed
         if preferred.get("type") in {"article", "conference-paper"}:
-            iri = _reference(
-                str(preferred.get("doi", "")) + " " + str(preferred.get("url", "")),
+            identifiers = [str(preferred.get("doi", "")), str(preferred.get("url", ""))]
+            identifiers.extend(
+                item["value"] for item in preferred.get("identifiers", [])
+                if item.get("type") in {"doi", "url"}
             )
+            # A DOI and its arXiv mirror identify one citation; two distinct
+            # declared DOIs are ambiguous and must not silently choose a paper.
+            doi_values = " ".join(match.group() for value in identifiers for match in _DOI.finditer(value))
+            iri = _unambiguous_reference(doi_values or " ".join(identifiers))
             if iri:
                 return [
                     ProjectCitation(
                         iri=iri, title=preferred.get("title"), source=filename,
+                        authors=[
+                            " ".join(author[key] for key in ("given-names", "name-particle", "family-names", "name-suffix") if author.get(key))
+                            for author in preferred.get("authors", [])
+                            if author.get("__kind__") == "person"
+                        ] or None,
+                        publication_date=_publication_date(preferred),
+                        url=preferred.get("url"),
                     ),
                 ]
     elif filename.lower() == "citation.bib":
@@ -238,4 +276,4 @@ def project_citations(readme: Any, aux_files: Any) -> list[dict[str, Any]]:
     unique: dict[str, ProjectCitation] = {}
     for citation in result:
         unique.setdefault(citation.iri.casefold(), citation)
-    return [citation.model_dump() for citation in unique.values()]
+    return [citation.model_dump(exclude_none=True) | {"title": citation.title} for citation in unique.values()]

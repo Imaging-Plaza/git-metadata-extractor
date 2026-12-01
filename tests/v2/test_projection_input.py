@@ -24,6 +24,10 @@ from git_metadata_extractor.schema import load_jsonld_context
 from git_metadata_extractor.validation import validate_substrate
 
 REPOSITORY = "https://github.com/example/tool"
+# Projection now includes the final identity pass. Use identifiers accepted by
+# the actual intermediate contract, rather than impossible numeric DSpace IDs.
+PERSON_ID = "https://infoscience.epfl.ch/entities/person/11111111-1111-4111-8111-111111111111"
+ORGANIZATION_ID = "https://infoscience.epfl.ch/entities/orgunit/22222222-2222-4222-8222-222222222222"
 
 
 def make_state(*, debug=False):
@@ -54,7 +58,7 @@ def make_state(*, debug=False):
                 "type": "schema:Person",
                 "schema:name": "Alice",
                 "pulse:githubUsername": "https://github.com/alice",
-                "pulse:infosciencePersonIdentifier": "https://infoscience.epfl.ch/entities/person/123",
+                "pulse:infosciencePersonIdentifier": PERSON_ID,
                 "_bio": "GitHub biography",
                 "_orcid_biography": "ORCID biography",
                 "_followers_count": 0,
@@ -63,7 +67,7 @@ def make_state(*, debug=False):
                 "type": "org:Organization",
                 "schema:name": "Example",
                 "pulse:githubOrganizationHandle": "https://github.com/example",
-                "pulse:infoscienceOrganizationIdentifier": "https://infoscience.epfl.ch/entities/orgunit/456",
+                "pulse:infoscienceOrganizationIdentifier": ORGANIZATION_ID,
                 "_description": "GitHub organization",
                 "_followers_count": 0,
             }],
@@ -92,8 +96,8 @@ def test_pipeline_preserves_source_facts_without_persisting_internal_fields(debu
     assert repo["schema:description"] == "A source description"
     assert repo["schema:url"] == {"@id": "https://example.org/tool"}
     assert repo["pulse:defaultBranch"] == "main"
-    assert repo["schema:author"] == [{"@id": "urn:pulse:alice"}]
-    assert any(node["@id"] == "urn:pulse:alice" for node in github)
+    assert repo["schema:author"] == [{"@id": PERSON_ID}]
+    assert any(node["@id"] == PERSON_ID for node in github)
 
     serialized = json.dumps(state.substrate)
     assert "private sentinel" not in serialized

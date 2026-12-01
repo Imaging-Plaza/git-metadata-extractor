@@ -94,16 +94,6 @@ def _is_llm(state: PipelineState) -> bool:
     return state.runtime == AgentRuntime.LLM
 
 
-def _is_llm_or_hybrid(state: PipelineState) -> bool:
-    """LLM *or* hybrid.
-
-    Stages gated this way cost an LLM call, so they are gated on the runtime as
-    well as their own flag: rule-based stays LLM-free even with the flag on, and
-    that guarantee is what makes rule-based runs reproducible.
-    """
-    return state.runtime in (AgentRuntime.LLM, AgentRuntime.HYBRID)
-
-
 # --------------------------------------------------------------------------
 # reconcile chain — the head of the post-agent sequence
 #
@@ -328,7 +318,7 @@ RESOLVER_CHAIN: list[Stage] = [
     Stage(
         name="resolve_bio_to_ror_llm",
         run=_resolve_bio_to_ror_llm,
-        applies=lambda s: _is_llm_or_hybrid(s)
+        applies=lambda s: _is_llm(s)
         and _gate("_resolve_bio_to_ror_llm_enabled")(s),
         fail_open=True,
     ),
@@ -423,6 +413,7 @@ async def _refine_with_llm(state: PipelineState) -> None:
         providers=state.providers,
         max_concurrency=state.max_concurrent_agents,
     )
+    state.artifacts.hybrid_refinement_complete = result.failed_count == 0
     if result.failed_count:
         # Unchanged/rejected patches are completed decisions. Auxiliary
         # passes expose successes outside the aggregate refined/skipped counts.
@@ -537,10 +528,14 @@ def _rootless_assembled_output(
 
 
 def _strict_validation(state: PipelineState) -> None:
+    from git_metadata_extractor.pipeline.stages.reconciliation import (  # noqa: PLC0415
+        reconcile_reconciled_identities,
+    )
     from git_metadata_extractor.validation.schema_validation import (  # noqa: PLC0415
         StrictSchemaValidator,
     )
 
+    reconcile_reconciled_identities(state.reconciled)
     try:
         batch = StrictSchemaValidator().validate_batch(
             _reconciled_entity_payloads(state.reconciled),
@@ -864,7 +859,11 @@ def _build_jsonld(state: PipelineState) -> None:
         build_jsonld_output,
         build_projection_input,
     )
+    from git_metadata_extractor.pipeline.stages.reconciliation import (  # noqa: PLC0415
+        reconcile_assembled_identities,
+    )
 
+    reconcile_assembled_identities(state.assembled)
     state.projection_input = build_projection_input(
         assembled=state.assembled,
         jsonld_context=state.jsonld_context,
@@ -1338,10 +1337,10 @@ async def _github_handle_parents(state: PipelineState) -> None:
     # ROR entities, and before infer_org_units so the token-overlap fallback
     # sees the broader graph.
     #
-    # In LLM/hybrid an agent picks the single correct parent (or declines).
-    # rule_based gets no selector, which is what keeps that mode LLM-free.
+    # Only full LLM mode adds a selector. Hybrid model work is confined to
+    # the bounded refinement stage; both other modes use deterministic evidence.
     selector = None
-    if state.runtime != AgentRuntime.RULE_BASED:
+    if state.runtime == AgentRuntime.LLM:
         from git_metadata_extractor.agents.llm.refiners.ror_parent.agent import (  # noqa: PLC0415
             RorParentSelectorAgent,
         )

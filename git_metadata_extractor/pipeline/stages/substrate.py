@@ -158,11 +158,18 @@ def group_by_output(
         # per asserting source, an id can name several nodes bound for several
         # graphs, and only the copy's own anchor distinguishes them.
         own = node.get("pulse:partOfRun")
+        # A citation document can describe a scholarly deposit without reading
+        # that platform. Its assertion belongs with the article's source slice.
+        deposit_source = (
+            _named_subject_graph(node, anchored)
+            if node.get("@type") == "pulse:Deposit" else None
+        )
         target = (
             str(own["@id"])
             if isinstance(own, dict) and str(own.get("@id")) in outputs
             else (
-                graph_by_platform.get(str(node.get("pulse:platform") or ""))
+                deposit_source
+                or graph_by_platform.get(str(node.get("pulse:platform") or ""))
                 or _named_subject_graph(node, anchored)
                 or claimed.get(node_id)
             )

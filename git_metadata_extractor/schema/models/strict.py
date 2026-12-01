@@ -6,7 +6,7 @@
 # - membership.schema.json: c3c9b9e8743bb3e4f199b998cffc9ddf481ce787a7de8f45db6317217581c20d
 # - organization.schema.json: 1ff36af461ea9e065b851b044b95bb522421f204c7d2c6ab7a165eb8b582a40f
 # - person.schema.json: b20e03341139eddf76d146f6f989349bac7f790ba015656b5b8376ff6f26ee2e
-# - repository.schema.json: a201620dbbabf7a1963c5d6ea902d198c1383edc177901c9fe3ae44166f3fe16
+# - repository.schema.json: 893b32c0a18ff4b8e476e49d33daaf1a6e7fb7e735fce4d42443c0f74096c771
 #
 
 from __future__ import annotations
@@ -312,7 +312,11 @@ class RepositoryModel(BaseModel):
     pulse_discipline: list[PulseDisciplineEnum] | None = Field(
         None, alias="pulse:discipline"
     )
-    schema_author: list[str] = Field(..., alias="schema:author", min_length=1)
+    schema_author: list[str] = Field(
+        ...,
+        alias="schema:author",
+        description="Observed Person authors. May be empty when evidence is missing; canonical SHACL reports its author minCount as a warning.",
+    )
     pulse_githubRepoStars: int | None = Field(None, alias="pulse:githubRepoStars", ge=0)
     pulse_githubRepoForks: int | None = Field(None, alias="pulse:githubRepoForks", ge=0)
     schema_dateCreated: str | None = Field(

@@ -91,7 +91,7 @@ _ENTITY_FIELDS: tuple[str, ...] = (
 # Reference object (preferred-citation, references[]) — subset of the
 # spec's enormous field list. We capture the citation-critical ones.
 _REFERENCE_SCALAR_FIELDS: tuple[str, ...] = (
-    "type", "title", "abstract", "doi", "url", "year", "month",
+    "type", "title", "abstract", "doi", "url", "year", "month", "day",
     "start", "end", "pages", "journal", "volume", "issue", "publisher",
     "publisher-name", "edition", "isbn", "issn", "pmcid", "nihmsid",
     "license", "license-url", "version", "commit",
@@ -208,10 +208,9 @@ def _parse_reference(value: Any) -> dict[str, Any] | None:
     # doi.py::doi_iri` is the shared promotion helper, used by every
     # index catalog. Apply it here too so downstream consumers see the
     # same shape regardless of source.
-    if "doi" in out:
-        promoted = doi_iri(out["doi"])
-        if promoted:
-            out["doi"] = promoted
+    promoted = doi_iri(out.get("doi"))
+    if promoted:
+        out["doi"] = promoted
     for k in _REFERENCE_LIST_FIELDS:
         coerced_list = _coerce_str_list(value.get(k))
         if coerced_list:
@@ -220,6 +219,9 @@ def _parse_reference(value: Any) -> dict[str, Any] | None:
         coerced_persons = _parse_person_or_entity_list(value.get(k))
         if coerced_persons:
             out[k] = coerced_persons
+    identifiers = _parse_identifiers(value.get("identifiers"))
+    if identifiers:
+        out["identifiers"] = identifiers
     return out or None
 
 
@@ -232,6 +234,13 @@ def _parse_references(value: Any) -> list[dict[str, Any]] | None:
         if parsed:
             out.append(parsed)
     return out or None
+
+
+def _root_reference(value: dict[str, Any]) -> dict[str, Any]:
+    """Keep scholarly root metadata without interpreting software as a paper."""
+    if value.get("type") in {"article", "conference-paper"}:
+        return _parse_reference(value) or {}
+    return {}
 
 
 # ---------------------------------------------------------------------------
@@ -313,7 +322,7 @@ def parse_citation_cff(content: str | None) -> dict[str, Any] | None:
     if not isinstance(loaded, dict):
         return None
 
-    out: dict[str, Any] = {}
+    out = _root_reference(loaded)
 
     for field in _TOP_LEVEL_SCALAR_FIELDS:
         coerced = _coerce_str(loaded.get(field))

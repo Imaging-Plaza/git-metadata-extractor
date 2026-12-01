@@ -16,7 +16,7 @@ def _clear_v2_config_env(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(key, raising=False)
 
 
-def test_v2_agent_runtime_default_is_llm(
+def test_v2_agent_runtime_default_is_rule_based(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _clear_v2_config_env(monkeypatch)
@@ -24,11 +24,11 @@ def test_v2_agent_runtime_default_is_llm(
 
     config = V2Config()
 
-    assert config.V2_AGENT_RUNTIME_DEFAULT == AgentRuntime.LLM
+    assert config.V2_AGENT_RUNTIME_DEFAULT == AgentRuntime.RULE_BASED
 
 
-# Only values other than the default (`llm`) can show the variable is read.
-@pytest.mark.parametrize("runtime", [AgentRuntime.RULE_BASED, AgentRuntime.HYBRID])
+# Explicit model runtimes remain available.
+@pytest.mark.parametrize("runtime", [AgentRuntime.LLM, AgentRuntime.HYBRID])
 def test_v2_agent_runtime_default_can_be_set_from_env(
     monkeypatch: pytest.MonkeyPatch,
     runtime: AgentRuntime,

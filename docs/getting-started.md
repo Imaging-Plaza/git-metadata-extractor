@@ -33,13 +33,13 @@ Required to serve `/v2/extract`:
   every protected request returns `503` (no dev bypass). Generate with
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`. See
   [Authentication](v2-api-reference.md#authentication).
-- One LLM credential (validated at startup against the active model
-  profile in `git_metadata_extractor/agents/llm/model_config.py`):
-  - `RCP_TOKEN` (EPFL RCP), or
-  - `OPENAI_API_KEY`, or
-  - `OPENROUTER_API_KEY`.
 
 Optional integrations:
+
+- For explicitly selected `hybrid` or `llm` enrichment, configure a model
+  credential (`RCP_TOKEN`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`) matching
+  the active profile in `git_metadata_extractor/agents/llm/model_config.py`.
+  Default `rule_based` extraction requires no model credential.
 
 - `INFOSCIENCE_TOKEN` — protected Infoscience routes only.
 - `SELENIUM_REMOTE_URL` — enables the link-veracity pipeline stage and
@@ -63,7 +63,7 @@ indexer):
 V2 pipeline knobs (most-touched; full list in [README.md](https://github.com/Imaging-Plaza/git-metadata-extractor/blob/main/README.md)
 and `.env.example`):
 
-- `V2_AGENT_RUNTIME_DEFAULT` (default `llm`) — runtime selector when the
+- `V2_AGENT_RUNTIME_DEFAULT` (default `rule_based`) — runtime selector when the
   query omits `agent_runtime`.
 - `V2_USE_MOCK_PROVIDERS` (default `true`) — set `false` to hit real APIs.
 - `V2_LINK_VERACITY_ENABLED` (default `true`) — turn off in batch runs.

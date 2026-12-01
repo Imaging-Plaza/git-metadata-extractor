@@ -66,7 +66,7 @@ Repository-mode traversal contract:
 Query parameters:
 
 - `output_format`: `jsonld` (default) or `json`
-- `agent_runtime`: `rule_based|hybrid|llm` (optional; defaults to `V2_AGENT_RUNTIME_DEFAULT=llm`)
+- `agent_runtime`: `rule_based|hybrid|llm` (optional; defaults to `V2_AGENT_RUNTIME_DEFAULT=rule_based`)
   - `agent_runtime=llm` runs LLM agents for repository/user/organization roots and fanout stages.
   - Hybrid uses rule-based generators, LLM refinement and enabled LLM-assisted affiliation/parent resolution. LLM-only deduplication, critic, link-veracity and organization-relationship stages remain separate.
   - LLM runtime has two global fail-open stages:
@@ -415,7 +415,7 @@ The most-touched knobs (full list in `.env.example` and `AGENTS.md`):
 | --- | --- | --- |
 | `API_TOKEN` | unset | Bearer token guarding the protected `/v2/*` routes. Missing → 503 (no dev bypass). See [Authentication](#authentication). |
 | `V2_RATE_LIMIT_PER_MINUTE` | unset (off) | Opt-in per-client request cap on the compute-heavy routes (`POST /v2/extract` + the `GET` extract routes). Keyed by bearer token (else IP); in-memory & per-worker. Over limit → `429` + `Retry-After`. See [Rate limiting](#rate-limiting). |
-| `V2_AGENT_RUNTIME_DEFAULT` | `llm` | Default runtime when `/v2/extract` omits `agent_runtime` |
+| `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | Default runtime when `/v2/extract` omits `agent_runtime` |
 | `V2_USE_MOCK_PROVIDERS` | `true` | Swap in mock GitHub/ORCID/Infoscience/ROR providers |
 | `V2_LINK_VERACITY_ENABLED` | `true` | Skip the link-veracity stage in LLM mode (rule-based skips unconditionally) |
 | `V2_SUBSTRATE_ENABLED` | `false` | Return the raw/substrate layer as the `substrate` field: one named graph per `pulse:ExtractionOutput` |

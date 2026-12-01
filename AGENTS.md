@@ -215,7 +215,7 @@ resolve_bio_to_ror_llm  [LLM]  LLM long-tail affiliation resolver
 resolve_placeholder_orgs_to_ror  upgrade placeholder Orgs to real ROR entities
 llm_critic          [LLM, gated] drop-suggestion stage (off by default)
 refine_with_llm     [hybrid]   whitelisted-field patches over rule-based output
-guarantee_repo_author          stamp github-owner as schema:author when empty
+guarantee_repo_author          use an existing Person owner as author, otherwise warn
 strict_validation              per-entity strict JSON Schema check
 assemble_output                split graph into root + related + excluded
 link_veracity       [LLM, gated] verify every URL via Selenium fetch + LLM;
@@ -279,7 +279,7 @@ from `PLAN_BY_TYPE` and the stage chains in `pipeline/run.py` on
 
 - Stages tagged `[LLM]` only run in `agent_runtime=llm`.
 - `link_veracity` is `[LLM]`-only too: in `agent_runtime=rule_based` it is **always skipped** (rule-based mode is guaranteed LLM-free).
-- `agent_runtime=hybrid` runs rule-based generators and `refine_with_llm`, plus enabled LLM-assisted bio-affiliation and GitHub-parent resolution. Refinement uses typed patch contracts and acceptance checks for people, organizations, repositories and memberships; `pipeline/stages/refine_with_llm.py` defines the current accepted fields and rescue/link logic. LLM-only stages (`llm_dedup`, `llm_critic`, `link_veracity`, `org_relationships`) remain skipped. `V2_HYBRID_REFINER_ENABLED` gates the refiner (default `true`); the observed run report is the source of actual execution outcomes.
+- `agent_runtime=hybrid` runs rule-based generators and bounded `refine_with_llm`. Separate LLM-assisted bio-affiliation and GitHub-parent resolution are full-LLM-only. Refinement uses typed patch contracts and acceptance checks for people, organizations, repositories and memberships; `pipeline/stages/refine_with_llm.py` defines the current accepted fields and rescue/link logic. LLM-only stages (`llm_dedup`, `llm_critic`, `link_veracity`, `org_relationships`) remain skipped. `V2_HYBRID_REFINER_ENABLED` gates the refiner (default `true`); the observed run report is the source of actual execution outcomes.
 - `llm_critic` is **off by default**. Set `V2_APPLY_CRITIC_PRUNING=true` to enable (LLM mode only).
 - `link_veracity` is **on by default in LLM mode**. Set `V2_LINK_VERACITY_ENABLED=false` to skip even in LLM mode (recommended for batch runs).
 - `substrate_projection` / `substrate_write` are **off by default**. Set
@@ -979,6 +979,24 @@ internal pipeline metadata. They are **stripped** before strict
 validation, JSON-LD output, RDF serialisation, and any external
 artefact. Never expose `_`-prefixed fields in API responses.
 
+## Baseline and bounded hybrid policy (2026-12-01)
+
+The default runtime is `rule_based`. Hybrid selects missing fields/name handles
+for at most `V2_HYBRID_MAX_ENTITIES=12` existing entities under a whole-stage
+`V2_HYBRID_TIMEOUT_SECONDS=60` deadline. `V2_HYBRID_EXTENDED_ENABLED=false`
+keeps resolver/rescue/discovery/signals passes opt-in. All hybrid model work
+belongs inside this stage; separate bio/parent LLM stages are full-LLM-only.
+Refiners have at most four model requests/eight tool calls, respecting stricter
+runtime limits. Timeout returns the unchanged base graph and prevents pipeline
+caching; changing hybrid settings changes the cache key.
+
+Reuse `reconcile_reconciled_identities` before strict validation and
+`reconcile_assembled_identities` before projection; do not add per-producer
+repair stages. Preserve conflicting identities, original UUIDs, references and
+source facts. A known Organization owner must never become a fabricated Person
+or contribution. Empty observed author lists remain in the intermediate and
+produce canonical SHACL warnings because the ontology still requires an author.
+
 ## Enrichment quality contracts
 
 - Explicit primary-paper references from fetched CFF/BibTeX/README documents
@@ -986,6 +1004,10 @@ artefact. Never expose `_`-prefixed fields in API responses.
   when metadata cannot support a valid Article node. Parsing lives in
   `parsers/project_citations.py`; the repository YAML owns the prepared-fact
   assignment. Never fabricate DOI, authors or dates to satisfy ArticleShape.
+- Document-only Article recovery also requires a full valid date, an observed
+  Person author and a supported Infoscience deposit URL. Preserve GitHub
+  document provenance and route its deposit with the article. Incomplete
+  provider hits must not suppress a complete independent document candidate.
 - Organization identity and parent selection share
   `canonicalization/organization_evidence.py`. Retrieval rank or one shared
   subject word is insufficient; conflicting institutional websites reject

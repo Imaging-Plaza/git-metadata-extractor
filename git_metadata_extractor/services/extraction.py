@@ -251,6 +251,11 @@ async def _execute(  # noqa: C901, PLR0912, PLR0913, PLR0915 - preserve relocate
             include_context_summary=bool(include_context_summary),
             include_internal_fields=bool(include_internal_fields),
             evidence_version=EVIDENCE_VERSION,
+            extraction_policy_version=2,
+            hybrid_refinement=(
+                runtime_config.HybridRefinementConfig.from_env().model_dump()
+                if resolved_runtime.value == "hybrid" else None
+            ),
             # Older responses can contain silent contributor failures, without
             # coverage metadata or warnings. Do not replay those as successes.
             contributor_coverage_version=1,
@@ -529,6 +534,11 @@ async def _execute(  # noqa: C901, PLR0912, PLR0913, PLR0915 - preserve relocate
     if (
         pipeline_cache is not None
         and pipeline_cache_key is not None
+        and pipeline_state.artifacts.hybrid_refinement_complete
+        and not any(
+            item.name == "refine_with_llm" and item.status == "failed"
+            for item in pipeline_state.stage_outcomes
+        )
         and not current_source_gaps()
         and not any(item.catalog_id for item in current_source_snapshots())
         and not _has_degraded_contributor_coverage(gathered_context)

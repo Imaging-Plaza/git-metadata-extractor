@@ -476,7 +476,7 @@ def _registry_platform(iri: Any) -> str | None:
     return _REGISTRY_PLATFORM_BY_HOST.get(host) if host else None
 
 
-def _platform_of(
+def _platform_of(  # noqa: C901, PLR0911
     entity: Mapping[str, Any],
     profiles: list[dict[str, Any]],
     source: Mapping[str, Any],
@@ -498,6 +498,11 @@ def _platform_of(
     anchor only what it cannot attribute — so the ROR in the example above now
     lands in the ROR slice while the GitHub-described properties stay here.
     """
+    citation_source = source.get("_citation_source")
+    if entity.get("@type") == "schema:ScholarlyArticle" and isinstance(citation_source, dict):
+        platform, _instance, _first = _platform_for(citation_source.get("repository"))
+        if platform == "pulse:GitHub" and citation_source.get("document"):
+            return platform
     if profiles:
         from_profile = profiles[0].get("pulse:platform")
         if from_profile:

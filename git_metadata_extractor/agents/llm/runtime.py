@@ -5,6 +5,7 @@ import json
 import logging
 import os
 from contextvars import ContextVar
+from copy import copy
 from time import perf_counter
 from typing import Any
 
@@ -140,6 +141,13 @@ def _default_timeout_seconds() -> float:
     except ValueError:
         return _DEFAULT_LLM_TIMEOUT_SECONDS
     return value if value > 0 else _DEFAULT_LLM_TIMEOUT_SECONDS
+
+
+def _refiner_usage_limits(limits: UsageLimits) -> UsageLimits:
+    limits = copy(limits)
+    limits.request_limit = min(limits.request_limit or 4, 4)
+    limits.tool_calls_limit = min(limits.tool_calls_limit or 8, 8)
+    return limits
 
 
 def _default_usage_limits() -> UsageLimits:
@@ -395,6 +403,7 @@ class V2LLMRuntime:
                 run_kwargs["model_settings"] = model_parameters
 
             effective_limits = usage_limits or _default_usage_limits()
+            effective_limits = _refiner_usage_limits(effective_limits) if budget is not None else effective_limits
             if "usage_limits" in run_parameters:
                 run_kwargs["usage_limits"] = effective_limits
 

@@ -40,7 +40,7 @@ or the [mapping editing guide](git_metadata_extractor/mapping/config/README.txt)
 git clone https://github.com/Imaging-Plaza/git-metadata-extractor.git
 cd git-metadata-extractor
 just install-dev
-cp .env.example .env   # fill in API_TOKEN, GME_GITHUB_TOKEN + one LLM credential
+cp .env.example .env   # fill in API_TOKEN and GME_GITHUB_TOKEN; LLM credentials are optional
 
 # 2. Run
 just serve-dev         # starts on http://localhost:1234
@@ -174,7 +174,10 @@ Everything is in `.env` — copy `.env.example` and fill in what you need. Requi
 - `API_TOKEN` — bearer token guarding `/v2/extract` and `/v2/jobs/{id}`. **Fails closed** (unset → `503` on every protected route). Generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 - `GME_GITHUB_TOKEN` — required for any real GitHub call.
 - `GIMIE_API_URL` — points at the `gme-gimie-api` sidecar (e.g. `http://gme-gimie-api:15400`); **required for repository extraction** (the `gimie` package was removed from the image).
-- **One LLM credential** — `RCP_TOKEN` (EPFL), `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`.
+
+Default `rule_based` extraction needs no model credential. For explicitly
+selected `hybrid` or `llm`, configure `RCP_TOKEN`, `OPENAI_API_KEY`, or
+`OPENROUTER_API_KEY` for the selected model.
 
 Optional extractor settings include `INFOSCIENCE_TOKEN`, `SELENIUM_REMOTE_URL`,
 `SOURCES_API_URL` and `SOURCES_API_TOKEN`. Indexed-source credentials such as

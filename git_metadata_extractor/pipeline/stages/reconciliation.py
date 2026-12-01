@@ -13,7 +13,7 @@ from git_metadata_extractor.canonicalization import (
     resolve_repository_id,
 )
 from git_metadata_extractor.canonicalization.string_utils import normalize_string, strip_accents
-from git_metadata_extractor.pipeline.stages.models import ReconciledEntities
+from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
 from git_metadata_extractor.pipeline.stages.privacy import anonymize_email
 
 UUID_V4_PATTERN = re.compile(
@@ -114,7 +114,7 @@ def _normalize_infoscience_uuid(value: Any) -> str | None:
     return _normalize_uuid_v4(match.group(1))
 
 
-def _normalize_person_identifiers(person: dict[str, Any]) -> None:
+def normalize_person_identifiers(person: dict[str, Any]) -> None:
     identifiers = person.get("identifiers")
     if not isinstance(identifiers, dict):
         identifiers = {}
@@ -771,7 +771,11 @@ def _organization_equivalence_groups(
     def _union(left: int, right: int) -> None:
         left_root = _find(left)
         right_root = _find(right)
-        if left_root == right_root:
+        # Shared handles/names cannot bridge conflicting authoritative IDs.
+        if left_root == right_root or _conflicting_identifiers(
+            [organizations[index] for index in range(count) if _find(index) in {left_root, right_root}],
+            ("pulse:ror", "pulse:infoscienceOrganizationIdentifier"),
+        ):
             return
         if left_root < right_root:
             parent[right_root] = left_root
@@ -1857,6 +1861,198 @@ def _normalize_contribution_entities(  # noqa: C901
     return normalized_contributions, covered_pairs, warnings
 
 
+def _merge_identity_payload(target: dict[str, Any], incoming: dict[str, Any]) -> None:
+    """Keep established scalar facts/UUIDs; retain complementary source facts."""
+    for key, value in incoming.items():
+        existing = target.get(key)
+        if existing is None or existing == "":
+            target[key] = deepcopy(value)
+        elif isinstance(existing, dict) and isinstance(value, dict):
+            _merge_identity_payload(existing, value)
+        elif isinstance(existing, list) and isinstance(value, list):
+            target[key] = _dedupe_any_list(existing + value)
+
+
+def _conflicting_identifiers(entities: list[dict[str, Any]], keys: tuple[str, ...]) -> bool:
+    return any(
+        len({value.casefold() for entity in entities if (value := entity["identifiers"].get(key))}) > 1
+        for key in keys
+    )
+
+
+def _normalize_identity(entity, normalizer, resolver, keys, remap) -> None:
+    previous_id = entity.get("id")
+    identifiers = entity.setdefault("identifiers", {})
+    source = entity.get("idSource")
+    if isinstance(identifiers, dict) and source in keys and not identifiers.get(source):
+        identifiers[source] = previous_id
+    normalizer(entity)
+    identifiers = entity["identifiers"]
+    # Accepted facts take precedence over a stale pre-enrichment ID.
+    if any(identifiers.get(key) for key in keys):
+        candidate = {key: value for key, value in entity.items() if key not in {"id", "idSource"}}
+        entity["id"], entity["idSource"] = resolver(candidate)
+    elif not previous_id:
+        entity["id"], entity["idSource"] = identifiers["uuid"], "uuid"
+    if isinstance(previous_id, str) and previous_id != entity["id"]:
+        remap[previous_id] = entity["id"]
+
+
+def _compatible_identity_matches(entity, retained, keys) -> list[dict[str, Any]]:
+    matches = []
+    for other in retained:
+        if _conflicting_identifiers([entity, other], keys):
+            continue
+        shared = any(entity["identifiers"].get(key) and other["identifiers"].get(key) for key in keys)
+        if not shared and entity["id"] != other["id"]:
+            continue
+        # Institution and explicitly linked GitHub account unit stay separate.
+        if entity["id"] in (other.get("org:unitOf") or []) or other["id"] in (entity.get("org:unitOf") or []):
+            continue
+        matches.append(other)
+    return [] if _conflicting_identifiers(matches, keys) else matches
+
+
+def _merge_identity_bucket(entities, normalizer, resolver, keys, remap) -> list[dict[str, Any]]:
+    retained: list[dict[str, Any]] = []
+    for entity in entities:
+        _normalize_identity(entity, normalizer, resolver, keys, remap)
+        matches = _compatible_identity_matches(entity, retained, keys)
+        if not matches:
+            retained.append(entity)
+            continue
+        target = matches[0]
+        previous_ids = [other["id"] for other in matches] + [entity["id"]]
+        for other in matches[1:]:
+            _merge_identity_payload(target, other)
+            retained.remove(other)
+        _merge_identity_payload(target, entity)
+        _normalize_identity(target, normalizer, resolver, keys, remap)
+        remap.update({old_id: target["id"] for old_id in previous_ids if old_id != target["id"]})
+    return retained
+
+
+def _resolve_identity_remap(value: str, remap: dict[str, str]) -> str:
+    seen: set[str] = set()
+    while value in remap and value not in seen:
+        seen.add(value)
+        value = remap[value]
+    return value
+
+
+def _rewrite_composite_identities(entities: list[dict[str, Any]], remap: dict[str, str]) -> None:
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for entity in entities:
+        old_id = entity.get("id")
+        if isinstance(old_id, str) and "__" in old_id:
+            left, right = old_id.split("__", 1)
+            composite = f"{_resolve_identity_remap(left, remap)}__{_resolve_identity_remap(right, remap)}"
+            groups[composite].append(entity)
+    for composite, members in groups.items():
+        for entity in members:
+            old_id = entity["id"]
+            identifiers = entity.setdefault("identifiers", {})
+            identifiers["pulse:composite"] = composite
+            new_id = composite
+            if len(members) > 1:
+                # Equal endpoints need not mean equal roles/dates/counts.
+                # Keep each record using the existing UUID fallback contract.
+                identifiers.setdefault("uuid", str(uuid4()))
+                new_id = identifiers["uuid"]
+                entity["idSource"] = "uuid"
+            if old_id != new_id:
+                remap[old_id] = new_id
+            entity["id"] = new_id
+
+
+_IDENTITY_REFERENCE_FIELDS = {
+    "id", "@id", "_person_ref", "schema:author", "org:organization",
+    "org:hasMembership", "pulse:hasContribution", "pulse:contributionTo",
+    "pulse:ownedBy", "pulse:owns", "org:hasUnit", "org:unitOf",
+    "schema:sourceOrganization", "affiliations", "organizationId",
+}
+
+
+def _rewrite_identity_references(value: Any, remap: dict[str, str], *, reference: bool = False) -> Any:
+    if isinstance(value, str):
+        return _resolve_identity_remap(value, remap) if reference else value
+    if isinstance(value, list):
+        return [_rewrite_identity_references(item, remap, reference=reference) for item in value]
+    if isinstance(value, dict):
+        return {
+            key: item if key.startswith("_source") else _rewrite_identity_references(
+                item, remap, reference=key in _IDENTITY_REFERENCE_FIELDS,
+            )
+            for key, item in value.items()
+        }
+    return value
+
+
+def reconcile_entity_identities(entities_by_type: dict[str, Any]) -> dict[str, str]:
+    """Consolidate compatible exact Person/Organization identities in place.
+
+    Preserve source facts, UUIDs and distinct edge records; do not infer identity
+    from names or rerun membership inference. References follow replaced IDs.
+    """
+    remap: dict[str, str] = {}
+    for bucket, normalizer, resolver, keys in (
+        ("persons", normalize_person_identifiers, resolve_person_id,
+         ("pulse:orcid", "pulse:infosciencePersonIdentifier", "pulse:githubUsername")),
+        ("organizations", normalize_organization_identifiers, resolve_organization_id,
+         ("pulse:ror", "pulse:infoscienceOrganizationIdentifier", "pulse:githubOrganizationHandle")),
+    ):
+        if bucket in entities_by_type:
+            entities_by_type[bucket] = _merge_identity_bucket(
+                _as_entity_list(entities_by_type[bucket]), normalizer, resolver, keys, remap,
+            )
+    for bucket in ("memberships", "contributions"):
+        _rewrite_composite_identities(_as_entity_list(entities_by_type.get(bucket)), remap)
+    for bucket, entities in entities_by_type.items():
+        if isinstance(entities, list):
+            entities_by_type[bucket] = _rewrite_identity_references(entities, remap)
+    return {old: _resolve_identity_remap(new, remap) for old, new in remap.items()}
+
+
+def reconcile_reconciled_identities(reconciled: ReconciledEntities) -> dict[str, str]:
+    """Reconcile late identity evidence across entities and their edge buckets."""
+    buckets = dict(reconciled.entities)
+    for name in ("memberships", "contributions"):
+        buckets[name] = _dedupe_any_list(
+            _as_entity_list(buckets.get(name)) + getattr(reconciled, name),
+        )
+    remap = reconcile_entity_identities(buckets)
+    for name in ("memberships", "contributions"):
+        setattr(reconciled, name, buckets[name])
+        if name not in reconciled.entities:
+            buckets.pop(name)
+    reconciled.entities = buckets
+    return remap
+
+
+def reconcile_assembled_identities(assembled: AssembledOutput) -> dict[str, str]:
+    """Consolidate identities introduced by post-validation inference."""
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    types = {
+        "schema:Person": "persons", "org:Organization": "organizations",
+        "org:Membership": "memberships", "pulse:Contribution": "contributions",
+    }
+    root = assembled.root_entity
+    entities = ([root] if isinstance(root, dict) else []) + assembled.related_entities
+    for entity in entities:
+        bucket = types.get(entity.get("type"), "other")
+        buckets.setdefault(bucket, []).append(entity)
+    old_root_id = root.get("id") if isinstance(root, dict) else None
+    remap = reconcile_entity_identities(buckets)
+    root_id = remap.get(old_root_id, old_root_id)
+    assembled.related_entities = []
+    for entity in (entity for bucket in buckets.values() for entity in bucket):
+        if root is not None and entity.get("id") == root_id and entity.get("type") == root.get("type"):
+            assembled.root_entity = entity
+        else:
+            assembled.related_entities.append(entity)
+    return remap
+
+
 def reconcile_entities(  # noqa: C901, PLR0912, PLR0915
     entities_by_type: dict[str, Any],
 ) -> ReconciledEntities:
@@ -1868,6 +2064,17 @@ def reconcile_entities(  # noqa: C901, PLR0912, PLR0915
     }
     class_memberships = deepcopy(_as_entity_list(entities_by_type.get("memberships")))
     class_contributions = deepcopy(_as_entity_list(entities_by_type.get("contributions")))
+
+    # Preserve pre-enrichment Person aliases before the historical linkage pass
+    # rebuilds membership/contribution inverses. Organization merging below keeps
+    # its existing lookup/debug policy.
+    person_inputs = {key: value for key, value in reconciled_entities.items() if key != "organizations"}
+    person_inputs.update(memberships=class_memberships, contributions=class_contributions)
+    reconcile_entity_identities(person_inputs)
+    for key in ("persons", "repositories", "articles"):
+        reconciled_entities[key] = person_inputs[key]
+    class_memberships = person_inputs["memberships"]
+    class_contributions = person_inputs["contributions"]
 
     persons = reconciled_entities["persons"]
     organizations = reconciled_entities["organizations"]
@@ -1882,7 +2089,7 @@ def reconcile_entities(  # noqa: C901, PLR0912, PLR0915
         canonical_id, id_source = resolve_person_id(person)
         person["id"] = canonical_id
         person["idSource"] = id_source
-        _normalize_person_identifiers(person)
+        normalize_person_identifiers(person)
         _register_person_lookup_tokens(person_lookup, person)
         email = person.get("schema:email")
         if isinstance(email, str):

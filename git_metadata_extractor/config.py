@@ -128,12 +128,29 @@ def substrate_store_timeout_seconds() -> float:
         raise ValueError(message) from exc
 
 
+class HybridRefinementConfig(InternalModel):
+    """Limits for optional refinement, read once per invocation."""
+
+    timeout_seconds: float = Field(default=60, gt=0, le=600, allow_inf_nan=False)
+    max_entities: int = Field(default=12, ge=1, le=100)
+    extended_enabled: bool = False
+    refiner_enabled: bool = True
+
+    @classmethod
+    def from_env(cls) -> HybridRefinementConfig:
+        return cls(**{
+            name: os.environ[f"V2_HYBRID_{name.upper()}"]
+            for name in cls.model_fields
+            if f"V2_HYBRID_{name.upper()}" in os.environ
+        })
+
+
 class V2Config(InternalModel):
     V2_SOURCE_MODE: SourceMode = Field(default_factory=resolve_source_mode)
     V2_AGENT_RUNTIME_DEFAULT: AgentRuntime = Field(
         default_factory=lambda: parse_agent_runtime(
             os.getenv("V2_AGENT_RUNTIME_DEFAULT"),
-            default=AgentRuntime.LLM,
+            default=AgentRuntime.RULE_BASED,
             field_name="V2_AGENT_RUNTIME_DEFAULT",
         ),
     )

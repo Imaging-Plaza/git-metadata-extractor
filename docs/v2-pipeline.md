@@ -19,6 +19,56 @@ for the workflow and the single detailed editing guide.
 
 ---
 
+## Dependable baseline and optional enrichment
+
+Omitting `agent_runtime` now selects `rule_based` unless the deployment explicitly
+sets `V2_AGENT_RUNTIME_DEFAULT`. GitHub and scholarly retrieval remain available;
+the baseline does not require model credentials.
+
+`hybrid` adds targeted patches for missing repository/organization fields and
+Person names that are still GitHub handles. Existing facts are retained. It
+selects at most 12 entities, prioritizing repositories, and gives the entire
+refinement stage 60 seconds. A timeout cancels async refinement and returns the
+unchanged deterministic graph with a warning. Synchronous provider threads may
+finish their current I/O after cancellation; their results cannot mutate the
+returned graph. Each refiner is capped at four model requests and eight tool
+calls (a stricter `V2_LLM_*` limit still applies).
+
+`V2_HYBRID_EXTENDED_ENABLED=true` enables the existing organization resolver,
+rescue, discovery and repository-signal passes inside that same stage deadline.
+The separate bio-affiliation and GitHub-parent LLM stages now belong only to
+full `llm` mode. `V2_HYBRID_REFINER_ENABLED=false` disables hybrid refinement.
+Optional concept tagging remains separately opt-in.
+
+Failed or timed-out hybrid refinement is not cached as a completed extraction.
+Changes to the hybrid limits invalidate its pipeline-cache key. Existing cached
+responses from before these identity/citation fixes are also invalidated.
+
+Normalization and exact identity reconciliation are shared at the validation
+and output boundaries, so late enrichment cannot leave duplicate aliases with
+split membership links. Conflicting populated identifiers prevent merging;
+names alone do not establish identity.
+
+An organization owner is not a Person author. If no observed Person author is
+available, the repository now retains an empty author list and a warning;
+no synthetic Person or invented contribution count is added. The current
+canonical ontology requires an author, so its SHACL gate will report missing
+author evidence. This is an explicit completeness limitation, not fabricated
+conformance. The ontology itself is unchanged.
+
+Explicit CFF/BibTeX citation metadata and README declarations (including
+`Paper_:` links) are retained before scholarly lookups. A document can supply an
+Article when it contains a DOI, title, full valid date, a resolvable observed
+Person author, and a supported Infoscience publication/deposit URL. An
+incomplete provider hit cannot suppress that independent document evidence.
+Document assertions remain attributed to GitHub, including their dependent
+deposit; they do not claim a scholarly snapshot was queried.
+
+Partial dates, unresolved authors and unsupported deposit platforms remain
+explicit citation links with diagnostics. Most CFF examples in the November
+benchmark still need scholarly metadata to become conformant Article nodes;
+this change does not invent that metadata or extend the ontology's platforms.
+
 ## 30-second mental model
 
 ```mermaid
@@ -127,11 +177,11 @@ Fan-out is capped: `V2_MAX_REPO_FANOUT_ORG` (25) and `V2_MAX_REPO_FANOUT_USER` (
 | `reconcile_entities` | ID canonicalisation + linkage; anonymises emails |
 | `resolve_company_to_ror` | `_company` → ROR: Membership + Org stub |
 | `resolve_bio_to_ror` | bio / blog / email → ROR: Membership + Org stub |
-| `resolve_bio_to_ror_llm` **[LLM/hybrid]** | LLM long-tail affiliation resolver |
+| `resolve_bio_to_ror_llm` **[LLM]** | LLM long-tail affiliation resolver |
 | `resolve_placeholder_orgs_to_ror` | upgrade placeholder Orgs to real ROR entities |
 | `llm_critic` **[LLM, off by default]** | drop suggestions |
 | `refine_with_llm` **[hybrid]** | whitelisted-field patches over rule-based output |
-| `guarantee_repo_author` | stamp the GitHub owner as `schema:author` when empty |
+| `guarantee_repo_author` | use an existing Person owner as `schema:author` when empty; otherwise report missing evidence |
 | `strict_validation` | per-entity strict JSON Schema check |
 | `assemble_output` | split graph into root / related / excluded |
 | `link_veracity` **[LLM]** | verify URLs via Selenium + LLM; on failure promotes failed-ID entities and prunes dead links |
@@ -319,12 +369,15 @@ the authoritative execution timeline.
 
 | Flag | Default | Effect |
 |---|---|---|
-| `V2_AGENT_RUNTIME_DEFAULT` | `llm` | Pipeline mode (`rule_based` / `llm` / `hybrid`). |
+| `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | Pipeline mode (`rule_based` / `llm` / `hybrid`). |
 | `V2_RESOLVE_COMPANY_TO_ROR` | `true` | `resolve_company_to_ror` (deterministic `_company` → ROR). |
 | `V2_RESOLVE_BIO_TO_ROR` | `true` | `resolve_bio_to_ror` (deterministic bio/blog/email → ROR). |
-| `V2_RESOLVE_BIO_TO_ROR_LLM` | `true` | `resolve_bio_to_ror_llm` (LLM long-tail). LLM/hybrid only. |
+| `V2_RESOLVE_BIO_TO_ROR_LLM` | `true` | `resolve_bio_to_ror_llm` (LLM long-tail). Full LLM runtime only. |
 | `V2_RESOLVE_BIO_TO_ROR_LLM_CONCURRENCY` | `4` | Semaphore for the LLM resolver. |
 | `V2_HYBRID_REFINER_ENABLED` | `true` | `refine_with_llm` (hybrid runtime). |
+| `V2_HYBRID_TIMEOUT_SECONDS` | `60` | Whole refinement deadline (positive, at most 600 seconds). |
+| `V2_HYBRID_MAX_ENTITIES` | `12` | Maximum selected existing entities (1?100). |
+| `V2_HYBRID_EXTENDED_ENABLED` | `false` | Broader resolver/rescue/discovery/signals passes within the same deadline. |
 | `V2_APPLY_CRITIC_PRUNING` | `false` | Whether `llm_critic` actually prunes (vs. soft log). |
 | `V2_LINK_VERACITY_ENABLED` | **`true`** | `link_veracity` (Selenium + LLM URL verification). On in LLM mode; set `false` for batch runs. Rule-based mode skips it unconditionally. |
 | `V2_CONCEPT_TAGGING_ENABLED` | `false` | `concept_tagging`. Backend via `V2_CONCEPT_TAGGING_BACKEND` ∈ {`epfl_graph`, `wikipedia`, `llm`}. |

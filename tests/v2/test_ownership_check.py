@@ -262,12 +262,8 @@ def test_infer_owners_skips_non_repository_entities() -> None:
     assert article in promoted.related_entities
 
 
-def test_guarantee_repo_author_org_owner_synthesizes_distinct_person_stub() -> None:
-    """When the github owner is an Organization (not a Person), `schema:author`
-    can't carry the org id (SHACL requires Person). The stage must synthesize a
-    Person placeholder with a non-clashing id so it survives `validate_author_classes`
-    and the org entity stays untouched at its github URL.
-    """
+def test_guarantee_repo_author_org_owner_does_not_invent_person_or_contribution() -> None:
+    """Missing authors remain a canonical SHACL warning, not invented evidence."""
     repo = {
         "id": "https://github.com/BWHCNI/OpenMIMS",
         "type": "schema:SoftwareSourceCode",
@@ -290,16 +286,12 @@ def test_guarantee_repo_author_org_owner_synthesizes_distinct_person_stub() -> N
     repos = new_reconciled.entities["repositories"]
     persons = new_reconciled.entities["persons"]
     assert len(repos) == 1
-    assert len(repos[0]["schema:author"]) == 1
-    assert len(persons) == 1
-    stub_id = repos[0]["schema:author"][0]
-    # Stub id must NOT collide with the existing Org id at github.com/BWHCNI
-    assert stub_id != "https://github.com/BWHCNI"
-    assert persons[0]["id"] == stub_id
-    assert persons[0]["type"] == "schema:Person"
+    assert repos[0]["schema:author"] == []
+    assert persons == []
+    assert new_reconciled.contributions == []
     # Org entity should still exist and be untouched
     assert new_reconciled.entities["organizations"] == [org]
-    assert any("github owner 'BWHCNI' is an Organization" in w for w in warnings)
+    assert any("no supported Person author" in w for w in warnings)
 
 
 def test_guarantee_repo_author_person_owner_uses_person_id() -> None:
@@ -327,7 +319,35 @@ def test_guarantee_repo_author_person_owner_uses_person_id() -> None:
     assert repos[0]["schema:author"] == ["https://github.com/alice"]
     # No new persons synthesized — Person owner was reused.
     assert new_reconciled.entities["persons"] == [alice]
+    assert new_reconciled.contributions == []
     assert any("stamped fallback owner 'https://github.com/alice'" in w for w in warnings)
+
+
+def test_guarantee_repo_author_unknown_owner_is_not_assumed_to_be_person():
+    repo = {"id": "https://github.com/unknown/repo", "schema:author": [],
+            "pulse:githubRepositoryHandle": "unknown/repo"}
+    reconciled = ReconciledEntities(entities={"repositories": [repo], "persons": []})
+    result, warnings = guarantee_repo_author(reconciled)
+    assert result.entities["repositories"][0]["schema:author"] == []
+    assert result.entities["persons"] == []
+    assert result.contributions == []
+    assert warnings
+
+
+def test_internal_repository_contract_retains_missing_author_evidence():
+    from git_metadata_extractor.schema.models.strict import RepositoryModel
+    from git_metadata_extractor.validation.schema_validation import StrictSchemaValidator
+
+    payload = {
+        "id": "https://github.com/cran/lme4", "idSource": "pulse:githubRepositoryHandle",
+        "type": "schema:SoftwareSourceCode", "shacl": "pulse:RepositoryShape",
+        "identifiers": {"pulse:githubRepositoryHandle": "https://github.com/cran/lme4",
+                        "uuid": "11111111-1111-4111-8111-111111111111"},
+        "schema:name": "lme4", "pulse:githubRepositoryHandle": "https://github.com/cran/lme4",
+        "schema:author": [],
+    }
+    RepositoryModel.model_validate(payload)
+    assert StrictSchemaValidator().validate("repository", payload).is_valid
 
 
 def test_entity_github_org_handle_returns_bare_handle_from_canonical_url() -> None:

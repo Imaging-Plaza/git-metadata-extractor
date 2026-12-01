@@ -45,6 +45,7 @@ class PipelineArtifacts(DataModel, validate_assignment=True):
     llm_dedup_executed: bool = False
     llm_critic_executed: bool = False
     critic_pruned_excluded_entities: list[dict[str, JsonValue]] = Field(default_factory=list)
+    hybrid_refinement_complete: bool = True
     strict_batch: BatchValidationResult | None = None
     veracity_records: list[dict[str, JsonValue]] = Field(default_factory=list)
     link_veracity_started_at: float | None = None

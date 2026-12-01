@@ -215,3 +215,27 @@ def test_many_entity_ids_are_complete_selected_records_not_broken_iris():
     assert result["existing_person_ids"] == ids[:len(result["existing_person_ids"])]
     assert "Attribution" in result["readme_text"]
     assert result["input_selection"]["truncated"] is True
+
+
+@pytest.mark.parametrize("configured, expected", [("25", 4), ("2", 2)])
+def test_refiner_stops_repeated_tool_roundtrips(monkeypatch, configured, expected):
+    monkeypatch.setenv("V2_LLM_REQUEST_LIMIT", configured)
+    calls = []
+
+    async def lookup(query: str) -> dict:
+        """Retrieve a small record."""
+        return {"id": query}
+
+    def respond(messages, info):
+        calls.append(messages)
+        return ModelResponse(parts=[ToolCallPart("lookup", {"query": "repo"}, f"lookup-{len(calls)}")])
+
+    monkeypatch.setattr(runtime_module.V2LLMRuntime, "_resolve_model_config", lambda _self: {"model": "test", "provider": "test"})
+    monkeypatch.setattr(runtime_module, "create_pydantic_ai_model", lambda _: FunctionModel(respond))
+    monkeypatch.setattr(runtime_module, "get_model_parameters", lambda _: {})
+    with pytest.raises(LLMRuntimeError, match="request_limit"):
+        asyncio.run(RepositoryRefinerAgent().run(
+            refiner_input=RepositoryRefinerInput(entity={"id": "https://github.com/acme/repo"}),
+            tools=[Tool(lookup)],
+        ))
+    assert len(calls) == expected

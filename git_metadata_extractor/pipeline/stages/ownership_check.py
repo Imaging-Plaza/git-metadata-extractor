@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import os
 import re
-import uuid
 from copy import deepcopy
 from typing import Any
 from urllib.parse import urlparse
@@ -1720,187 +1719,43 @@ def _synthesize_owner_person_stub(handle: str) -> dict[str, Any]:
 def guarantee_repo_author(
     reconciled: ReconciledEntities,
 ) -> tuple[ReconciledEntities, list[str]]:
-    """Salvage Repository entities whose `schema:author` array is empty.
+    """Use an observed Person owner when repository author evidence is absent.
 
-    Known bug: occasionally the LLM repo agent emits `schema:author`
-    references that reconciliation can't canonicalize, and after dropping
-    the unresolvable references the array ends up empty. Strict validation
-    requires `schema:author` to be **non-empty**, which would fail the
-    entire extraction. This is a workaround, not a real fix — the real fix
-    is to teach reconciliation to keep the LLM-emitted reference verbatim
-    when it can't canonicalize.
-
-    Mitigation, two-tier:
-    1. If a Person or Organization with the same github handle as the repo's
-       `<owner>` already exists in the graph, stamp its `id` into
-       `schema:author`.
-    2. Otherwise, synthesize a minimal `schema:Person` stub from the github
-       owner handle, insert it into the persons bucket, and stamp its id.
-       This recovers solo-user repos where no contributor data was extracted.
-
-    Always emits a warning so the salvage stays visible in the output.
-
-    Mutates a copy; the original `reconciled` is unchanged.
+    An Organization or unknown account is not evidence for a Person author.
+    Leave those authors empty; canonical SHACL reports its minCount constraint
+    as a warning. Ownership also does not establish any contribution count.
     """
-
     repositories = reconciled.entities.get("repositories")
     if not isinstance(repositories, list) or not repositories:
         return reconciled, []
-
     owner_index = _index_owners_and_orgs_by_handle(reconciled)
     warnings: list[str] = []
     new_repos: list[dict[str, Any]] = []
-    synthesized_persons: list[dict[str, Any]] = []
-    synthesized_handles: set[str] = set()
-    changed = False
-
-    salvaged_contributions: list[dict[str, Any]] = []
-    existing_contribution_ids = {
-        contribution.get("id")
-        for contribution in reconciled.contributions
-        if isinstance(contribution, dict) and isinstance(contribution.get("id"), str)
-    }
-
-    def _stamp_owner_contribution(person_id: str, repo_id: str) -> None:
-        """Emit a synthetic Contribution for the salvaged owner→repo pair.
-
-        Production audit found 146/441 repos where the owner appeared in
-        `schema:author` but had no matching `pulse:Contribution` edge —
-        these are exactly the repos that hit this salvage path. The
-        author edge is half a relationship; without the Contribution
-        the graph reports who-but-not-how-much, which downstream
-        aggregators see as inconsistent. Emit a minimal Contribution
-        with `pulse:contributionCount=1` (the at-least-one-commit
-        baseline a repo owner must logically have) and null dates so
-        downstream consumers can recognise it as a baseline edge.
-        """
-        composite_id = f"{person_id}__{repo_id}"
-        if composite_id in existing_contribution_ids:
-            return
-        salvaged_contributions.append(
-            {
-                "id": composite_id,
-                "type": "pulse:Contribution",
-                "shacl": "pulse:ContributionShape",
-                "identifiers": {
-                    "pulse:composite": composite_id,
-                    "uuid": str(uuid.uuid4()),
-                },
-                "idSource": "pulse:composite",
-                "pulse:contributionTo": repo_id,
-                "pulse:contributionCount": 1,
-                "pulse:firstContributionDate": None,
-                "pulse:lastContributionDate": None,
-                "schema:author": person_id,
-            },
-        )
-        existing_contribution_ids.add(composite_id)
-
     for entity in repositories:
-        if not isinstance(entity, dict):
+        if not isinstance(entity, dict) or entity.get("schema:author"):
             new_repos.append(entity)
             continue
-        author_value = entity.get("schema:author")
-        is_empty = (
-            author_value is None
-            or (isinstance(author_value, list) and len(author_value) == 0)
-        )
-        if not is_empty:
-            new_repos.append(entity)
-            continue
-
-        repo_id = entity.get("id") if isinstance(entity.get("id"), str) else "<unknown>"
-        owner_handle = _owner_handle_for_repo(entity)
         cloned = deepcopy(entity)
-        owner_entity = owner_index.get(owner_handle) if owner_handle else None
-        owner_is_person = (
-            isinstance(owner_entity, dict)
-            and owner_entity.get("type") == "schema:Person"
-        )
-        owner_is_org = (
-            isinstance(owner_entity, dict)
-            and owner_entity.get("type") == "org:Organization"
-        )
-        if owner_is_person:
-            owner_id = owner_entity.get("id")
-            if isinstance(owner_id, str) and owner_id:
-                cloned["schema:author"] = [owner_id]
-                changed = True
-                _stamp_owner_contribution(owner_id, repo_id)
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"stamped fallback owner '{owner_id}' as schema:author on "
-                    f"{repo_id} (handle '{owner_handle}'). The LLM repo agent "
-                    "likely emitted a contributor reference that reconciliation "
-                    "couldn't canonicalize.",
-                )
-                new_repos.append(cloned)
-                continue
-        if owner_handle:
-            handle_original_case = _owner_handle_for_repo_original_case(entity) or owner_handle
-            # When the github account is already taken by an Organization
-            # entity in the graph, the synthesized Person needs a distinct
-            # id so the two don't collide. Use a urn-shaped id rooted at
-            # the repository so the placeholder is uniquely scoped.
-            if owner_is_org:
-                stub_id = f"urn:pulse:repo-author:{handle_original_case}/{handle_original_case}"
-                synthesis_key = f"org-owner:{owner_handle}"
-            else:
-                stub_id = f"https://github.com/{handle_original_case}"
-                synthesis_key = owner_handle
-            if synthesis_key not in synthesized_handles:
-                stub = _synthesize_owner_person_stub(handle_original_case)
-                if owner_is_org:
-                    stub["id"] = stub_id
-                    stub["idSource"] = "uuid"
-                synthesized_persons.append(stub)
-                synthesized_handles.add(synthesis_key)
-            cloned["schema:author"] = [stub_id]
-            changed = True
-            _stamp_owner_contribution(stub_id, repo_id)
-            if owner_is_org:
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"github owner '{handle_original_case}' is an Organization "
-                    "and SHACL requires schema:author targets to be Person — "
-                    f"synthesized Person placeholder '{stub_id}' as schema:author "
-                    f"on {repo_id}.",
-                )
-            else:
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"synthesized owner Person stub '{stub_id}' as schema:author on "
-                    f"{repo_id} (handle '{handle_original_case}'). No matching Person "
-                    "or Organization existed in the graph — typical of solo-user "
-                    "repositories with no extracted contributor data.",
-                )
-            new_repos.append(cloned)
-            continue
-        # Could not derive a github owner handle — leave the empty array.
-        # Strict validation will still reject the root.
-        warnings.append(
-            "KNOWN BUG (schema:author empty after reconciliation): could not "
-            f"derive a github owner handle for {repo_id}. Strict validation "
-            "will reject this root.",
-        )
+        repo_id = entity.get("id", "<unknown>")
+        owner_handle = _owner_handle_for_repo(entity)
+        owner = owner_index.get(owner_handle) if owner_handle else None
+        if isinstance(owner, dict) and owner.get("type") == "schema:Person" and owner.get("id"):
+            cloned["schema:author"] = [owner["id"]]
+            warnings.append(
+                f"Empty repository author list: stamped fallback owner '{owner['id']}' "
+                f"as schema:author on {repo_id}. No contribution count inferred.",
+            )
+        else:
+            cloned["schema:author"] = []
+            warnings.append(
+                f"Repository {repo_id} has no supported Person author; "
+                "left schema:author empty. Canonical SHACL requires an author "
+                "and will report missing evidence.",
+            )
         new_repos.append(cloned)
-
-    if not changed and not warnings:
-        return reconciled, []
-
     new_entities = {bucket: list(value) for bucket, value in reconciled.entities.items()}
     new_entities["repositories"] = new_repos
-    if synthesized_persons:
-        new_entities["persons"] = list(new_entities.get("persons") or []) + synthesized_persons
-    new_contributions = list(reconciled.contributions) + salvaged_contributions
-    new_reconciled = ReconciledEntities(
-        entities=new_entities,
-        memberships=list(reconciled.memberships),
-        contributions=new_contributions,
-        link_warnings=list(reconciled.link_warnings),
-        reconciliation_debug=dict(reconciled.reconciliation_debug),
-    )
-    return new_reconciled, warnings
+    return reconciled.model_copy(update={"entities": new_entities}), warnings
 
 
 def _strip_github_props(entity: dict[str, Any]) -> list[str]:
