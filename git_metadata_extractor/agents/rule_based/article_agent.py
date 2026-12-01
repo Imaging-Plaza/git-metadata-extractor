@@ -13,6 +13,10 @@ from git_metadata_extractor.agents.models import (
     generate_uuid,
     validate_permissive,
 )
+from git_metadata_extractor.agents.rule_based._context import (
+    collect_known_organizations,
+    collect_known_persons,
+)
 from git_metadata_extractor.canonicalization.doi import doi_iri
 from git_metadata_extractor.canonicalization.infoscience import infoscience_article_iri
 from git_metadata_extractor.canonicalization.string_utils import (
@@ -109,53 +113,6 @@ def _dedupe_preserve_order(values: list[str]) -> list[str]:
 def _append_unique(target: list[str], warning: str) -> None:
     if warning and warning not in target:
         target.append(warning)
-
-
-def _is_pipeline_key(candidate: str, prefix: str) -> bool:
-    normalized = candidate.strip().lower()
-    return normalized == prefix or normalized.startswith(f"{prefix}:")
-
-
-def _collect_pipeline_entities(
-    context: dict[str, Any],
-    *,
-    prefix: str,
-) -> list[dict[str, Any]]:
-    pipeline_outputs = context.get("pipeline_outputs")
-    if not isinstance(pipeline_outputs, dict):
-        return []
-
-    entities: list[dict[str, Any]] = []
-    for key, value in pipeline_outputs.items():
-        if not isinstance(key, str) or not _is_pipeline_key(key, prefix):
-            continue
-        if isinstance(value, dict) and value:
-            entities.append(value)
-    return entities
-
-
-def _collect_known_persons(context: dict[str, Any]) -> list[dict[str, Any]]:
-    entities: list[dict[str, Any]] = []
-    for key in ("known_persons", "persons"):
-        value = context.get(key)
-        if isinstance(value, list):
-            entities.extend(
-                item for item in value if isinstance(item, dict) and item
-            )
-    entities.extend(_collect_pipeline_entities(context, prefix="person_agent"))
-    return entities
-
-
-def _collect_known_organizations(context: dict[str, Any]) -> list[dict[str, Any]]:
-    entities: list[dict[str, Any]] = []
-    for key in ("known_organizations", "organizations"):
-        value = context.get(key)
-        if isinstance(value, list):
-            entities.extend(
-                item for item in value if isinstance(item, dict) and item
-            )
-    entities.extend(_collect_pipeline_entities(context, prefix="org_agent"))
-    return entities
 
 
 def _register_lookup_token(lookup: dict[str, str], token: Any, canonical_id: str) -> None:
@@ -826,11 +783,11 @@ class ArticleAgentV2:
         query_terms.extend(_extract_root_terms(context))
         if include_person:
             query_terms.extend(
-                _extract_person_terms(_collect_known_persons(context)),
+                _extract_person_terms(collect_known_persons(context)),
             )
         if include_org:
             query_terms.extend(
-                _extract_organization_terms(_collect_known_organizations(context)),
+                _extract_organization_terms(collect_known_organizations(context)),
             )
         query_terms = _dedupe_preserve_order(query_terms)
         if self._max_queries <= 0:
@@ -893,10 +850,10 @@ class ArticleAgentV2:
             )
 
         person_lookup, authority_lookup = _build_person_lookup(
-            _collect_known_persons(context),
+            collect_known_persons(context),
             person_derivations=context.get("person_derivations"),
         )
-        organization_lookup = _build_organization_lookup(_collect_known_organizations(context))
+        organization_lookup = _build_organization_lookup(collect_known_organizations(context))
 
         # Keep document evidence as a fallback if a richer provider hit cannot
         # satisfy the schema. Never blend its facts into a snapshot assertion.
@@ -932,7 +889,7 @@ class ArticleAgentV2:
                 person_lookup=person_lookup,
                 authority_lookup=authority_lookup,
                 publication_reference=publication_reference,
-                cited_persons=_collect_known_persons(context) if candidate_doi in cited_dois else None,
+                cited_persons=collect_known_persons(context) if candidate_doi in cited_dois else None,
             )
             for unresolved_author in unresolved_authors:
                 if unresolved_author not in unresolved_author_names:

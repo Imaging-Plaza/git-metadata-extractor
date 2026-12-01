@@ -117,10 +117,6 @@ def test_remote_mode_builds_no_local_index_clients(monkeypatch):
     monkeypatch.setenv("SOURCES_API_URL", "http://sources:8001")
     monkeypatch.setenv("SOURCES_API_TOKEN", "test-credential")
 
-    def forbidden(*_args):
-        pytest.fail("Remote mode must not construct a local index provider")
-
-    monkeypatch.setattr(runtime, "_resolve_registered_provider", forbidden)
     state = SimpleNamespace()
 
     async def run():

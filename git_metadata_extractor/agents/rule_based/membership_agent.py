@@ -11,6 +11,10 @@ from git_metadata_extractor.agents.models import (
     generate_uuid,
     validate_permissive,
 )
+from git_metadata_extractor.agents.rule_based._context import (
+    collect_known_organizations,
+    collect_known_persons,
+)
 from git_metadata_extractor.canonicalization.string_utils import (
     normalize_string,
     strip_accents,
@@ -159,49 +163,6 @@ def _resolve_lookup_token(lookup: dict[str, str], token: Any) -> str | None:
 def _append_unique(target: list[str], warning: str) -> None:
     if warning and warning not in target:
         target.append(warning)
-
-
-def _is_pipeline_key(candidate: str, prefix: str) -> bool:
-    normalized = candidate.strip().lower()
-    return normalized == prefix or normalized.startswith(f"{prefix}:")
-
-
-def _collect_pipeline_entities(
-    context: dict[str, Any],
-    *,
-    prefix: str,
-) -> list[dict[str, Any]]:
-    pipeline_outputs = context.get("pipeline_outputs")
-    if not isinstance(pipeline_outputs, dict):
-        return []
-
-    entities: list[dict[str, Any]] = []
-    for key, value in pipeline_outputs.items():
-        if not isinstance(key, str) or not _is_pipeline_key(key, prefix):
-            continue
-        if isinstance(value, dict) and value:
-            entities.append(value)
-    return entities
-
-
-def _collect_known_persons(context: dict[str, Any]) -> list[dict[str, Any]]:
-    persons: list[dict[str, Any]] = []
-    for key in ("known_persons", "persons"):
-        value = context.get(key)
-        if isinstance(value, list):
-            persons.extend(item for item in value if isinstance(item, dict) and item)
-    persons.extend(_collect_pipeline_entities(context, prefix="person_agent"))
-    return persons
-
-
-def _collect_known_organizations(context: dict[str, Any]) -> list[dict[str, Any]]:
-    organizations: list[dict[str, Any]] = []
-    for key in ("known_organizations", "organizations"):
-        value = context.get(key)
-        if isinstance(value, list):
-            organizations.extend(item for item in value if isinstance(item, dict) and item)
-    organizations.extend(_collect_pipeline_entities(context, prefix="org_agent"))
-    return organizations
 
 
 def _register_lookup_token(lookup: dict[str, str], token: Any, canonical_id: str) -> None:
@@ -400,8 +361,8 @@ class MembershipAgentV2:
         del providers
 
         warnings: list[str] = []
-        persons = _collect_known_persons(context)
-        organization_lookup = _build_organization_lookup(_collect_known_organizations(context))
+        persons = collect_known_persons(context)
+        organization_lookup = _build_organization_lookup(collect_known_organizations(context))
 
         membership_data_by_composite: dict[str, dict[str, str | None]] = {}
         for person in persons:

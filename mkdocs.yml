@@ -61,6 +61,7 @@ nav:
           - Run and Review: sources-benchmark.md
           - Live Results (2026-11-13): sources-benchmark-results-2026-11-13.md
           - Docker Follow-up (2026-11-16): sources-benchmark-results-2026-11-16.md
+          - Simplification and Direct APIs: simplification-results-2026-12-01.md
           - Enrichment Corrections: enrichment-fixes-2026-11-13.md
           - Membership and Availability: availability-fixes-2026-11-16.md
       - Documentation Publishing: publishing.md
@@ -98,3 +99,4 @@ not_in_nav: |
   archive/UPDATES_SUMMARY.md
   archive/issue-brief-gimie-github-cff-edge-cases.md
   releases/legacy-releases.md
+  superpowers/plans/

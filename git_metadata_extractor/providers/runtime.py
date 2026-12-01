@@ -341,25 +341,6 @@ async def close_shared_providers(state) -> None:
         await resources.aclose()
 
 
-def _resolve_registered_provider(state, registration):
-    attribute = f"v2_{registration.name}_provider"
-    existing = getattr(state, attribute, None)
-    if existing is not None:
-        return existing if isinstance(existing, registration.expected_type) else None
-    provider = None
-    if _is_truthy_env(os.getenv(registration.env_var, "true")):
-        try:
-            provider = registration.builder()
-        except Exception as exc:  # noqa: BLE001 - optional index unavailability is nonfatal
-            logger.warning(
-                "Provider %s unavailable (%s)", registration.name, type(exc).__name__,
-            )
-        if provider is not None:
-            _shared_resources(state).owned.append(provider)
-    setattr(state, attribute, provider)
-    return provider
-
-
 def _build_index_providers(state) -> dict:
     """Compose HTTP adapters; an unconfigured service has no index backend."""
     remote = getattr(state, "v2_sources_provider", None)

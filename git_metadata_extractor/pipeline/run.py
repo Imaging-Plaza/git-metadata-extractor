@@ -1306,9 +1306,8 @@ def _ownership_check(state: PipelineState) -> None:
 
 
 def _owner_inference(state: PipelineState) -> None:
-    # Runs BEFORE prune_dangling_refs so it can materialise minimal Person
-    # stubs for github owners with no matching entity — prune would clear
-    # `pulse:ownedBy` first and the stub opportunity would be lost.
+    # Link observed owners and normalize explicit references before pruning
+    # those whose targets are absent from the graph.
     state.assembled, produced = infer_owners(state.assembled)
     _log("owner_inference", "stamped=%d", len(produced), state=state)
     state.warn_all(produced)

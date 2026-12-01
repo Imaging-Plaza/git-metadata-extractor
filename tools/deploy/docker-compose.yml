@@ -92,7 +92,7 @@ services:
     # ghcr.io/sdsc-ordes/gimie-api images (pinned digest AND :latest) ship
     # gimie 0.6.1 with an app written for the 0.7.x API: every extraction
     # request fails and the error contract collapses to an empty payload.
-    # See dev/split-rag-indices/11-gimie-sidecar-jsonld-broken.md.
+    # See docs/OPERATIONS_RUNBOOK.md (GIMIE sidecar).
     build:
       context: ../gimie-api
     image: ${GIMIE_API_IMAGE:-gme-gimie-api:0.7.2}

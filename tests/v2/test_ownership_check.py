@@ -1,21 +1,19 @@
 from __future__ import annotations
 
-from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
+import pytest
+
+from git_metadata_extractor.pipeline.stages.models import (
+    AssembledOutput,
+    ReconciledEntities,
+)
 from git_metadata_extractor.pipeline.stages.ownership_check import (
-    _synthesize_owner_person_stub,
     guarantee_repo_author,
     infer_owners,
     validate_ownership,
 )
-
-
-def test_synthesized_owner_person_is_marked_reference_stub():
-    # Bug 07: genuine placeholders must carry `_stub` so its absence reliably
-    # means "independently extracted".
-    person = _synthesize_owner_person_stub("octocat")
-    assert person["_stub"] is True
-    assert person["id"] == "https://github.com/octocat"
-    assert person["type"] == "schema:Person"
+from git_metadata_extractor.pipeline.stages.prune_dangling_refs import (
+    prune_dangling_refs,
+)
 
 
 def _person(*, github_username: str, owns: list) -> dict:
@@ -211,6 +209,32 @@ def test_infer_owners_no_match_leaves_repo_alone() -> None:
     assert promoted.root_entity.get("pulse:ownedBy") in (None, "")
     assert promoted.related_entities[0]["pulse:owns"] == []
     assert warnings == []
+
+
+@pytest.mark.parametrize(
+    "owned_by",
+    [
+        "unknown-owner",
+        "https://github.com/unknown-owner",
+        {"@id": "https://github.com/unknown-owner"},
+    ],
+)
+def test_ownership_sequence_prunes_a_reference_to_an_unobserved_owner(
+    owned_by: str | dict[str, str],
+) -> None:
+    repo = _repo(full_name="unknown-owner/repo")
+    repo["pulse:ownedBy"] = owned_by
+    assembled = AssembledOutput(root_entity=repo, related_entities=[], excluded_entities=[])
+
+    checked, _ = validate_ownership(assembled)
+    inferred, _ = infer_owners(checked)
+    assert inferred.root_entity["pulse:ownedBy"] == {"@id": "https://github.com/unknown-owner"}
+    checked, _ = validate_ownership(inferred)
+    pruned, warnings = prune_dangling_refs(checked)
+
+    assert pruned.related_entities == []
+    assert pruned.root_entity.get("pulse:ownedBy") is None
+    assert warnings
 
 
 def test_infer_owners_does_not_overwrite_existing_owned_by() -> None:

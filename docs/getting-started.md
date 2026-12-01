@@ -81,7 +81,7 @@ and `.env.example`):
   devcontainer compose sets this to `http://gme-gimie-api:15400` for you. Outside
   the devcontainer, either point it at a running sidecar or `pip install
   gimie==0.7.2` for in-process extraction. See
-  [operations runbook §8](OPERATIONS_RUNBOOK.md#8-gimie-now-runs-as-a-sidecar-gimie_api_url-is-required).
+  [GIMIE operations guide](OPERATIONS_RUNBOOK.md#gimie-sidecar).
 
 ## 3. Run the API locally
 

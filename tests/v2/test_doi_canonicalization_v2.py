@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from git_metadata_extractor.canonicalization import doi_iri, parse_doi
 
 
@@ -10,8 +12,13 @@ def test_v2_alias_round_trips_on_canonical_input():
     assert parse_doi("https://doi.org/10.5281/zenodo.123") == "10.5281/zenodo.123"
 
 
-def test_v2_alias_handles_legacy_dx_doi_host():
-    assert doi_iri("https://dx.doi.org/10.1234/abc") == "https://doi.org/10.1234/abc"
+@pytest.mark.parametrize("resolver", [
+    "http://doi.org/", "https://dx.doi.org/", "HTTP://DX.DOI.ORG/", "Https://Doi.Org/",
+])
+def test_v2_alias_handles_doi_resolver_urls(resolver):
+    url = f"{resolver}10.1234/Paper.A"
+    assert doi_iri(url) == "https://doi.org/10.1234/Paper.A"
+    assert parse_doi(url) == "10.1234/Paper.A"
 
 
 def test_v2_alias_handles_doi_scheme_prefix():

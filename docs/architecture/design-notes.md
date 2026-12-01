@@ -17,7 +17,7 @@ flowchart TB
 
     subgraph Pipeline[V2 pipeline — git_metadata_extractor/pipeline/]
         P0[orchestrator]
-        P1[stages/* — 23 stages]
+        P1[stages/* — ordered stage chains]
         P2[per-entity agents<br/>git_metadata_extractor/agents/llm/* + rule_based/*]
     end
 

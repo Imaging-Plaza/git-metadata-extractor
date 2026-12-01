@@ -188,14 +188,14 @@ Fan-out is capped: `V2_MAX_REPO_FANOUT_ORG` (25) and `V2_MAX_REPO_FANOUT_USER` (
 | `validate_articles` | drop placeholder / sentinel-DOI articles |
 | `validate_author_classes` | drop `schema:author` refs that aren't a `schema:Person` |
 | `validate_ownership` | strip mismatched `pulse:owns` |
-| `infer_owners` | stamp `pulse:owns` / `pulse:ownedBy`; coerce bare logins to IRI shape |
+| `infer_owners` | link observed owners with `pulse:owns` / `pulse:ownedBy`; normalize references without inventing people |
 | `validate_ownership` *(again)* | second pass — catches inverse edges `infer_owners` just added |
 | `prune_dangling_refs` | drop refs whose target left the graph |
 | `infer_github_handle_parents` | ROR fuzzy-search for each GitHub org's parent; stamp `unitOf` |
 | `org_relationships` **[LLM]** | whole-graph call refining `unitOf` edges |
 | `infer_org_units` | deterministic name-token fallback for `unitOf` |
 | `demote_github_props_to_units` | move GitHub-only props off ROR-identified orgs |
-| `emit_fork_parent_stubs` | materialise a fork's upstream repository |
+| `emit_fork_parent_stubs` | materialise a fork's upstream repository from its URL; do not infer people or authors |
 | `infer_article_source_organization` | attribute articles to a source organisation |
 | `concept_tagging` **[off by default]** | EPFL Graph concepts / keywords / disciplines onto the root repo |
 | `tag_rule_based_disciplines` | deterministic discipline fallback |

@@ -265,6 +265,26 @@ def test_malformed_cff_preferred_citation_is_ignored(preferred):
     assert project_citations("", {"CITATION.cff": content}) == []
 
 
+@pytest.mark.parametrize(("dois", "expected"), [
+    (["10.48550/arXiv.2206.14220"], ["https://doi.org/10.48550/arXiv.2206.14220"]),
+    (["10.1234/first", "10.1234/second", "10.48550/arXiv.2206.14220"], []),
+])
+def test_cff_primary_citation_doi_selection(dois, expected):
+    content = "preferred-citation:\n  type: article\n  title: Paper\n  identifiers:\n"
+    content += "".join(f"  - type: doi\n    value: {doi}\n" for doi in dois)
+    assert [citation["iri"] for citation in project_citations("", {"CITATION.cff": content})] == expected
+
+
+@pytest.mark.parametrize(("url", "expected"), [
+    ("http://dx.doi.org/10.1234/Paper.A", ["https://doi.org/10.1234/Paper.A"]),
+    ("HTTPS://DOI.ORG/10.1234/Paper.A", ["https://doi.org/10.1234/Paper.A"]),
+    ("https://publisher.example/article/10.1234/Paper.A/pdf", []),
+])
+def test_cff_doi_field_accepts_resolver_urls(url, expected):
+    content = f"preferred-citation:\n  type: article\n  title: Paper\n  doi: {url}\n"
+    assert [citation["iri"] for citation in project_citations("", {"CITATION.cff": content})] == expected
+
+
 def test_title_match_does_not_take_previous_papers_doi_in_same_paragraph():
     readme = (
         "## Citation\n\n@article{project, title={Requested project paper}}\n\n"

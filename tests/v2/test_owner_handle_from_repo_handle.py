@@ -7,13 +7,12 @@ The URL form used to yield the scheme fragment `'https:'`, which cascaded into
 
 from __future__ import annotations
 
-import re
-from typing import Any
-
 import pytest
 
+from git_metadata_extractor.pipeline.stages.models import AssembledOutput
 from git_metadata_extractor.pipeline.stages.ownership_check import (
     _extract_owner_from_repo_handle,
+    emit_fork_parent_stubs,
 )
 
 
@@ -68,54 +67,49 @@ def test_url_path_is_parsed_for_any_host() -> None:
     assert _extract_owner_from_repo_handle("https://example.org/a/b") == "a"
 
 
-# --------------------------------------------------------------------------
-# `pulse:githubUsername` is a URL on every synthesized Person stub
-# --------------------------------------------------------------------------
-
-GITHUB_USERNAME_PATTERN = re.compile(
-    r"^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
-)
-
-
-def _person_stubs(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [e for e in entities if e.get("type") == "schema:Person"]
-
-
-def test_fork_parent_owner_stub_uses_the_canonical_profile_url() -> None:
-    """`ownership_check` has three Person-stub producers; all three had this bug.
-
-    Both the agent and strict JSON Schemas, and the SHACL PersonShape, pattern
-    `pulse:githubUsername` against `^https://github\\.com/...`. The bare handle
-    was written by the fork-parent emitter, which produced a SHACL violation on
-    5 of 120 corpus runs — every repo whose fork parent's owner was not already
-    in the graph. `schema:name` keeps the bare handle: that one is a display
-    string.
-    """
-    from git_metadata_extractor.pipeline.stages.models import (  # noqa: PLC0415
-        AssembledOutput,
-    )
-    from git_metadata_extractor.pipeline.stages.ownership_check import (  # noqa: PLC0415
-        emit_fork_parent_stubs,
-    )
-
-    repo = {
+@pytest.mark.parametrize("owner_type", [None, "org:Organization", "schema:Person"])
+def test_fork_parent_stub_preserves_reference_without_inferring_author(
+    owner_type: str | None,
+) -> None:
+    owner_id = "https://github.com/AlexsLemonade"
+    parent_id = "https://github.com/AlexsLemonade/OpenPBTA-analysis"
+    fork = {
         "id": "https://github.com/d3b-center/OpenPedCan-analysis",
         "type": "schema:SoftwareSourceCode",
-        "pulse:isForkOf": {
-            "@id": "https://github.com/AlexsLemonade/OpenPBTA-analysis",
-        },
+        "pulse:isForkOf": {"@id": parent_id},
     }
-    assembled, _warnings = emit_fork_parent_stubs(
-        AssembledOutput(root_entity=repo, related_entities=[], excluded_entities=[]),
+    related = [] if owner_type is None else [{"id": owner_id, "type": owner_type}]
+
+    assembled, _ = emit_fork_parent_stubs(
+        AssembledOutput(root_entity=fork, related_entities=related, excluded_entities=[]),
     )
 
-    stubs = _person_stubs(assembled.related_entities)
-    assert stubs, "no Person stub emitted for the fork parent's owner"
-    for stub in stubs:
-        handle = stub["pulse:githubUsername"]
-        assert GITHUB_USERNAME_PATTERN.match(handle), (
-            f"pulse:githubUsername must be a canonical profile URL, got {handle!r}"
-        )
-        assert stub["identifiers"]["pulse:githubUsername"] == handle
-        # The display name stays bare.
-        assert stub["schema:name"] == "AlexsLemonade"
+    assert assembled.root_entity["pulse:isForkOf"] == {"@id": parent_id}
+    assert assembled.related_entities[:-1] == related
+    parent = assembled.related_entities[-1]
+    assert parent["id"] == parent_id
+    assert parent["type"] == "schema:SoftwareSourceCode"
+    assert parent["schema:name"] == "OpenPBTA-analysis"
+    assert parent["pulse:githubRepositoryHandle"] == "AlexsLemonade/OpenPBTA-analysis"
+    assert parent["identifiers"]["pulse:githubRepositoryHandle"] == "AlexsLemonade/OpenPBTA-analysis"
+    assert parent["_stub"] is True
+    assert not parent.get("schema:author")
+
+
+def test_fork_parent_preserves_existing_repository_and_authorship() -> None:
+    parent = {
+        "id": "https://github.com/AlexsLemonade/OpenPBTA-analysis",
+        "type": "schema:SoftwareSourceCode",
+        "schema:author": ["https://github.com/observed-author"],
+    }
+    fork = {
+        "id": "https://github.com/d3b-center/OpenPedCan-analysis",
+        "type": "schema:SoftwareSourceCode",
+        "pulse:isForkOf": parent["id"],
+    }
+    assembled, _ = emit_fork_parent_stubs(
+        AssembledOutput(root_entity=fork, related_entities=[parent], excluded_entities=[]),
+    )
+
+    assert assembled.root_entity == fork
+    assert assembled.related_entities == [parent]

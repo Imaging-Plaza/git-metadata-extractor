@@ -12,6 +12,11 @@ creating tool-specific copies. GME and the independent sources checkout under
 They are separate Git repositories: commit each independently, keep the child
 ignored by GME, and never stage it as a nested repository or submodule.
 
+The entire root `dev/` directory is Git-ignored and local-only. Keep maintained
+documentation in `docs/`, reusable commands in `scripts/`, and tests in `tests/`.
+Never make a clean checkout depend on development scratch files. Ignoring
+`/dev/` does not ignore `scripts/dev/` or `tests/dev/`.
+
 Keep work local unless publication is explicitly requested. The exact tested
 sources revision/version lives in `config/services/sources.lock.json`, not in
 the shared branch name. After committing changes in sources, update that lock
@@ -95,10 +100,11 @@ git_metadata_extractor/
       agent_tools/               # Tool factories (selenium, ROR, ORCID, etc.)
                                   #   *_rag.py: source-service retrieval tools
                                   #   — see docs/v2-rag-tools.md
+      refiners/                  # bounded hybrid and full-LLM helpers
+        <kind>/agent.py          # typed patches over existing evidence
     rule_based/
+      _context.py               # shared ordered context/entity collection
       <kind>_agent.py            # deterministic counterparts (no LLM)
-    refiners/                    # hybrid-runtime LLM refiners — propose targeted
-      <kind>/agent.py            # patches over rule-based output, whitelisted fields only
 
   providers/                     # the provider/READ layer (was "ingest" pre-split)
     cache.py                     # ProviderCache (SQLite, WAL)
@@ -386,7 +392,7 @@ the 120-repo corpus. Regenerate the measurement with
 
 ## Substrate layer (opt-in, since 2026-09-09)
 
-`dev/refactor/PROVENANCE_ARCHITECTURE.md` phase 3. With `V2_SUBSTRATE_ENABLED=true`,
+With `V2_SUBSTRATE_ENABLED=true`,
 `/v2/extract` also returns a `substrate` field: the same extraction in the v3
 **raw** shapes, grouped into named graphs.
 
@@ -501,7 +507,7 @@ still a 204.
 
 ## Unification (opt-in, since 2026-09-09)
 
-`dev/refactor/PROVENANCE_ARCHITECTURE.md` phase 4. The substrate accumulates one named graph
+The substrate accumulates one named graph
 per `(platform x run)`; the unifier reads all of it, collapses records that
 describe the same entity, and writes `urn:pulse:graph:canonical`.
 
@@ -575,7 +581,7 @@ rewritten — loses data.
 
 ## Provenance (`graph:prov`, since 2026-09-09)
 
-`dev/refactor/PROVENANCE_ARCHITECTURE.md` phase 5. A value the unifier *chose* is a derived
+A value the unifier *chose* is a derived
 fact — not what any one source said, but what was decided among what several
 said. `unify/provenance.py` records the decision on the triple itself, as
 RDF-star:
@@ -682,7 +688,7 @@ code 3 marks a refusal.
 **This gate is also the sufficiency check.** Each layer passing its own shapes
 does not mean the substrate holds what canonical needs — the substrate was
 119/119 raw-conformant while missing two things `ArticleShape` and
-`OrganizationShape` require (§3j of `dev/refactor/REFACTOR_HANDOFF.md`). The only way to
+`OrganizationShape` require. The only way to
 find that out is to build canonical *from* the substrate and validate the
 result, which is exactly what this call does.
 
@@ -767,7 +773,7 @@ other route must run `verify_token`.
 | `RCP_TOKEN` / `OPENAI_API_KEY` / `OPENROUTER_API_KEY` | — | one is required for LLM mode |
 | `INFOSCIENCE_TOKEN` | unset | only for protected Infoscience routes |
 | `SELENIUM_REMOTE_URL` | unset | enables Selenium-backed link veracity + selenium-fetch tool |
-| `V2_AGENT_RUNTIME_DEFAULT` | `llm` | default runtime when `/v2/extract` omits `agent_runtime` |
+| `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | default runtime when `/v2/extract` omits `agent_runtime` |
 | `V2_USE_MOCK_PROVIDERS` | `true` | swap in mock GitHub/ORCID/Infoscience/ROR providers |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `/v2/extract` returns the graph in the **v3 canonical shapes** — platform profiles instead of flat handles, bare identifiers, deposits. Set `false` to restore the v2-shaped output without a redeploy. See "Output shape" below. |
 | `V2_SUBSTRATE_ENABLED` | `false` | project the **raw/substrate layer**: the extracted entities in the v3 raw shapes, grouped into one named graph per `pulse:ExtractionOutput` (one platform's slice of one run) and returned as the `substrate` field beside `output`. Off by default — additive, and unconsumed until the store-side unifier. |
@@ -993,8 +999,10 @@ caching; changing hybrid settings changes the cache key.
 Reuse `reconcile_reconciled_identities` before strict validation and
 `reconcile_assembled_identities` before projection; do not add per-producer
 repair stages. Preserve conflicting identities, original UUIDs, references and
-source facts. A known Organization owner must never become a fabricated Person
-or contribution. Empty observed author lists remain in the intermediate and
+source facts. An unobserved owner must never become a fabricated Person or contribution.
+Ownership inference links existing entities; unresolved targets are pruned.
+Fork-parent stubs preserve the observed repository reference without inventing
+a Person or authorship. A known Organization owner must never become a Person. Empty observed author lists remain in the intermediate and
 produce canonical SHACL warnings because the ontology still requires an author.
 
 ## Enrichment quality contracts

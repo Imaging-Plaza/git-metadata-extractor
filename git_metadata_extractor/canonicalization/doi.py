@@ -5,8 +5,10 @@ Kept compatible with the sources service without importing its index library.
 
 from __future__ import annotations
 
+import re
+
 _DOI_PREFIX = "https://doi.org/"
-_LEGACY_DX = "https://dx.doi.org/"
+_DOI_RESOLVER_PREFIX = re.compile(r"https?://(?:dx\.)?doi\.org/", re.IGNORECASE | re.ASCII)
 
 
 def doi_iri(doi: str | None) -> str | None:
@@ -22,10 +24,8 @@ def doi_iri(doi: str | None) -> str | None:
     s = str(doi).strip()
     if not s:
         return None
-    if s.startswith(_LEGACY_DX):
-        s = _DOI_PREFIX + s[len(_LEGACY_DX) :]
-    if s.startswith(_DOI_PREFIX):
-        return s.rstrip("/")
+    if resolver := _DOI_RESOLVER_PREFIX.match(s):
+        return (_DOI_PREFIX + s[resolver.end() :]).rstrip("/")
     if s.lower().startswith("doi:"):
         s = s[len("doi:") :]
     return _DOI_PREFIX + s
@@ -38,10 +38,8 @@ def parse_doi(iri_or_bare: str | None) -> str | None:
     s = str(iri_or_bare).strip()
     if not s:
         return None
-    if s.startswith(_DOI_PREFIX):
-        return s[len(_DOI_PREFIX) :].rstrip("/") or None
-    if s.startswith(_LEGACY_DX):
-        return s[len(_LEGACY_DX) :].rstrip("/") or None
+    if resolver := _DOI_RESOLVER_PREFIX.match(s):
+        return s[resolver.end() :].rstrip("/") or None
     if s.lower().startswith("doi:"):
         return s[len("doi:") :].rstrip("/") or None
     return s

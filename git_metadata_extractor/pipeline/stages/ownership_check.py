@@ -31,14 +31,16 @@ from uuid import uuid4
 
 from git_metadata_extractor.canonicalization.github import (
     github_org_iri,
-    github_user_iri,
     parse_github_org_iri,
 )
 from git_metadata_extractor.canonicalization.organization_evidence import (
     organization_name_matches,
     organization_website_matches,
 )
-from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
+from git_metadata_extractor.pipeline.stages.models import (
+    AssembledOutput,
+    ReconciledEntities,
+)
 
 OWNS_KEY = "pulse:owns"
 OWNERS_BY_TYPE: dict[str, str] = {
@@ -413,13 +415,6 @@ def infer_owners(
     Returns a copy of `assembled` with the relationships stamped, plus a list
     of human-readable warnings reporting each inferred link.
     """
-    candidates: list[dict[str, Any]] = []
-    if isinstance(assembled.root_entity, dict):
-        candidates.append(assembled.root_entity)
-    candidates.extend(
-        entity for entity in assembled.related_entities if isinstance(entity, dict)
-    )
-
     new_root: dict[str, Any] | None = (
         deepcopy(assembled.root_entity)
         if isinstance(assembled.root_entity, dict)
@@ -489,13 +484,8 @@ def infer_owners(
                 f"(handle '{owner_handle}').",
             )
 
-    # Final sweep: any repository that still carries a plain-string
-    # `pulse:ownedBy` (because no matching owner entity was found in the
-    # graph — typical of solo-user repos) is coerced to IRI shape and a
-    # minimal Person stub is materialized when the target is a github
-    # user URL with no matching Person/Org in the graph. Without the stub,
-    # SHACL fails because `pulse:ownedBy` requires the target to be a
-    # `schema:Person` or `org:Organization`.
+    # Normalize explicit owner references for downstream validation and pruning.
+    # A GitHub profile URL alone does not establish the account type.
     for entity in new_candidates:
         if entity.get("type") != REPOSITORY_TYPE:
             continue
@@ -506,68 +496,6 @@ def infer_owners(
             entity[OWNED_BY_KEY] = {"@id": value}
         else:
             entity[OWNED_BY_KEY] = {"@id": f"https://github.com/{value}"}
-
-    # Materialize Person stubs for github-user `pulse:ownedBy` targets that
-    # have no matching Person/Organization in the graph. These are typically
-    # solo-author repos where the owner never produced a contributor record.
-    existing_ids = {
-        e.get("id") or e.get("@id")
-        for e in new_candidates
-        if isinstance(e, dict) and (e.get("id") or e.get("@id"))
-    }
-    new_stubs: list[dict[str, Any]] = []
-    seen_stubs: set[str] = set()
-    for entity in new_candidates:
-        if entity.get("type") != REPOSITORY_TYPE:
-            continue
-        value = entity.get(OWNED_BY_KEY)
-        if not isinstance(value, dict):
-            continue
-        target_id = value.get("@id")
-        if not isinstance(target_id, str) or not target_id:
-            continue
-        if target_id in existing_ids or target_id in seen_stubs:
-            continue
-        if not target_id.startswith("https://github.com/"):
-            continue
-        handle = target_id.removeprefix("https://github.com/").strip("/").split("/")[0]
-        if not handle:
-            continue
-        stub_uuid = str(uuid4())
-        # `pulse:githubUsername` is the canonical profile URL, not the bare
-        # handle: both the agent and strict schemas pattern-match it against
-        # `^https://github\.com/...`, and so does the SHACL shape. Writing the
-        # bare handle here produced 5 invalid Person stubs in a 120-repo corpus
-        # — invisible for as long as the test suite validated against a stale
-        # copy of these schemas that carried no `pattern`. `schema:name` keeps
-        # the bare handle: that one is a display string.
-        # Built from `handle` rather than reused from `target_id`, because
-        # `target_id` may carry extra path segments that `handle` has stripped.
-        profile_url = github_user_iri(handle) or target_id
-        new_stubs.append(
-            {
-                "id": target_id,
-                "type": "schema:Person",
-                "shacl": "pulse:PersonShape",
-                "identifiers": {
-                    "pulse:githubUsername": profile_url,
-                    "uuid": stub_uuid,
-                },
-                "idSource": "pulse:githubUsername",
-                "schema:name": handle,
-                "pulse:githubUsername": profile_url,
-                # Reference-only placeholder for an inferred owner, not an
-                # independently-extracted Person (Bug 07: complete `_stub`).
-                "_stub": True,
-            },
-        )
-        seen_stubs.add(target_id)
-        warnings.append(
-            f"Inferred minimal Person stub for github owner '{handle}' "
-            f"({target_id}) referenced by repository {entity.get('id')}.",
-        )
-    if new_stubs:
-        new_related = list(new_related) + new_stubs
 
     return (
         AssembledOutput(
@@ -1664,58 +1592,6 @@ def _index_owners_and_orgs_by_handle(
     return index
 
 
-def _synthesize_owner_person_stub(handle: str) -> dict[str, Any]:
-    """Build a minimal valid `schema:Person` from a github owner handle.
-
-    Used by `guarantee_repo_author` when the repository's owner handle has no
-    Person or Organization entity in the reconciled graph (typical of solo
-    repos with no extracted contributors). The stub must satisfy the strict
-    Person schema so it survives validation and can be referenced as
-    `schema:author` on the root repository.
-
-    `pulse:githubUsername` carries the **canonical profile URL**, not the bare
-    handle. The strict Person schema's `anyOf` requires
-    `^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}$`, so a bare handle
-    fails every branch, the stub is excluded by strict validation, the
-    repository's `schema:author` is left empty, and SHACL then reports
-    `sh:minCount 1` unsatisfied. That was 46 of the 60 SHACL violations in the
-    baseline corpus — the salvage ran and produced an entity its own schema
-    rejected. See `tests/v2/corpus/BASELINE_FINDINGS.md`.
-    """
-    profile_url = f"https://github.com/{handle}"
-    return {
-        "id": profile_url,
-        "type": "schema:Person",
-        "shacl": "pulse:PersonShape",
-        "identifiers": {
-            "pulse:orcid": None,
-            "pulse:infosciencePersonIdentifier": None,
-            "pulse:githubUsername": profile_url,
-            "uuid": str(uuid4()),
-        },
-        "idSource": "pulse:githubUsername",
-        "schema:name": handle,
-        # `schema:url` intentionally left None — for github-only synthesized
-        # stubs the only candidate URL would be the github profile, which
-        # IS the Person's `id`. Emitting it produces a tautological
-        # self-loop (Bug P, 1505 cases in the production audit + 14 more
-        # observed in `gabyx/pandoc` even after the agent-side fixes,
-        # because the stubs are added downstream of those agents).
-        "schema:url": None,
-        # URL form, for the same schema reason as `identifiers` above.
-        "pulse:githubUsername": profile_url,
-        "pulse:orcidIdentifier": None,
-        "pulse:infosciencePersonIdentifier": None,
-        "org:hasMembership": [],
-        "pulse:hasContribution": [],
-        "pulse:owns": [],
-        # Reference-only placeholder (synthesized from a handle), not an
-        # independently-extracted Person — complete the `_stub` signal so its
-        # absence reliably means "fully extracted" (Bug 07).
-        "_stub": True,
-    }
-
-
 def guarantee_repo_author(
     reconciled: ReconciledEntities,
 ) -> tuple[ReconciledEntities, list[str]]:
@@ -1944,21 +1820,10 @@ def demote_github_props_to_units(  # noqa: C901
 def emit_fork_parent_stubs(
     assembled: AssembledOutput,
 ) -> tuple[AssembledOutput, list[str]]:
-    """For every repo with `pulse:isForkOf = <github_url>` referencing an
-    upstream not in the graph, emit minimal `schema:SoftwareSourceCode` +
-    `schema:Person` stubs so the SHACL `sh:class schema:SoftwareSourceCode`
-    constraint on `pulse:isForkOf` is satisfied.
+    """Materialize an upstream repository named by an explicit fork reference.
 
-    Without these stubs SHACL flags 3 violations per fork
-    (`schema:name`, `schema:author`, `pulse:githubRepositoryHandle` — all
-    minCount 1 on `pulse:RepositoryShape`). With them the graph conforms
-    and downstream consumers get a "this is a fork of X" pointer they
-    can dereference.
-
-    The stub carries only the SHACL-required fields:
-    SoftwareSourceCode → `schema:name`, `pulse:githubRepositoryHandle`,
-    `schema:author`. Person → `schema:name`, `pulse:githubUsername`.
-    `_stub = True` marks them as derived.
+    The repository URL supplies its identifier, handle and display name.
+    Authorship remains absent unless an existing upstream node supplies it.
     """
     new_root: dict[str, Any] | None = (
         deepcopy(assembled.root_entity)
@@ -1982,7 +1847,6 @@ def emit_fork_parent_stubs(
 
     warnings: list[str] = []
     new_stubs: list[dict[str, Any]] = []
-    seen_stubs: set[str] = set()
 
     for entity in candidates:
         if entity.get("type") != REPOSITORY_TYPE:
@@ -1991,7 +1855,7 @@ def emit_fork_parent_stubs(
         target = fork_of.get("@id") if isinstance(fork_of, dict) else fork_of
         if not isinstance(target, str) or not target.startswith("https://github.com/"):
             continue
-        if target in existing_ids or target in seen_stubs:
+        if target in existing_ids:
             continue
         handle = target.removeprefix("https://github.com/").strip("/")
         if "/" not in handle:
@@ -1999,35 +1863,6 @@ def emit_fork_parent_stubs(
         owner, repo_name = handle.split("/", maxsplit=1)
         if not (owner and repo_name):
             continue
-        owner_url = f"https://github.com/{owner}"
-
-        # Person stub (parent's owner). Skip if already present.
-        if owner_url not in existing_ids and owner_url not in seen_stubs:
-            new_stubs.append(
-                {
-                    "id": owner_url,
-                    "type": "schema:Person",
-                    "shacl": "pulse:PersonShape",
-                    "identifiers": {
-                        # Canonical profile URL, not the bare handle: the
-                        # PersonShape patterns this against
-                        # `^https://github\.com/...`, and `owner_url` is
-                        # already exactly that. The bare form here produced a
-                        # SHACL violation on every fork whose parent owner was
-                        # not otherwise in the graph — 5 of 120 corpus runs.
-                        "pulse:githubUsername": owner_url,
-                        "uuid": str(uuid4()),
-                    },
-                    "idSource": "pulse:githubUsername",
-                    # Display string: the bare handle is correct here.
-                    "schema:name": owner,
-                    "pulse:githubUsername": owner_url,
-                    "_stub": True,
-                },
-            )
-            seen_stubs.add(owner_url)
-
-        # SoftwareSourceCode stub for the fork parent.
         new_stubs.append(
             {
                 "id": target,
@@ -2040,18 +1875,16 @@ def emit_fork_parent_stubs(
                 "idSource": "pulse:githubRepositoryHandle",
                 "schema:name": repo_name,
                 "pulse:githubRepositoryHandle": handle,
-                "schema:author": [owner_url],
                 "_stub": True,
             },
         )
-        seen_stubs.add(target)
+        existing_ids.add(target)
         warnings.append(
             f"Inferred minimal SoftwareSourceCode stub for fork parent "
             f"{target!r} referenced by {entity.get('id')}.",
         )
 
-    if new_stubs:
-        new_related = list(new_related) + new_stubs
+    new_related.extend(new_stubs)
 
     return (
         AssembledOutput(

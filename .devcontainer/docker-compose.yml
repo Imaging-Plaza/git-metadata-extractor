@@ -89,7 +89,7 @@ services:
   # GME-maintained image (tools/gimie-api) — the upstream
   # ghcr.io/sdsc-ordes/gimie-api images ship gimie 0.6.1 with an app written
   # for the 0.7.x API and never produce output. See
-  # dev/split-rag-indices/11-gimie-sidecar-jsonld-broken.md.
+  # docs/OPERATIONS_RUNBOOK.md (GIMIE sidecar).
   gme-gimie-api:
     build:
       context: ../tools/gimie-api

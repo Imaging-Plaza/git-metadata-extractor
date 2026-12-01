@@ -14,7 +14,7 @@ import re
 from datetime import date
 from typing import Any
 
-from git_metadata_extractor.canonicalization.doi import doi_iri
+from git_metadata_extractor.canonicalization.doi import doi_iri, parse_doi
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.parsers.citation_cff import parse_citation_cff
 
@@ -227,33 +227,43 @@ def _readme_citations(readme: str) -> list[ProjectCitation]:
     return result
 
 
+def _cff_reference(record: dict[str, Any]) -> str | None:
+    identifiers = record.get("identifiers", [])
+    declared = [record.get("doi"), *(item["value"] for item in identifiers if item["type"] == "doi")]
+    dois = {
+        iri.casefold(): iri
+        for value in declared
+        if (bare := parse_doi(value)) and _DOI.fullmatch(bare) and (iri := _reference(bare))
+    }
+    # A preprint mirror can accompany one published DOI. Publisher URLs can
+    # embed the same DOI with extra path segments, such as /pdf.
+    published = [iri for key, iri in dois.items() if not key.startswith("https://doi.org/10.48550/arxiv.")]
+    candidates = published or list(dois.values())
+    if candidates:
+        return candidates[0] if len(candidates) == 1 else None
+
+    urls = [record.get("url", ""), *(item["value"] for item in identifiers if item["type"] == "url")]
+    doi_values = " ".join(match.group() for url in urls for match in _DOI.finditer(url))
+    return _unambiguous_reference(doi_values or " ".join(urls))
+
+
 def _aux_citations(filename: str, content: str) -> list[ProjectCitation]:
     if filename.lower() == "citation.cff":
         parsed = parse_citation_cff(content) or {}
         preferred = parsed.get("preferred-citation") or parsed
-        if preferred.get("type") in {"article", "conference-paper"}:
-            identifiers = [str(preferred.get("doi", "")), str(preferred.get("url", ""))]
-            identifiers.extend(
-                item["value"] for item in preferred.get("identifiers", [])
-                if item.get("type") in {"doi", "url"}
-            )
-            # A DOI and its arXiv mirror identify one citation; two distinct
-            # declared DOIs are ambiguous and must not silently choose a paper.
-            doi_values = " ".join(match.group() for value in identifiers for match in _DOI.finditer(value))
-            iri = _unambiguous_reference(doi_values or " ".join(identifiers))
-            if iri:
-                return [
-                    ProjectCitation(
-                        iri=iri, title=preferred.get("title"), source=filename,
-                        authors=[
-                            " ".join(author[key] for key in ("given-names", "name-particle", "family-names", "name-suffix") if author.get(key))
-                            for author in preferred.get("authors", [])
-                            if author.get("__kind__") == "person"
-                        ] or None,
-                        publication_date=_publication_date(preferred),
-                        url=preferred.get("url"),
-                    ),
-                ]
+        if preferred.get("type") in {"article", "conference-paper"} and (iri := _cff_reference(preferred)):
+            return [
+                ProjectCitation(
+                    iri=iri, title=preferred.get("title"), source=filename,
+                    authors=[
+                        " ".join(author[key] for key in ("given-names", "name-particle", "family-names", "name-suffix") if author.get(key))
+                        for author in preferred.get("authors", [])
+                        if author.get("__kind__") == "person"
+                    ] or None,
+                    publication_date=_publication_date(preferred),
+                    url=preferred.get("url"),
+                ),
+            ]
     elif filename.lower() == "citation.bib":
         return [
             citation

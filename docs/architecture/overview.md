@@ -201,7 +201,7 @@ The LLM is never trusted with identity or counts. These run post-LLM, in code:
 | Guard | Effect |
 |---|---|
 | `force_server_uuid` | overwrites the model's UUID with a server-generated one, in `identifiers.uuid` only |
-| Repository agent | stars/forks come from GitHub REST, not the model; discipline falls back to `wd:Q428691` when empty |
+| Repository agent | stars/forks come from GitHub REST, not the model; discipline stays empty when there is no supported domain signal |
 | Contribution agent | `schema:author` and `pulse:contributionTo` are stamped from the orchestrator's authoritative pair, whatever the model emitted |
 | Article agent | drops the entity when `schema:identifier` is a placeholder DOI (`10.0000/…`) or a sentinel (`UNKNOWN`, `N/A`, `TBD`) with no Infoscience id |
 | Membership agents | swap `time:hasBeginning` / `hasEnd` when ORCID returns them inverted |

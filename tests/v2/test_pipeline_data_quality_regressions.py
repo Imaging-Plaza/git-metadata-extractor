@@ -1,24 +1,7 @@
-"""Regression tests for the v1-era data-quality issues #29–#36.
+"""Regression tests for GitHub organization properties and membership roles.
 
-The fixes themselves shipped quietly inside v2 pipeline stages — see
-`demote_github_props_to_units`, `_pick_membership_role`, and the owner-stub
-synthesis path in `guarantee_repo_author`. The issues remained open because
-every one of them carries an explicit "add tests to prevent regression"
-task that nobody followed up on. This module fills that gap with
-targeted unit tests that exercise the functions directly, without
-spinning up the full pipeline.
-
-Issue coverage map:
-
-- #29 / #33 — `pulse:githubOrgFollowers` must live on the github unit,
-  not the ROR parent. Covered by `test_demote_*`.
-- #30 / #34 — duplicate Memberships differing only in role formatting
-  ("Ph.D Student" vs "PhD Student") must collapse cleanly. Covered by
-  `test_pick_membership_role_*`.
-- #31 / #32 / #35 / #36 — Contribution / Repository without an author
-  (deleted GitHub user) must get a synthetic Person stub instead of
-  flunking validation. Covered by `test_synthesize_owner_person_stub_*`
-  and `test_pick_membership_role_*` is unaffected.
+Issues #29 and #33 cover moving GitHub properties from a ROR parent to its
+GitHub unit. Issues #30 and #34 cover collapsing equivalent role labels.
 """
 
 from __future__ import annotations
@@ -27,7 +10,6 @@ from typing import Any
 
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
 from git_metadata_extractor.pipeline.stages.ownership_check import (
-    _synthesize_owner_person_stub,
     demote_github_props_to_units,
 )
 from git_metadata_extractor.pipeline.stages.reconciliation import (
@@ -247,52 +229,3 @@ def test_pick_membership_role_returns_none_when_no_valid_roles():
     assert _pick_membership_role([(None, None, None)]) is None
     assert _pick_membership_role([("   ", "2018", "2020")]) is None
     assert _pick_membership_role([]) is None
-
-
-# ----------------------------------------------------------------------------
-# #31 / #32 / #35 / #36 — synthesise a Person when the github owner is gone
-# ----------------------------------------------------------------------------
-
-
-def test_synthesize_owner_person_stub_is_a_valid_person_shape():
-    stub = _synthesize_owner_person_stub("RossComputerGuy")
-
-    assert stub["id"] == "https://github.com/RossComputerGuy"
-    assert stub["type"] == "schema:Person"
-    assert stub["shacl"] == "pulse:PersonShape"
-    assert stub["schema:name"] == "RossComputerGuy"
-    # `pulse:githubUsername` is URL-valued: the strict Person schema's `anyOf`
-    # requires `^https://github\.com/...`, so a bare handle fails every branch.
-    # This assertion previously hardcoded the bare handle, which is why the
-    # stub shipped invalid for 46 of the 120 corpus repositories.
-    assert stub["identifiers"]["pulse:githubUsername"] == "https://github.com/RossComputerGuy"
-    assert stub["pulse:githubUsername"] == "https://github.com/RossComputerGuy"
-    assert stub["idSource"] == "pulse:githubUsername"
-    # ORCID / Infoscience identifiers are explicitly nullable on a stub —
-    # we never invent those.
-    assert stub["identifiers"]["pulse:orcid"] is None
-    assert stub["identifiers"]["pulse:infosciencePersonIdentifier"] is None
-    # And every stub has its own uuid so two synthesised stubs never collide.
-    assert isinstance(stub["identifiers"]["uuid"], str)
-    assert stub["identifiers"]["uuid"]
-
-
-def test_synthesize_owner_person_stub_passes_strict_validation():
-    """The assertion the old shape test was named for but never made.
-
-    `test_synthesize_owner_person_stub_is_a_valid_person_shape` hand-checked
-    field values and never ran the validator, so a stub that the strict Person
-    schema rejects passed the suite while failing in production 46 times.
-    Validate for real here.
-    """
-    stub = _synthesize_owner_person_stub("RossComputerGuy")
-    result = StrictSchemaValidator().validate_batch([("person", stub)])
-
-    assert len(result.valid_entities) == 1, result.warnings
-    assert not result.invalid_entities
-
-
-def test_two_stubs_have_distinct_uuids():
-    a = _synthesize_owner_person_stub("alice-handle")
-    b = _synthesize_owner_person_stub("bob-handle")
-    assert a["identifiers"]["uuid"] != b["identifiers"]["uuid"]

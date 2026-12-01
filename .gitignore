@@ -1,6 +1,9 @@
 extraction_results
 logs/
 
+# Local development artifacts and independent checkouts
+/dev/
+
 # open-pulse-sources migration working clone — separate repo, never commit
 # (would otherwise be picked up as a gitlink/submodule)
 open-pulse-sources/

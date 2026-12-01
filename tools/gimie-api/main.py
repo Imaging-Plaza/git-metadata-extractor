@@ -5,7 +5,7 @@ AND :latest) ship gimie 0.6.1 with an app written against the 0.7.x API —
 every ``/gimie/ttl`` request dies on ``Project.serialize`` (AttributeError)
 and the upstream error path returns the raw ``Exception`` object, which
 FastAPI JSON-encodes into ``{}`` — a silently empty payload. See
-``dev/split-rag-indices/11-gimie-sidecar-jsonld-broken.md``.
+``docs/OPERATIONS_RUNBOOK.md (GIMIE sidecar)``.
 
 Extraction calls mirror the proven in-process reference
 (``src/v1/gimie_utils/gimie_methods.py``): ``Project(url)`` →

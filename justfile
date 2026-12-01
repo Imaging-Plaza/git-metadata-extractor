@@ -57,7 +57,7 @@ sources-smoke:
 setup:
     @echo "Setting up Git Metadata Extractor development environment..."
     pip install -e .
-    @if [ ! -f .env ]; then cp .env.example .env; echo ".env created from .env.example — fill in API_TOKEN, GME_GITHUB_TOKEN and one LLM credential."; else echo ".env file already exists."; fi
+    @if [ ! -f .env ]; then cp .env.example .env; echo ".env created from .env.example — fill in API_TOKEN and GME_GITHUB_TOKEN; an LLM credential is optional for hybrid/llm."; else echo ".env file already exists."; fi
     @echo "Setup complete!"
 
 # ============================================================================
