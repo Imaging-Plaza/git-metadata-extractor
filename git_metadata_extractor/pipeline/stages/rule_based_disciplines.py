@@ -233,6 +233,12 @@ async def tag_disciplines(
         return assembled, warnings
 
     if not hits:
+        # A populated index always returns its nearest categories, so an empty
+        # answer means no index to search, not a repository without a field.
+        warnings.append(
+            "rule_based_disciplines: the EPFL Graph search returned no "
+            "categories; no discipline assigned.",
+        )
         return assembled, warnings
 
     hit_category_ids = [
@@ -245,6 +251,10 @@ async def tag_disciplines(
         warnings.append(f"rule_based_disciplines: source taxonomy unavailable: {exc}")
         return assembled, warnings
     if not qid_by_category:
+        warnings.append(
+            "rule_based_disciplines: the EPFL Graph taxonomy had no ancestors "
+            "for the hits; no discipline assigned.",
+        )
         return assembled, warnings
 
     new_root = deepcopy(assembled.root_entity)
