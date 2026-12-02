@@ -39,6 +39,7 @@ work without Claude.
 | `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy) | `scripts/explain/ontology_page.py` |
 | `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
 | `gme-prepare-commit` | scope, hooks, ruff, path-driven CI gates, secret scan, review, trailer-free message | `scripts/dev/prepare_commit.py` |
+| `gme-prepare-release` | version choice, CHANGELOG, sources pairing, gates, bump, exact release-notes preview; publishes only when asked | `scripts/dev/prepare_release.py` |
 
 - **No attribution.** Commits and PRs carry no `Co-Authored-By` trailer or
   generated-by footer; `settings.json` sets `attribution` to empty strings (and
@@ -58,6 +59,13 @@ work without Claude.
   (`tests/dev/test_prepare_commit.py` checks it). The helper never stages or
   commits; the skill commits only when asked, by explicit path, and never
   pushes.
+- **Releases** are cut by a push to `main` carrying a new `pyproject.toml`
+  version: `publish_image_in_GHCR.yaml` publishes the `<version>` and `latest`
+  images and creates the `v<version>` release and tag from that version's
+  CHANGELOG section. A merge to `main` without a bump overwrites the published
+  version's image. The workflow-created tag starts no docs build: run
+  `just docs-deploy-release <version>`. `prepare_release.py` emulates the
+  workflow's notes extraction, which matches headings by character class.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.
   Data pages contain personal data from public sources: never commit or
   publish them without the owner's agreement.
@@ -205,11 +213,12 @@ git_metadata_extractor/
 
 tests/v2/                        # default test target
 tests/contracts/                 # optional paired-service HTTP contracts + Docker fixtures
-tests/dev/                       # stdlib tests: sources checkout, dev-instance and
-                                  #   commit-preparation helpers
+tests/dev/                       # stdlib tests: sources checkout, dev-instance,
+                                  #   commit- and release-preparation helpers
 scripts/dev/                     # pinned checkout, isolated Docker smoke commands,
                                   #   instance.py (dev instance up/smoke/down, preflight),
-                                  #   prepare_commit.py (pre-commit checks + diff scan)
+                                  #   prepare_commit.py (pre-commit checks + diff scan),
+                                  #   prepare_release.py (release check/bump/notes)
 scripts/explain/                 # self-contained HTML explainers (ontology, extraction)
 config/services/sources.lock.json # tested sources commit/version; not a Python dependency
 .claude/                         # shared Claude Code settings + skills (see above)
@@ -880,6 +889,7 @@ The `justfile` is the source of truth. Prefer `just <recipe>` over ad-hoc shell.
 | `just prod-preflight` | readiness of the Compose stack, names and statuses only |
 | `just explain-ontology` / `just explain-data <response.json>` | HTML explainers under `data/explain/` |
 | `just prepare-commit [PATH ...] [--full]` | hooks, ruff against HEAD, the gates the paths need, secret scan; stages nothing |
+| `just release-check [VERSION]` / `release-bump VERSION` / `release-notes` | release status and readiness, version + CHANGELOG bump, the GitHub Release body CI will publish |
 
 For batch extractions over many repos: `scripts/v2/batch_extract.sh` reads
 a hardcoded URL list and runs them through `/v2/extract` with configurable

@@ -15,12 +15,13 @@ skill when the request matches its description.
 | `/gme-prod-instance` | preflight, bring up, verify and tear down the production-shaped Compose stack, locally or on a Docker host | `tools/deploy/docker-compose.yml`, `scripts/dev/instance.py preflight` |
 | `/gme-explain-ontology` | self-contained HTML explainer of the Open Pulse Ontology as GME validates it | `scripts/explain/ontology_page.py` |
 | `/gme-explain-data` | self-contained HTML explainer of one extraction result | `scripts/explain/data_page.py` |
+| `/gme-prepare-release` | choose the version, complete the CHANGELOG, check the sources pairing and gates, bump, preview the exact release notes; publishes only when asked | `scripts/dev/prepare_release.py` |
 | `/gme-prepare-commit` | pick the commit's files, run hooks, ruff and the CI gates they need, scan for secrets, review the diff, draft a trailer-free message; commits only when asked | `scripts/dev/prepare_commit.py` |
 
 The skills are thin. The behaviour lives in the scripts, which work without
 Claude too (`just dev-up`, `just explain-ontology`, ...) and are covered by
-`tests/dev/test_instance.py`, `tests/dev/test_prepare_commit.py` and
-`tests/v2/test_explain_pages.py`. Generated
+`tests/dev/test_instance.py`, `tests/dev/test_prepare_commit.py`,
+`tests/dev/test_prepare_release.py` and `tests/v2/test_explain_pages.py`. Generated
 pages and responses go to the git-ignored `data/`, because extraction output
 contains personal data.
 

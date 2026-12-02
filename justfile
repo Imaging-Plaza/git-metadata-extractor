@@ -134,6 +134,18 @@ prod-preflight:
 prepare-commit *args:
     python scripts/dev/prepare_commit.py run {{args}}
 
+# Release status, or readiness for VERSION (tags, CHANGELOG, CI notes, sources pairing)
+release-check *args:
+    python scripts/dev/prepare_release.py check {{args}}
+
+# Set VERSION in pyproject.toml/uv.lock and date its CHANGELOG section; no commit or tag
+release-bump version *args:
+    python scripts/dev/prepare_release.py bump {{version}} {{args}}
+
+# Print the GitHub Release body CI will extract from CHANGELOG.md
+release-notes *args:
+    python scripts/dev/prepare_release.py notes {{args}}
+
 # ============================================================================
 # Explainer pages (self-contained HTML under data/explain/)
 # ============================================================================
