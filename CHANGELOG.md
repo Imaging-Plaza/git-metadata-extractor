@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.1] — 2026-12-02
+
+A documentation release; the service and its output are unchanged from 4.0.0.
+The 4.0.0 versioned docs never went live, because the docs deployment for a
+release ran on its tag and Pages ignored it. A release now publishes its docs
+with the push to `main`, and this one also publishes the 4.0.0 docs already
+in the archive. The documentation itself is shorter, with the interactive C4
+architecture explorer as its own section.
+
 ### Changed
 
 - **Shorter documentation, with the architecture explorer as its own
