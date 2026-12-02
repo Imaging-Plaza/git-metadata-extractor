@@ -6,6 +6,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-02
+
+The release that pairs with open-pulse-sources `0.3.0`. GME's code and its
+`/v2/extract` output are the same as 4.0.3; the supported stack gains what
+sources 0.3.0 adds: remote `.rete` graph queries over HTTP and MCP, Rete
+0.7.10, and a scholar snapshot inventory that resolves. Deploy it with
+`SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.3.0`. The documentation
+gains a plain-language worked example of an answer.
+
+### Added
+
+- **A worked example for non-specialists**
+  ([`docs/what-gme-tells-you.md`](docs/what-gme-tells-you.md)). One invented
+  repository, its people, organizations, contributions and paper, shown as the
+  complete `/v2/extract` answer, then every one of the 78 canonical fields
+  explained in plain words, marked required, optional or not filled yet. It
+  also covers the fixed code lists, the run description and the extra fields
+  of the raw layer. `tests/v2/test_docs_example.py` validates the example
+  against the canonical shapes and fails when the ontology gains a field or
+  code the page does not explain.
+
+### Changed
+
+- **Paired with open-pulse-sources 0.3.0.** `config/services/sources.lock.json`
+  moves to the 0.3.0 release commit (`f800b8b`), and the documented
+  `SOURCES_IMAGE` to `open-pulse-sources:0.3.0`. The HTTP contract GME calls is
+  unchanged and its contract tests and the paired image smoke pass against it.
+  The stack gains what 0.3.0 adds: read-only SPARQL over remote `.rete` graphs
+  (`/v2/rete/*`, and four tools on the sources `/mcp/`), `/v2/feedback`, Rete
+  0.7.10 for snapshot and scholar queries, and a scholar snapshot inventory
+  whose every file resolves. The inventory's file IDs follow the renamed files
+  (`orcid/orcid-2025-10-01.rete`, not `orcid/orcid.rete`), which matters only
+  to callers that stored an ID. GME's own code and `/v2/extract` output do not
+  change.
+
 ## [4.0.3] — 2026-12-02
 
 A maintenance release that brings the CI fix below to `main`. The service and

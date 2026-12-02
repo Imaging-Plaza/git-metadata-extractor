@@ -44,6 +44,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Use the API:
+      - "What GME tells you: an example": what-gme-tells-you.md
       - API reference: v2-api-reference.md
       - Migration 3.x to 4.0: migration-v3-to-v4.md
   - Architecture:
