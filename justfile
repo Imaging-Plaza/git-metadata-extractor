@@ -158,6 +158,10 @@ explain-ontology *args:
 explain-data file *args:
     python scripts/explain/data_page.py {{quote(file)}} --ontology-href ontology.html {{args}}
 
+# Architecture explorer (docs/architecture/explorer/): status | relink [--write] | build [--accept] | verify
+architecture *args:
+    python scripts/docs/architecture_explorer.py {{args}}
+
 # ============================================================================
 # CLI Commands
 # ============================================================================

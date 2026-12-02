@@ -9,13 +9,15 @@ refinement, substrate and unification, debugging a new ontology version) and
 shows the shapes, payloads, cache table and named graphs each step reads or writes.
 
 The explorer is generated. Its source is `explorer/model.js`, built from
-[`explorer/project-brief.md`](explorer/project-brief.md). To change it, edit
-`model.js` and rebuild with the
-[c4-model-agentic-plugin](https://github.com/caviri/c4-model-agentic-plugin):
-`node <plugin>/skills/architecture-explorer/scripts/build-explorer.mjs
-docs/architecture/explorer/model.js docs/architecture/explorer/index.html --root .`.
-The build also rewrites `architecture.ttl` and `architecture.jsonld`, and checks
-every path and line number against the repository.
+[`explorer/project-brief.md`](explorer/project-brief.md) with the
+[c4-model-agentic-plugin](https://github.com/caviri/c4-model-agentic-plugin).
+`python scripts/docs/architecture_explorer.py status` shows what drifted since
+the last build. That covers model lines that moved or changed (recorded in
+`explorer/anchors.json`), files changed since the model was committed, and the
+docs that name them. `relink --write` fixes moved line numbers. `build`
+rewrites the page, `architecture.ttl` and `architecture.jsonld`. `verify`
+checks the model, the RDF round trip and SHACL conformance. The
+`gme-update-architecture` Claude Code skill runs that workflow.
 
 How the service is put together: the layers, what each owns, and the seams
 where things go wrong. For the stage-by-stage tour see

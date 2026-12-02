@@ -48,6 +48,7 @@ work without Claude.
 | `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
 | `gme-prepare-commit` | scope, hooks, ruff, path-driven CI gates, secret scan, review, trailer-free message | `scripts/dev/prepare_commit.py` |
 | `gme-prepare-release` | version choice, CHANGELOG, sources pairing, gates, bump, exact release-notes preview; publishes only when asked | `scripts/dev/prepare_release.py` |
+| `gme-update-architecture` | bring the C4 explorer in `docs/architecture/explorer/` and the architecture docs up to date: anchor drift, changed files, relink, rebuild with the c4-model-agentic-plugin, verify | `scripts/docs/architecture_explorer.py` |
 
 - **No attribution.** Commits and PRs carry no `Co-Authored-By` trailer or
   generated-by footer; `settings.json` sets `attribution` to empty strings (and
@@ -229,6 +230,8 @@ scripts/dev/                     # pinned checkout, isolated Docker smoke comman
                                   #   prepare_commit.py (pre-commit checks + diff scan),
                                   #   prepare_release.py (release check/bump/notes)
 scripts/explain/                 # self-contained HTML explainers (ontology, extraction)
+scripts/docs/                    # Pages assembly (build_site.py) and the C4 explorer
+                                  #   helper (architecture_explorer.py)
 config/services/sources.lock.json # tested sources commit/version; not a Python dependency
 .claude/                         # shared Claude Code settings + skills (see above)
 ```
@@ -897,6 +900,7 @@ The `justfile` is the source of truth. Prefer `just <recipe>` over ad-hoc shell.
 | `just dev-up` / `dev-status` / `dev-smoke` / `dev-down` | background dev instance (`--mode live` for real APIs) |
 | `just prod-preflight` | readiness of the Compose stack, names and statuses only |
 | `just explain-ontology` / `just explain-data <response.json>` | HTML explainers under `data/explain/` |
+| `just architecture status` / `relink --write` / `build` / `verify` | C4 explorer drift, line relinking, rebuild and checks (`docs/architecture/explorer/`) |
 | `just prepare-commit [PATH ...] [--full]` | hooks, ruff against HEAD, the gates the paths need, secret scan; stages nothing |
 | `just release-check [VERSION]` / `release-bump VERSION` / `release-notes` | release status and readiness, version + CHANGELOG bump, the GitHub Release body CI will publish |
 
