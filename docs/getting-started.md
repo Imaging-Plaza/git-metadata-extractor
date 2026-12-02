@@ -12,11 +12,27 @@ This installs only the extractor. Indexed retrieval runs in the separate
 sources service, whose local checkout belongs at `dev/open-pulse-sources`.
 Run `just sources-setup` to fetch/verify the commit recorded in
 `config/services/sources.lock.json`, then build it with `just sources-build`.
-The current sources commit is local-only until published, so a fresh machine
-cannot fetch it yet. Existing checkouts are preserved and validated. You can
+The pinned sources commit is published. Existing checkouts are preserved and
+validated. You can
 also run the matching development branch on
 another host. See the [service contract](cross-repo-contract.md) for the
 required branch, Docker setup and connection settings.
+
+### Nix development shell
+
+Run `nix develop` for Python 3.12, uv, just, Git/GitHub tools and Docker clients.
+Supported systems are x86-64/ARM64 Linux and Apple Silicon macOS; the pinned
+nixpkgs no longer supports Intel macOS.
+The shell activates an existing Python 3.12 `.venv` when usable; it never
+deletes or recreates an environment. For a fresh checkout, follow the printed
+`uv venv --python ... .venv` command, then `source .venv/bin/activate` and
+`just install-dev`. Python packages remain managed by uv.
+
+Docker needs a separately running daemon. Sources, GIMIE and optional Oxigraph
+run as separate services; entering the shell does not start them. When running
+the extractor on the host, configure host-reachable service URLs in `.env`;
+Compose service names resolve inside their Docker network. Snapshot/index
+configuration belongs to sources. See the [service contract](cross-repo-contract.md).
 
 ## 2. Configure environment
 
