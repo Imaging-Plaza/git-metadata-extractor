@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-02
+
+The release that pairs with open-pulse-sources `0.3.0`. GME's code and its
+`/v2/extract` output are the same as 4.0.3; the supported stack gains what
+sources 0.3.0 adds: remote `.rete` graph queries over HTTP and MCP, Rete
+0.7.10, and a scholar snapshot inventory that resolves. Deploy it with
+`SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.3.0`.
+
 ### Changed
 
 - **Paired with open-pulse-sources 0.3.0.** `config/services/sources.lock.json`
