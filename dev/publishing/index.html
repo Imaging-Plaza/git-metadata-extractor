@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#landing-page-and-documentation-publishing" class="md-skip">
+        <a href="#documentation-publishing" class="md-skip">
           Skip to content
         </a>
       
@@ -890,9 +890,10 @@
   
 
 
-<h1 id="landing-page-and-documentation-publishing">Landing page and documentation publishing<a class="headerlink" href="#landing-page-and-documentation-publishing" title="Permanent link">&para;</a></h1>
-<p>The visual field guide is the site's landing page. Reference documentation
-lives under <code>/docs/</code> on the same GitHub Pages site:</p>
+<h1 id="documentation-publishing">Documentation publishing<a class="headerlink" href="#documentation-publishing" title="Permanent link">&para;</a></h1>
+<p>The documentation is this MkDocs site, served from GitHub Pages with one
+directory per version under <code>/docs/</code>. The site root opens the reference
+documentation:</p>
 <table>
 <thead>
 <tr>
@@ -903,7 +904,7 @@ lives under <code>/docs/</code> on the same GitHub Pages site:</p>
 <tbody>
 <tr>
 <td><code>/</code></td>
-<td>Visual introduction, C4 diagrams and interactive sequences</td>
+<td>Redirects to <code>/docs/latest/</code></td>
 </tr>
 <tr>
 <td><code>/docs/</code></td>
@@ -921,6 +922,10 @@ lives under <code>/docs/</code> on the same GitHub Pages site:</p>
 <td><code>/docs/&lt;version&gt;/</code></td>
 <td>A preserved reference version</td>
 </tr>
+<tr>
+<td><code>/docs/&lt;version&gt;/guide/</code></td>
+<td>The visual field guide of that version</td>
+</tr>
 </tbody>
 </table>
 <p>The project site root is
@@ -932,16 +937,15 @@ The <code>stable</code> alias exists only after a release has been published.</p
 <div class="highlight"><pre><span></span><code>just<span class="w"> </span>docs-build
 just<span class="w"> </span>docs-serve
 </code></pre></div>
-<p>Open <code>http://127.0.0.1:8000/</code> for the landing page and <code>/docs/</code> for the reference
-documentation. This preview is a single current build, so it has no release
-selector history. Rerun the recipe after edits. <code>mkdocs serve</code> remains useful
-for working on reference pages alone, with MkDocs live reload.</p>
+<p>Open <code>http://127.0.0.1:8000/</code>, which redirects to <code>/docs/</code>. This preview is a
+single current build, so it has no release selector history. Rerun the recipe
+after edits. <code>mkdocs serve</code> remains useful for working on reference pages alone,
+with MkDocs live reload.</p>
 <p><code>scripts/docs/build_site.py</code> invokes the strict MkDocs build and assembles the
 site. Source Markdown stays in <code>docs/</code>; the build changes public routes without
-moving the source tree. The visual guide is authored once in <code>docs/guide/</code>.
-Its documentation links and assets are adjusted for the landing page during
-assembly. Existing reference links to <code>guide/index.html</code> redirect back to the
-landing page, preserving section fragments.</p>
+moving the source tree. The visual guide (<code>docs/guide/</code>) is a static page that
+MkDocs copies into each version unchanged; the root and <code>/docs/</code> are redirects
+that keep the query and fragment.</p>
 <h2 id="github-pages-configuration">GitHub Pages configuration<a class="headerlink" href="#github-pages-configuration" title="Permanent link">&para;</a></h2>
 <p>Use <strong>Settings → Pages → Build and deployment → Source: GitHub Actions</strong>.
 The workflow is <code>.github/workflows/docs_pages.yml</code>. It uses GitHub's
@@ -968,9 +972,7 @@ reports success and keeps serving the earlier artifact (observed with <code>v4.0
 <p>A run on a tag rebuilds that version in the archive and updates <code>stable</code>. When
 the tag's commit has already been deployed, which every release commit has, the
 site shows the rebuild from the next deployment of a different commit.
-Tagged builds use the landing-page source from <code>main</code>, so publishing an older
-reference release does not roll back the introduction. Concurrent publications
-are serialized to protect the version archive.</p>
+Concurrent publications are serialized to protect the version archive.</p>
 <h2 id="versions-and-manual-publication">Versions and manual publication<a class="headerlink" href="#versions-and-manual-publication" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/jimporter/mike">Mike</a> keeps the reference versions in the
 <code>gh-pages</code> Git branch. The assembler exports only versions listed in
@@ -978,9 +980,10 @@ are serialized to protect the version archive.</p>
 directories. Unrelated files already on <code>gh-pages</code> are excluded. This also
 avoids symbolic links in the Pages artifact.</p>
 <p>The <code>/docs/</code> entry point chooses <code>latest</code>, then <code>stable</code>, then the first
-available version. The old <code>docs-set-default</code> recipe is retired: setting a
-redirect at the archive branch root does not control the artifact's landing
-page. Use explicit version links when a release must be pinned.</p>
+available version, and the site root goes straight to the same version. The
+old <code>docs-set-default</code> recipe is retired: setting a redirect at the archive
+branch root does not control the published root. Use explicit version links
+when a release must be pinned.</p>
 <div class="highlight"><pre><span></span><code>just<span class="w"> </span>docs-version-list
 just<span class="w"> </span>docs-deploy-dev<span class="w">                 </span><span class="c1"># dispatch on main</span>
 just<span class="w"> </span>docs-deploy-release<span class="w"> </span><span class="m">3</span>.1.0<span class="w">        </span><span class="c1"># rebuild v3.1.0 in the archive (see above)</span>
