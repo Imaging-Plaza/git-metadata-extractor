@@ -6,6 +6,58 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.0] — 2026-12-02
+
+The canonical-output release. `/v2/extract` returns the graph in the Open
+Pulse v3 canonical shapes, a request without `agent_runtime` runs the LLM-free
+`rule_based` runtime, and index retrieval runs in the
+[open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources) service
+over HTTP (requires `0.2.0`). The raw substrate layer, store-side unification
+with provenance and the `/v2/graph/*` endpoints are new and off by default.
+Consumers of `output` and operators: see
+[`docs/migration-v3-to-v4.md`](docs/migration-v3-to-v4.md).
+
+### Changed (breaking — output graph, default runtime, sources deployment)
+
+- **`/v2/extract` returns the graph in the Open Pulse v3 canonical shapes.**
+  A person's or organization's platform identity is now a profile node:
+  `pulse:hasProfile` → `pulse:PlatformProfile` (`pulse:platform` +
+  `pulse:platformUsername`) and `pulse:hasOrganizationProfile` →
+  `pulse:OrganizationProfile`, replacing the flat `pulse:githubUsername`.
+  Repositories carry `pulse:platform` and `pulse:repositoryHandle`
+  (`owner/name`), and `pulse:githubRepoStars` / `Forks` became
+  `pulse:repositoryStars` / `repositoryForks`. Identifiers are bare
+  (`pulse:orcidIdentifier` `0000-…`, `pulse:doi` `10.x/y`; `pulse:ror` stays a
+  URL), and an article's `schema:datePublished` moved to its `pulse:Deposit`.
+  Follower counts, biographies, locations, avatars and a person's homepage are
+  no longer in `output`; they belong to the raw layer (see the substrate under
+  Added). The `@context` is generated from the SHACL shapes of the ontology now
+  vendored in `vendor/open-pulse-ontology`. `V2_CANONICAL_OUTPUT_ENABLED=false`
+  restores the v2-shaped graph without a redeploy. Consumers: see
+  [`docs/migration-v3-to-v4.md`](docs/migration-v3-to-v4.md).
+  (`ec2b9ad`, `37df668`, `df89725`)
+- **The default runtime is `rule_based`, not `llm`.** A request without
+  `agent_runtime` no longer calls a model; set `V2_AGENT_RUNTIME_DEFAULT=llm`
+  for the old behaviour. `hybrid` is bounded: at most
+  `V2_HYBRID_MAX_ENTITIES=12` entities under a `V2_HYBRID_TIMEOUT_SECONDS=60`
+  stage deadline, extended passes off (`V2_HYBRID_EXTENDED_ENABLED=false`), and
+  refiner evidence capped by the `V2_REFINER_*` limits. A timeout returns the
+  unrefined graph and is not cached. (`45b982b`, `c8af28f`)
+- **Index retrieval runs in the open-pulse-sources service, over HTTP.** The
+  extractor no longer installs `open-pulse-sources`, nor faiss, numpy, pyalex,
+  duckdb, qdrant-client, huggingface_hub or graphai-client. Set
+  `SOURCES_API_URL` and `SOURCES_API_TOKEN` (`SOURCES_API_TIMEOUT_SECONDS`
+  optional). Missing or unreachable sources makes retrieval explicitly
+  unavailable; there is no in-process fallback. Deploy open-pulse-sources
+  `0.2.0`: `0.1.2` lacks the routes the extractor calls. The tested sources
+  commit is pinned in `config/services/sources.lock.json`, and in Compose the
+  extractor has its own `gme-api-data` volume while only sources mounts the
+  index volume.
+  (`5bd9ea6`, `c788f06`, `a5302ca`)
+- **No catch-all discipline.** A repository with no domain signal now carries
+  no `pulse:discipline` instead of `wd:Q428691` (computer engineering), which
+  77% of a 441-repository batch carried as their only discipline. (`83e7c0e`)
+
 ### Added
 
 - **Two documentation pages that did not exist:**
@@ -16,6 +68,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   what, the single-source version pin and its rules, the shared-volume writer
   problem, required deployment settings). Both were previously documented only
   in `AGENTS.md` — i.e. for agents, not for people.
+- **The substrate layer (opt-in, `V2_SUBSTRATE_ENABLED`).** `/v2/extract`
+  also returns `substrate`: the same extraction in the v3 raw shapes, one named
+  graph per platform slice of a run plus a meta graph. An entity two sources
+  described is split so each source's properties sit in its own slice, and each
+  slice names the source version it read (`prov:used` →
+  `pulse:SourceSnapshot`). `V2_SUBSTRATE_STORE_URL` posts each run's quads to
+  Oxigraph (new `gme-oxigraph` Compose service, not port-published);
+  `V2_SUBSTRATE_VALIDATE` reports raw-shape violations without refusing a
+  slice. (`585398e`, `5187d15`, `303628d`, `543f5c6`, `b83dc46`)
+- **Store-side unification and provenance.** `scripts/v2/unify.py <store>`
+  collapses the substrate into `urn:pulse:graph:canonical`. The new graph is
+  validated against the canonical shapes before the old one is replaced (exit
+  code 3 on refusal). Contested selections are recorded as RDF-star in
+  `urn:pulse:graph:prov`. Merge dispositions are declared in
+  `mapping/config/policies/merge.yaml`. (`b2e8596`, `0e65e71`)
+- **Read endpoints for the accumulated graph:** `GET /v2/graph/status`,
+  `/v2/graph/entity?iri=…` and `/v2/graph/provenance?subject=…`. They need the
+  bearer token, answer 503 without a store, and accept no SPARQL. `/v2/health`
+  reports the store. (`80f1183`, `53633ac`)
+- **`extraction_run` beside `output`:** each response describes its run as a
+  `pulse:ExtractionRun` with its `prov:SoftwareAgent`. (`ec2b9ad`)
+- **Optional run report.** `include_run_report=true` adds `run_report`: the
+  observed execution of both sequencers, retrieval links, field-change
+  summaries, validation results and model usage. A pipeline-cache hit gets a
+  fresh reuse report. (`b681c3a`)
+- **Scholarly snapshot mode.** `source_mode=direct|snapshot` per request
+  (`V2_SOURCE_MODE`, default `direct`) reads scholarly records from the
+  versioned Rete snapshots served by sources instead of live APIs. It never
+  falls back to live APIs, and the dataset identities it used go into the run
+  report and the substrate's provenance. LLM agents and hybrid refiners get
+  snapshot catalog tools. (`8c73a43`, `169b052`)
+- **Source-to-ontology mappings in YAML** under
+  `git_metadata_extractor/mapping/config/`, with typed policy files and
+  `python -m git_metadata_extractor.mapping --check`. (`55461aa`, `1aa07e1`)
+- **A sources-backed benchmark:** 20- and 100-repository corpora,
+  `python -m git_metadata_extractor.experiments benchmark` and
+  `scripts/v2/review_benchmark.py`. (`a6d3e89`, `74ff267`, `4ad6ad8`)
+- **Documentation and developer tooling:** a visual landing page with a
+  versioned reference site and field guide (`2aa17fd`, `6e3bf60`); an
+  interactive C4 architecture explorer in the docs, kept current by
+  `scripts/docs/architecture_explorer.py` (`947547b`, `ade5d83`); shared Claude
+  Code skills for dev and production instances, explainer pages, and commit
+  and release preparation (`6fab196`, `5572e87`, `4edab74`); a Nix devShell
+  (`00a634d`, `b5897cf`); LF line endings on every platform (`e03d5b4`).
 
 ### Changed
 
@@ -109,6 +205,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   deprecated alias.** `V2_GITHUB_REPOS_RAG_AUTO_INGEST=false` together with the
   old `V2_GITHUB_RAG_AUTO_INGEST=true` used to enable auto-ingest; the canonical
   name now decides whenever it is set.
+- **Enrichment keeps what it observed and invents nothing.** Explicit
+  primary-paper references in CFF, BibTeX or README files survive as
+  `schema:citation` IRIs. Memberships survive reconciliation. A partial or
+  unavailable contributor lookup is reported as such, not as an empty list.
+  Software authors come only from explicit `aut` roles with valid ORCIDs in a
+  DESCRIPTION file. Infoscience requests are paced, their failures propagate
+  instead of caching empty results, and an AWS WAF challenge fails with a
+  diagnostic and a cooldown. (`f6d8df7`, `1d2a0bd`, `8560d2f`, `10f7f2d`)
+- **A local Firefox no longer opens** when `SELENIUM_REMOTE_URL` is unset.
+  (`e92bdbd`)
+- **Synthesized Person stubs carry canonical GitHub profile URLs.** (`dc26707`)
+- **CI is green again.** The route-table guards (auth on every route, no SPARQL
+  parameter, no `/v1`) now resolve the lazily included routers of FastAPI 0.141,
+  which they had silently stopped seeing. The cross-repository contract job
+  installs again now that sources accepts the extractor's `rdflib==6.3.2`.
 
 ### Removed
 
