@@ -64,6 +64,25 @@ ontology.
   The repository layout, the per-feature configuration and the testing and
   Docker sections moved to the docs, the architecture explorer and
   `.env.example`.
+- **Lighter CI.**
+  - **One contract run per event.** The paired sources contract installs both
+    packages and builds both production images. It used to run twice for
+    every pull request and every push, once from `ci.yml` and once from the
+    image workflow. Now `ci.yml` runs it for pull requests, and the image
+    workflow runs it for pushes, where it still gates publishing.
+  - **No pull-request images.** The image workflow runs on pushes only. It no
+    longer builds and pushes a `pr-<number>` image for every pull request;
+    those images were never deleted, because the cleanup job listened for an
+    event the workflow never received.
+  - **Docs-only pull requests** (Markdown other than the CHANGELOG, `docs/`
+    except the generated ontology page, `mkdocs.yml`, `.claude/`) skip the
+    test and contract jobs.
+  - **Caching.** pip downloads are cached, and image layers are reused
+    between pushes.
+  - **Cancelled runs.** A newer push to a pull request cancels its running
+    checks.
+  - **Fewer steps.** Two test steps that the full suite already ran are gone,
+    and the models check no longer installs `just` to run one command.
 
 ### Fixed
 
