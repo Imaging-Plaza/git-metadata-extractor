@@ -19,10 +19,10 @@ are always read from the working tree against HEAD, which is what checks see.
 
 1. pre-commit's hooks on the selected files (`--files`, so nothing is stashed).
    The whitespace and end-of-file fixers may edit files in place; those are
-   listed. The two ruff hooks are skipped unless `--all-hooks`: the pinned
-   `ruff-pre-commit` rev cannot parse this repository's ruff configuration, and
-   most existing modules predate `ruff format`, so whole-file formatting would
-   bury the change.
+   listed. The two ruff hooks are skipped unless `--all-hooks`: they fix and
+   format whole files, and most existing modules predate `ruff format` and the
+   current rules, so one changed line in such a module would arrive with an
+   unrelated diff (about 100 lines measured on `pipeline/run.py`).
 2. ruff at the version the project pins, judged against HEAD. Only violations
    the change introduced fail: on a changed line, or of a rule whose count in
    the file rose. Formatting is enforced on new files and on files that were
@@ -67,7 +67,7 @@ PY = sys.executable
 MARKERS = "not live_provider and not llm_integration"
 #: Blank model credentials for test runs, as `just test` does.
 NO_LLM = (("OPENAI_API_KEY", ""), ("OPENROUTER_API_KEY", ""), ("RCP_TOKEN", ""))
-RUFF_HOOKS = ("ruff", "ruff-format")
+RUFF_HOOKS = ("ruff-check", "ruff-format")
 LARGE_FILE_BYTES = 1 << 20
 SUBJECT_LIMIT = 72
 MIN_SECRET_LENGTH = 12
@@ -849,7 +849,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print_selection(selected, others)
     paths = [c.path for c in selected]
     print("\nChecks `run` would do")
-    hooks = "every hook" if args.all_hooks else "every hook except ruff/ruff-format"
+    hooks = (
+        "every hook" if args.all_hooks else "every hook except ruff-check/ruff-format"
+    )
     print(f"  pre-commit              {hooks}, on the selected files")
     if any(p.endswith((".py", ".pyi")) for p in paths):
         print("  ruff-check/ruff-format  pinned ruff, judged against HEAD")
@@ -938,7 +940,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--all-hooks",
             action="store_true",
-            help="also run the ruff pre-commit hooks",
+            help="also run the ruff hooks (whole-file fixes and formatting)",
         )
     message = commands.add_parser("message", help="check a draft commit message")
     message.add_argument("file", help="message file, or - for stdin")

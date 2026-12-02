@@ -41,7 +41,7 @@ PY scripts/dev/prepare_commit.py run PATH ...           # add --full before a pu
 
 | Check | What it is | When it fails |
 |---|---|---|
-| `pre-commit` | the hooks in `.pre-commit-config.yaml` on the selected files, except the ruff hooks (see *Known issues*) | **WARN**: a fixer changed whitespace or end-of-file in place, so re-read those files' diff. **FAIL**: fix the file (YAML/JSON/TOML syntax, conflict markers). The first run installs the hook environments (network). |
+| `pre-commit` | the hooks in `.pre-commit-config.yaml` on the selected files, except the two ruff hooks (see *Whole-file ruff hooks*) | **WARN**: a fixer changed whitespace or end-of-file in place, so re-read those files' diff. **FAIL**: fix the file (YAML/JSON/TOML syntax, conflict markers). The first run installs the hook environments (network). |
 | `ruff-check` | the pinned ruff, judged against HEAD: only violations the change introduced (on a changed line, or of a rule whose count in the file rose) | Fix the code. Add a `noqa` only with a reason the rule doesn't apply there. Violations already in the file aren't this commit's job. |
 | `ruff-format` | whole-file formatting for new files and files formatted at HEAD; changed hunks only, elsewhere | Run the listed commands in the order given (hunks are listed bottom-up, so the line numbers hold), then re-read the diff. Never reformat a whole legacy file in a feature commit. |
 | `tests-v2` | the scoped v2 suite exactly as CI runs it (about 30 s with xdist) | See below. |
@@ -136,13 +136,13 @@ Follow the AGENTS.md reporting contract:
 - the paths left out of the commit,
 - risks and follow-ups.
 
-## Known issues (as of 2026-12-02)
+## Whole-file ruff hooks
 
-- `.pre-commit-config.yaml` pins `ruff-pre-commit` v0.1.13, which can't
-  parse `pyproject.toml` (`Unknown rule selector: TC001`). Its `ruff` and
-  `ruff-format` hooks therefore fail on every Python file. The helper skips
-  them and runs the ruff pinned in the `dev` extra instead (`--all-hooks`
-  runs them as configured). Bumping the rev to that pin fixes the parse
-  error. Before anyone installs the hooks (`pre-commit install`), decide
-  whether `ruff-format` should then rewrite whole legacy files: about 185
-  package modules predate it. Remove this note once the config is fixed.
+`ruff-check` (with `--fix`) and `ruff-format` in `.pre-commit-config.yaml`
+use the same ruff version as the `dev` extra pin (`tests/dev` keeps the two
+equal). They rewrite whole files, though, and about 185 package modules
+predate `ruff format`. One changed line in `pipeline/run.py` would bring
+about 100 lines of hook output. So the helper skips them and judges the change
+alone; `--all-hooks` runs them as configured. Someone who runs
+`pre-commit install` gets that whole-file behaviour on every commit, until
+the codebase is formatted in one dedicated commit.

@@ -53,9 +53,11 @@ work without Claude.
   warns when a production stack would serve fixtures.
 - **Commit preparation** judges ruff against HEAD (only introduced violations
   fail; legacy files are formatted per changed hunk, never whole) and skips
-  the two ruff pre-commit hooks: their pinned `ruff-pre-commit` rev cannot
-  parse `pyproject.toml`. It never stages or commits; the skill commits only
-  when asked, by explicit path, and never pushes.
+  the two ruff pre-commit hooks, which rewrite whole files. Their
+  `ruff-pre-commit` rev must equal the `ruff==` pin in the `dev` extra
+  (`tests/dev/test_prepare_commit.py` checks it). The helper never stages or
+  commits; the skill commits only when asked, by explicit path, and never
+  pushes.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.
   Data pages contain personal data from public sources: never commit or
   publish them without the owner's agreement.

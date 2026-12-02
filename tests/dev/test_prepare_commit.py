@@ -3,6 +3,7 @@
 # Runs under `python -m unittest discover -s tests/dev` before any dependency is installed.
 # ruff: noqa: INP001, PT009, PT027
 
+import re
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -186,6 +187,17 @@ class GateOutputTests(unittest.TestCase):
         env = pc.gate_env(pc.Check("x", (), "", env=(("PYTHONPATH", "."),)))
         self.assertTrue(env["PATH"].startswith(str(Path(pc.PY).parent)))
         self.assertEqual(env["PYTHONPATH"], ".")
+
+
+class RepositoryConfigTests(unittest.TestCase):
+    def test_ruff_hooks_use_the_dev_pin_and_the_ids_the_helper_skips(self):
+        # An older hook could not parse pyproject.toml's ruff rules at all.
+        config = (pc.REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        pyproject = (pc.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        rev = re.search(r"ruff-pre-commit\s*\n\s*rev:\s*v?(\S+)", config)
+        self.assertEqual(rev[1], dict(pc.PIN.findall(pyproject))["ruff"])
+        for hook in pc.RUFF_HOOKS:
+            self.assertIn(f"- id: {hook}\n", config)
 
 
 class ScanTests(unittest.TestCase):
