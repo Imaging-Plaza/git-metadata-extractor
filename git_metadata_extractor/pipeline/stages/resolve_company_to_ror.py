@@ -73,6 +73,7 @@ from typing import TYPE_CHECKING, Any
 
 from git_metadata_extractor.agents.models import generate_uuid
 from git_metadata_extractor.canonicalization.github import github_org_iri
+from git_metadata_extractor.mapping import load_policy
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.pipeline.stages.reconciliation import (
     normalize_organization_identifiers,
@@ -313,6 +314,13 @@ async def _resolve_one(
 # ---------------------------------------------------------------------------
 
 
+def organization_type_from_ror(record: dict[str, Any]) -> str | None:
+    """The organization type a ROR record's own ``types`` support, if any."""
+    return load_policy("policies.extraction").classify_organization(
+        record.get("types"),
+    )
+
+
 def _build_org_stub(hit: dict[str, Any], *, source: str) -> dict[str, Any] | None:
     """Build a minimal Organization entity from a ROR hit. Returns
     ``None`` if the hit lacks a `ror_id`. Schema-conformant to
@@ -331,6 +339,7 @@ def _build_org_stub(hit: dict[str, Any], *, source: str) -> dict[str, Any] | Non
         },
         "idSource": "pulse:ror",
         "schema:name": name,
+        "pulse:OrganizationType": organization_type_from_ror(hit),
         # Internal provenance — stripped at output by `_drop_internal_keys`
         # unless `?include_internal_fields=true`. Not in the ontology;
         # purely for tooling/debugging.

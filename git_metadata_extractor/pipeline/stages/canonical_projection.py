@@ -315,6 +315,7 @@ def _project_organization(node: Mapping[str, Any]) -> tuple[dict, list[dict]]:
     ror = organization_ror(node)
     if "pulse:ror" not in out and ror:
         out["pulse:ror"] = [ror]
+    out.update(map_fields("canonical.organization_fields", node))
     profiles: list[dict[str, Any]] = []
     for key in (
         "pulse:githubOrganizationHandle",

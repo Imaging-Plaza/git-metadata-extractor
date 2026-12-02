@@ -1129,10 +1129,14 @@ def _build_github_org_account_unit(
         "schema:identifier": None,
         "pulse:githubOrganizationHandle": github_url,
         "pulse:infoscienceOrganizationIdentifier": None,
-        "pulse:OrganizationType": "pulse:OtherOrganizationType",
+        # A GitHub account says nothing about what kind of organization
+        # holds it; "Other" would claim it is none of the listed kinds.
+        "pulse:OrganizationType": None,
         "pulse:githubOrgFollowers": None,
         "org:hasUnit": [],
-        "org:unitOf": [parent_org_id] if isinstance(parent_org_id, str) and parent_org_id else [],
+        "org:unitOf": [parent_org_id]
+        if isinstance(parent_org_id, str) and parent_org_id
+        else [],
         "pulse:owns": [],
     }
 

@@ -203,6 +203,23 @@ class ExtractionPolicy(PolicyHeader):
             raise ValueError(message)
         return self
 
+    def classify_organization(self, registry_types: object) -> str | None:
+        """An organization type from a registry record's own type labels.
+
+        ``None`` when the record states no type: an organization nobody
+        described is of unknown kind, which the default ("none of the listed
+        kinds") would misstate.
+        """
+        if not isinstance(registry_types, list):
+            return None
+        labels = [t.lower() for t in registry_types if isinstance(t, str) and t]
+        if not labels:
+            return None
+        for rule in self.organization_rules:
+            if any(keyword in label for label in labels for keyword in rule.keywords):
+                return rule.value
+        return self.organization_default
+
 
 POLICIES = {
     "policies.ontology": OntologyPolicy,

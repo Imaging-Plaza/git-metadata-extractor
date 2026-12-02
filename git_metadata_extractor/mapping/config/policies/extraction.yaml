@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.extraction
-version: '1'
+version: '2'
 repository_rules:
 - value: pulse:EducationalResource
   keywords:
@@ -71,4 +71,5 @@ organization_rules:
 - value: pulse:ResearchInstitution
   keywords:
   - research
+  - facility
 organization_default: pulse:OtherOrganizationType

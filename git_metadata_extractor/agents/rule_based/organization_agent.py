@@ -166,13 +166,8 @@ def _select_ror_match(
     return top
 
 
-def _classify_organization_type(ror_types: list[str]) -> str:
-    normalized = [value.lower() for value in ror_types]
-    policy = load_policy("policies.extraction")
-    for rule in policy.organization_rules:
-        if any(keyword in value for value in normalized for keyword in rule.keywords):
-            return rule.value
-    return policy.organization_default
+def _classify_organization_type(ror_types: list[str]) -> str | None:
+    return load_policy("policies.extraction").classify_organization(ror_types)
 
 
 class OrganizationAgentV2:
@@ -434,6 +429,9 @@ class OrganizationAgentV2:
                 infoscience_match if isinstance(infoscience_match, dict) else {},
             ),
         }
+        # No registry record, no stated type: leave the kind unknown.
+        if payload.get("pulse:OrganizationType") is None:
+            payload.pop("pulse:OrganizationType", None)
 
         overrides = context.get("agent_overrides")
         if isinstance(overrides, dict):
