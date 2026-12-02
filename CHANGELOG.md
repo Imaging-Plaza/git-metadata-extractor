@@ -52,8 +52,25 @@ ontology.
   fourteen tool flags. Statements that described in-process index access, or
   LLM resolvers in the hybrid runtime, are gone. Home no longer describes the
   pre-4.0 sources library.
+- **The README is a short start guide.** It went from 279 lines to about 200,
+  in four parts:
+  - minimal configuration: which keys mock development, live development and
+    production each need;
+  - starting development, with or without the devcontainer;
+  - running in production from the release tag and the published images,
+    verified with a dry run on a clean checkout;
+  - using the API.
+
+  The repository layout, the per-feature configuration and the testing and
+  Docker sections moved to the docs, the architecture explorer and
+  `.env.example`.
 
 ### Fixed
+
+- **`prod-preflight` accepts the published sources image.** With
+  `SOURCES_IMAGE` naming a published image, preflight checks the image tag
+  against `config/services/sources.lock.json`; it no longer fails for lack of a
+  `dev/open-pulse-sources` checkout, which only a local build needs.
 
 - **A release publishes its versioned docs.** The push to `main` that cuts a
   release now also deploys that version's reference docs and moves `stable` to

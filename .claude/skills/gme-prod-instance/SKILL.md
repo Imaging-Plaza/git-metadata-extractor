@@ -46,9 +46,12 @@ switches. Act on it:
 - **`V2_USE_MOCK_PROVIDERS` not `false`**: the code default is `true`, so this
   "production" stack would serve fixture data. Ask the user to set
   `V2_USE_MOCK_PROVIDERS=false` in `.env`. Don't edit `.env` yourself.
-- **sources checkout FAIL**: run `PY scripts/dev/sources_checkout.py` (=
-  `just sources-setup`). It never resets existing work. If the locked commit
-  isn't published yet, a fresh machine can't fetch it (see
+- **sources checkout FAIL**: only a local build needs the checkout. Either
+  run `PY scripts/dev/sources_checkout.py` (= `just sources-setup`), which
+  never resets existing work, or deploy the published image by setting
+  `SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:<lock version>` in
+  `.env`. Preflight then checks the tag against the lock instead. If the
+  locked commit isn't published yet, a fresh machine can't fetch it (see
   `docs/cross-repo-contract.md`); stop and tell the user.
 - **ports busy**: either the stack is already up (go to *status*) or set
   `APP_PORT` / `SOURCES_PORT` in `.env`.
