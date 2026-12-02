@@ -35,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   acronym resolved to the unit. Reconciliation drops such a link, and
   `prune_dangling_refs` removes any self reference left, so a unit referenced
   only by itself is pruned as an orphan.
+- **Strict-validation warnings fit on a line.** An identity failure quoted the
+  whole entity and every branch of the rule, twice; it now lists the branches'
+  descriptions ("At least githubOrganizationHandle required; …"), and the
+  exclusion warning names the entity as well as its id. Over 100 repositories
+  these were 57 exclusions of placeholder organizations such as "AMAZON JP".
 - **An empty EPFL Graph search is reported.** When the sources index returns
   no categories, the discipline stage now adds a warning instead of leaving the
   repository without a discipline in silence.

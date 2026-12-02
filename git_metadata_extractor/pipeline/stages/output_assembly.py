@@ -145,6 +145,14 @@ def build_json_output(assembled: AssembledOutput) -> dict[str, Any]:
     })
 
 
+def _entity_label(entity: dict[str, Any]) -> str:
+    """The id, and the name when there is one: a UUID alone names nothing."""
+    name = entity.get("schema:name")
+    if isinstance(name, str) and name:
+        return f"'{entity.get('id')}' ({name!r})"
+    return f"'{entity.get('id')}'"
+
+
 def assemble_output(  # noqa: C901, PLR0912
     reconciled: ReconciledEntities,
     strict_results: BatchValidationResult,
@@ -223,12 +231,11 @@ def assemble_output(  # noqa: C901, PLR0912
     warnings = [*reconciled.link_warnings]
     for excluded_entity in excluded_entities:
         entity = excluded_entity["entity"]
-        entity_id = entity.get("id")
         errors = excluded_entity["reason"]
         warnings.append(
             (
-                f"Excluded {excluded_entity['entity_type']} entity '{entity_id}' due to strict "
-                f"validation errors: {errors}"
+                f"Excluded {excluded_entity['entity_type']} entity {_entity_label(entity)} "
+                f"due to strict validation errors: {errors}"
             ),
         )
 
