@@ -1,14 +1,36 @@
-# Line-ending policy for the JSON Schemas that live in three byte-identical
-# copies (see AGENTS.md "Schema change rules"):
-#
-#   git_metadata_extractor/schema/json/{type}/{entity}.schema.json   (source)
-#   dev/ontology-v2-json-response/.../pulse_{Entity}Shape.schema.json (promoted)
-#   tests/v2/fixtures/schema/{type}/{entity}.schema.json              (fixture)
-#
-# tests/v2/test_promoted_strict_schemas.py byte-compares them. Without an
-# explicit rule, a Windows checkout can hand one copy CRLF and another LF —
-# identical content, different bytes — so the test fails locally while passing
-# on CI. Pinning LF makes the comparison mean the same thing everywhere.
+# Line endings: LF in the repository and in every working tree, Windows
+# included. One checkout is shared by a Windows host, where Git for Windows sets
+# core.autocrlf=true, and a Linux devcontainer. CRLF in the working tree breaks
+# shell scripts in the container and every byte-for-byte check (generated
+# models, release notes). These attributes take precedence over core.autocrlf.
+* text=auto eol=lf
+
+# Keep shipped schemas and test fixtures consistent across platforms; forced
+# text, so they are never left unconverted as "binary".
 git_metadata_extractor/schema/json/**/*.json text eol=lf
-dev/ontology-v2-json-response/**/*.json     text eol=lf
-tests/v2/fixtures/schema/**/*.json          text eol=lf
+tests/v2/fixtures/schema/**/*.json text eol=lf
+
+# Data keeps the bytes it was written with: RFC 4180 CSV ends records in CRLF
+# and may hold bare LF inside quoted fields, so converting it rewrites the data.
+*.csv -text
+
+# Windows command scripts need CRLF, should any be added.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary formats: no conversion, no textual diff or merge.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.db binary
+*.sqlite binary
+*.duckdb binary
+*.parquet binary

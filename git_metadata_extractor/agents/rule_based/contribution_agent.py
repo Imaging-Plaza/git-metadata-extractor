@@ -9,6 +9,13 @@ from git_metadata_extractor.agents.models import (
     generate_uuid,
     validate_permissive,
 )
+from git_metadata_extractor.agents.rule_based._context import (
+    collect_context_lists,
+    collect_known_organizations,
+    collect_known_persons,
+    collect_pipeline_entities,
+)
+from git_metadata_extractor.mapping import map_fields
 
 
 def _as_string(value: Any) -> str | None:
@@ -31,45 +38,8 @@ def _append_unique(target: list[str], warning: str) -> None:
         target.append(warning)
 
 
-def _is_pipeline_key(candidate: str, prefix: str) -> bool:
-    normalized = candidate.strip().lower()
-    return normalized == prefix or normalized.startswith(f"{prefix}:")
-
-
-def _collect_pipeline_entities(
-    context: dict[str, Any],
-    *,
-    prefix: str,
-) -> list[dict[str, Any]]:
-    pipeline_outputs = context.get("pipeline_outputs")
-    if not isinstance(pipeline_outputs, dict):
-        return []
-
-    entities: list[dict[str, Any]] = []
-    for key, value in pipeline_outputs.items():
-        if not isinstance(key, str) or not _is_pipeline_key(key, prefix):
-            continue
-        if isinstance(value, dict) and value:
-            entities.append(value)
-    return entities
-
-
-def _collect_known_persons(context: dict[str, Any]) -> list[dict[str, Any]]:
-    persons: list[dict[str, Any]] = []
-    for key in ("known_persons", "persons"):
-        value = context.get(key)
-        if isinstance(value, list):
-            persons.extend(item for item in value if isinstance(item, dict) and item)
-    persons.extend(_collect_pipeline_entities(context, prefix="person_agent"))
-    return persons
-
-
 def _collect_known_repositories(context: dict[str, Any]) -> list[dict[str, Any]]:
-    repositories: list[dict[str, Any]] = []
-    for key in ("known_repositories", "repositories"):
-        value = context.get(key)
-        if isinstance(value, list):
-            repositories.extend(item for item in value if isinstance(item, dict) and item)
+    repositories = collect_context_lists(context, "known_repositories", "repositories")
 
     repository_context = context.get("repository_context")
     if isinstance(repository_context, dict):
@@ -81,7 +51,7 @@ def _collect_known_repositories(context: dict[str, Any]) -> list[dict[str, Any]]
             },
         )
 
-    repositories.extend(_collect_pipeline_entities(context, prefix="repo_agent"))
+    repositories.extend(collect_pipeline_entities(context, prefix="repo_agent"))
     return repositories
 
 
@@ -118,16 +88,6 @@ def _build_organization_lookup(organizations: list[dict[str, Any]]) -> set[str]:
         if isinstance(identifiers, dict):
             _register(identifiers.get("pulse:githubOrganizationHandle"))
     return lookup
-
-
-def _collect_known_organizations(context: dict[str, Any]) -> list[dict[str, Any]]:
-    organizations: list[dict[str, Any]] = []
-    for key in ("known_organizations", "organizations"):
-        value = context.get(key)
-        if isinstance(value, list):
-            organizations.extend(item for item in value if isinstance(item, dict) and item)
-    organizations.extend(_collect_pipeline_entities(context, prefix="org_agent"))
-    return organizations
 
 
 def _build_person_lookup(persons: list[dict[str, Any]]) -> dict[str, str]:
@@ -242,21 +202,19 @@ def _build_contribution_payload(  # noqa: PLR0913
     first_contribution_date: str | None,
     last_contribution_date: str | None,
 ) -> dict[str, Any]:
-    return {
-        "id": composite_id,
-        "type": "pulse:Contribution",
-        "shacl": "pulse:ContributionShape",
-        "identifiers": {
-            "pulse:composite": composite_id,
-            "uuid": generate_uuid(),
+    return map_fields(
+        "agent.contribution",
+        {
+            "id": composite_id,
+            "identifiers_pulse_composite": composite_id,
+            "identifiers_uuid": generate_uuid(),
+            "contributionTo": repository_id,
+            "contributionCount": contribution_count,
+            "firstContributionDate": first_contribution_date,
+            "lastContributionDate": last_contribution_date,
+            "author": person_id,
         },
-        "idSource": "pulse:composite",
-        "pulse:contributionTo": repository_id,
-        "pulse:contributionCount": contribution_count,
-        "pulse:firstContributionDate": first_contribution_date,
-        "pulse:lastContributionDate": last_contribution_date,
-        "schema:author": person_id,
-    }
+    )
 
 
 def _person_github_login(person: Any) -> str | None:
@@ -299,8 +257,8 @@ class ContributionAgentV2:
         del providers
 
         warnings: list[str] = []
-        person_lookup = _build_person_lookup(_collect_known_persons(context))
-        organization_lookup = _build_organization_lookup(_collect_known_organizations(context))
+        person_lookup = _build_person_lookup(collect_known_persons(context))
+        organization_lookup = _build_organization_lookup(collect_known_organizations(context))
         repositories = _collect_known_repositories(context)
 
         # The orchestrator fans out one work item per (person, repo) pair and

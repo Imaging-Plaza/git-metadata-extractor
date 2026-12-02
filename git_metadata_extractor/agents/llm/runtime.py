@@ -5,7 +5,7 @@ import json
 import logging
 import os
 from contextvars import ContextVar
-from dataclasses import dataclass
+from copy import copy
 from time import perf_counter
 from typing import Any
 
@@ -18,12 +18,18 @@ from git_metadata_extractor.agents.llm.model_config import (
     load_model_config,
     validate_config,
 )
+from git_metadata_extractor.models import InternalModel
+from git_metadata_extractor.observation.evidence import (
+    activity,
+    evidence_tools,
+    get_trace,
+    observe_tool,
+)
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(slots=True)
-class LLMRuntimeResult:
+class LLMRuntimeResult(InternalModel):
     payload: dict[str, Any]
     model: str
     provider: str
@@ -137,6 +143,13 @@ def _default_timeout_seconds() -> float:
     return value if value > 0 else _DEFAULT_LLM_TIMEOUT_SECONDS
 
 
+def _refiner_usage_limits(limits: UsageLimits) -> UsageLimits:
+    limits = copy(limits)
+    limits.request_limit = min(limits.request_limit or 4, 4)
+    limits.tool_calls_limit = min(limits.tool_calls_limit or 8, 8)
+    return limits
+
+
 def _default_usage_limits() -> UsageLimits:
     """Per-agent caps on LLM roundtrips and tool calls.
 
@@ -218,6 +231,12 @@ def reset_request_model_override(token: object) -> None:
     _request_model_override.reset(token)  # type: ignore[arg-type]
 
 
+def get_request_model_override() -> dict[str, Any] | None:
+    """Read the task-local selection without exposing credentials or mutating it."""
+    value = _request_model_override.get()
+    return dict(value) if value else None
+
+
 def _request_override_enabled() -> bool:
     raw = os.getenv(_REQUEST_OVERRIDE_FLAG_ENV)
     return bool(raw) and raw.strip().lower() in _TRUE_ENV_VALUES
@@ -286,6 +305,40 @@ class V2LLMRuntime:
         tools: list[Any] | None = None,
         usage_limits: UsageLimits | None = None,
     ) -> LLMRuntimeResult:
+        trace = get_trace()
+        if trace is not None:
+            system_prompt += (
+                "\nProvenance: when copying a scalar value from a retrieved source, use "
+                "list_source_evidence and cite_source to associate its query_id with the "
+                "output entity_id, property and exact value. Cite only successful retrievals "
+                "you actually used. Do not cite inferred values or invent source IDs. "
+                "Evidence is recorded separately; do not add provenance fields to your output."
+            )
+            tools = [*(observe_tool(tool) for tool in tools or []), *evidence_tools()]
+        scope = trace.scope() if trace else None
+        entity_id = trace.activities.get(scope, {}).get("entity_id", "") if trace else ""
+        with activity(self._analysis_type, kind="model", entity_id=entity_id) as invocation:
+            result = await self._run_json_prompt(
+                system_prompt=system_prompt, user_prompt=user_prompt,
+                output_type=output_type, tools=tools, usage_limits=usage_limits,
+            )
+            if invocation is not None:
+                invocation.update(model=result.model, provider=result.provider)
+                invocation.update(tokens_prompt=result.tokens_prompt, tokens_completion=result.tokens_completion,
+                                  requests=result.requests, tool_calls=result.tool_calls)
+            if trace is not None:
+                trace.observe(result.payload, entity_id=entity_id)
+            return result
+
+    async def _run_json_prompt(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        output_type: Any = None,
+        tools: list[Any] | None = None,
+        usage_limits: UsageLimits | None = None,
+    ) -> LLMRuntimeResult:
         """Execute a prompt and return a structured JSON payload plus metadata.
 
         Args:
@@ -310,6 +363,15 @@ class V2LLMRuntime:
         run_started_at = perf_counter()
 
         try:
+            from git_metadata_extractor.agents.llm.refiners.input_budget import (  # noqa: PLC0415
+                active_budget,
+                prepare_tools_and_history,
+            )
+
+            budget = active_budget.get()
+            tools, agent_options = prepare_tools_and_history(
+                budget=budget, output_type=resolved_output_type, tools=tools,
+            )
             model = create_pydantic_ai_model(config)
             retries = config.get("max_retries")
             retry_count = retries if isinstance(retries, int) and retries > 0 else 1
@@ -319,10 +381,16 @@ class V2LLMRuntime:
                 system_prompt=system_prompt,
                 retries=retry_count,
                 tools=tools or [],
+                **agent_options,
             )
             run_kwargs: dict[str, Any] = {}
             run_parameters = inspect.signature(agent.run).parameters
             model_parameters = dict(get_model_parameters(config))
+            if budget is not None:
+                model_parameters["max_tokens"] = min(
+                    model_parameters.get("max_tokens") or budget.output_tokens,
+                    budget.output_tokens,
+                )
             timeout = config.get("timeout")
             if isinstance(timeout, (int, float)) and timeout > 0:
                 model_parameters["timeout"] = float(timeout)
@@ -335,6 +403,7 @@ class V2LLMRuntime:
                 run_kwargs["model_settings"] = model_parameters
 
             effective_limits = usage_limits or _default_usage_limits()
+            effective_limits = _refiner_usage_limits(effective_limits) if budget is not None else effective_limits
             if "usage_limits" in run_parameters:
                 run_kwargs["usage_limits"] = effective_limits
 

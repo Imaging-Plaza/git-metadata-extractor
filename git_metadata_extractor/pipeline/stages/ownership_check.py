@@ -24,14 +24,23 @@ from __future__ import annotations
 
 import os
 import re
-import uuid
 from copy import deepcopy
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from git_metadata_extractor.canonicalization.github import parse_github_org_iri
-from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
+from git_metadata_extractor.canonicalization.github import (
+    github_org_iri,
+    parse_github_org_iri,
+)
+from git_metadata_extractor.canonicalization.organization_evidence import (
+    organization_name_matches,
+    organization_website_matches,
+)
+from git_metadata_extractor.pipeline.stages.models import (
+    AssembledOutput,
+    ReconciledEntities,
+)
 
 OWNS_KEY = "pulse:owns"
 OWNERS_BY_TYPE: dict[str, str] = {
@@ -267,15 +276,43 @@ OWNED_BY_KEY = "pulse:ownedBy"
 REPO_HANDLE_KEY = "pulse:githubRepositoryHandle"
 
 
+#: An `<owner>/<repo>` handle needs both segments; one segment is an
+#: owner-only reference and not a repository handle at all.
+_MIN_REPO_HANDLE_SEGMENTS = 2
+
+
 def _extract_owner_from_repo_handle(handle: Any) -> str | None:
-    """Return the `<owner>` segment of `<owner>/<repo>`, else `None`."""
+    """Return the `<owner>` segment of a repository handle, else `None`.
+
+    Accepts both forms that actually occur in the graph. The 120-URL baseline
+    corpus carries `pulse:githubRepositoryHandle` as a full URL on 90 of 95
+    repositories and as bare `<owner>/<repo>` on the other 5:
+
+        https://github.com/LIONS-EPFL/ELLE   ->  LIONS-EPFL
+        HippolyteKarakostas/galaxy2galaxy    ->  HippolyteKarakostas
+
+    Only the bare form used to be handled, so a URL returned the scheme
+    fragment `'https:'` — `"https://…".split("/", 1)[0]`. That value became a
+    synthesized Person's `pulse:githubUsername`, failed its pattern, got the
+    Person excluded by strict validation, orphaned the repository's
+    `schema:author`, and left the array empty for SHACL to reject. One defect,
+    46 occurrences, seven warning kinds. See
+    `tests/v2/corpus/BASELINE_FINDINGS.md`.
+
+    Parsing the path rather than stripping known prefixes keeps this correct
+    for any host, which matters because GitLab handles are coming.
+    """
     if not isinstance(handle, str):
         return None
     candidate = handle.strip()
-    if "/" not in candidate:
+    if not candidate:
         return None
-    owner = candidate.split("/", maxsplit=1)[0].strip()
-    return owner or None
+    # urlparse puts a bare `owner/repo` entirely in `.path`, so one code path
+    # serves both forms. Empty segments absorb doubled slashes.
+    segments = [segment for segment in urlparse(candidate).path.split("/") if segment]
+    if len(segments) < _MIN_REPO_HANDLE_SEGMENTS:
+        return None
+    return segments[0].strip() or None
 
 
 def _owner_handle_for_repo_original_case(entity: dict[str, Any]) -> str | None:
@@ -378,13 +415,6 @@ def infer_owners(
     Returns a copy of `assembled` with the relationships stamped, plus a list
     of human-readable warnings reporting each inferred link.
     """
-    candidates: list[dict[str, Any]] = []
-    if isinstance(assembled.root_entity, dict):
-        candidates.append(assembled.root_entity)
-    candidates.extend(
-        entity for entity in assembled.related_entities if isinstance(entity, dict)
-    )
-
     new_root: dict[str, Any] | None = (
         deepcopy(assembled.root_entity)
         if isinstance(assembled.root_entity, dict)
@@ -454,13 +484,8 @@ def infer_owners(
                 f"(handle '{owner_handle}').",
             )
 
-    # Final sweep: any repository that still carries a plain-string
-    # `pulse:ownedBy` (because no matching owner entity was found in the
-    # graph — typical of solo-user repos) is coerced to IRI shape and a
-    # minimal Person stub is materialized when the target is a github
-    # user URL with no matching Person/Org in the graph. Without the stub,
-    # SHACL fails because `pulse:ownedBy` requires the target to be a
-    # `schema:Person` or `org:Organization`.
+    # Normalize explicit owner references for downstream validation and pruning.
+    # A GitHub profile URL alone does not establish the account type.
     for entity in new_candidates:
         if entity.get("type") != REPOSITORY_TYPE:
             continue
@@ -471,58 +496,6 @@ def infer_owners(
             entity[OWNED_BY_KEY] = {"@id": value}
         else:
             entity[OWNED_BY_KEY] = {"@id": f"https://github.com/{value}"}
-
-    # Materialize Person stubs for github-user `pulse:ownedBy` targets that
-    # have no matching Person/Organization in the graph. These are typically
-    # solo-author repos where the owner never produced a contributor record.
-    existing_ids = {
-        e.get("id") or e.get("@id")
-        for e in new_candidates
-        if isinstance(e, dict) and (e.get("id") or e.get("@id"))
-    }
-    new_stubs: list[dict[str, Any]] = []
-    seen_stubs: set[str] = set()
-    for entity in new_candidates:
-        if entity.get("type") != REPOSITORY_TYPE:
-            continue
-        value = entity.get(OWNED_BY_KEY)
-        if not isinstance(value, dict):
-            continue
-        target_id = value.get("@id")
-        if not isinstance(target_id, str) or not target_id:
-            continue
-        if target_id in existing_ids or target_id in seen_stubs:
-            continue
-        if not target_id.startswith("https://github.com/"):
-            continue
-        handle = target_id.removeprefix("https://github.com/").strip("/").split("/")[0]
-        if not handle:
-            continue
-        stub_uuid = str(uuid4())
-        new_stubs.append(
-            {
-                "id": target_id,
-                "type": "schema:Person",
-                "shacl": "pulse:PersonShape",
-                "identifiers": {
-                    "pulse:githubUsername": handle,
-                    "uuid": stub_uuid,
-                },
-                "idSource": "pulse:githubUsername",
-                "schema:name": handle,
-                "pulse:githubUsername": handle,
-                # Reference-only placeholder for an inferred owner, not an
-                # independently-extracted Person (Bug 07: complete `_stub`).
-                "_stub": True,
-            },
-        )
-        seen_stubs.add(target_id)
-        warnings.append(
-            f"Inferred minimal Person stub for github owner '{handle}' "
-            f"({target_id}) referenced by repository {entity.get('id')}.",
-        )
-    if new_stubs:
-        new_related = list(new_related) + new_stubs
 
     return (
         AssembledOutput(
@@ -852,101 +825,22 @@ def _ror_record_score(
     return len(gh_tokens & ror_tokens)
 
 
-# Minimum length for a ROR-name token to count as a substring match against a
-# de-separated handle. Guards against generic 2-3 char fragments ("ai", "bio")
-# matching coincidentally (e.g. "ai" inside "unionai").
-_MIN_SUBSTRING_TOKEN_LEN = 4
-
-
 def _despace(value: str) -> str:
     """Lowercase and strip all non-alphanumerics — turns 'Broad Institute' and
     'broad-institute' both into 'broadinstitute' for substring comparison."""
     return re.sub(r"[^a-z0-9]+", "", value.lower())
 
 
-# Generic organisation words that collide across unrelated orgs and so must
-# NOT count as a name-match nexus on their own. ROR's relevance ranking puts a
-# token-coincident org at #1 for these (`Edinburgh Genome Foundry` -> "Jøtul",
-# whose alias is "Kværner Foundry"; `... Genomics` -> any genomics company),
-# and the github→ROR resolver accepts ROR's #1 without a similarity check. The
-# nexus must be a *distinctive* shared token, not one of these.
-_GENERIC_ORG_TOKENS = frozenset(
-    """
-    foundry research lab labs laboratory laboratories group institute institut
-    institutes university college center centre data hub science sciences scientific
-    bio biotech biosciences genomics genome genomic cloud platform tech technology
-    technologies systems system solutions computational national international
-    corporation corp company foundation association network project team engineering
-    medical medicine health information intelligence machine learning open source
-    global services consulting consultants digital software therapeutics pharma
-    pharmaceuticals biology biological dynamics analytics consortium initiative
-    of the and for de la el du des inc ltd gmbh llc co
-    """.split(),
-)
-
-
-def _distinctive(tokens: set[str]) -> set[str]:
-    """Tokens that distinguish one org from another — drops generic org words
-    and 1-2 char fragments that match coincidentally."""
-    return {t for t in tokens if len(t) >= 3 and t not in _GENERIC_ORG_TOKENS}
-
-
 def _ror_match_has_nexus(
     *, handle: str, name: str | None, ror_record: dict[str, Any],
 ) -> bool:
-    """True when the github org and the ROR record share a *distinctive* signal.
-
-    ROR's free-text ranking happily returns a coincidental top hit whose only
-    overlap with the org is a generic word (`Edinburgh Genome Foundry` -> Jøtul
-    via the alias "Kværner Foundry"; `unionai` -> "Ai Corporation" via "ai"),
-    and the resolver accepts ROR's #1 without verifying the name. This guard is
-    that verification: keep a match only when there is
-
-      1. a shared *distinctive* (non-generic, >=3 char) name token, OR
-      2. an acronym match (acronyms are inherently distinctive), OR
-      3. a distinctive ROR-name token (>=4 chars) appearing as a substring of
-         the de-separated handle/name — recovering concatenated handles
-         (`broadinstitute` -> "Broad Institute", `huggingface` -> "Hugging Face").
-
-    Generic-word-only overlaps (the Jøtul / Ai Corporation failure mode) share
-    no distinctive token and are rejected. Validated against the reported
-    suspect pairs using the live ROR records (incl. Jøtul's aliases).
-    """
-    gh_tokens = _handle_aliases(handle)
-    if isinstance(name, str):
-        gh_tokens |= _name_aliases(name)
-    gh_distinctive = _distinctive(gh_tokens)
-
-    ror_tokens: set[str] = set(_name_aliases(ror_record.get("name")))
-    for alias in ror_record.get("aliases") or []:
-        ror_tokens |= _name_aliases(alias)
-    ror_distinctive = _distinctive(ror_tokens)
-
-    # 1) shared distinctive token
-    if gh_distinctive & ror_distinctive:
-        return True
-    # 2) acronym match
-    acronyms = {a.lower() for a in (ror_record.get("acronyms") or []) if isinstance(a, str)}
-    if gh_tokens & acronyms:
-        return True
-    # 3) distinctive ROR token as a substring of the de-separated handle/name
-    blobs = [_despace(handle)]
-    if isinstance(name, str) and name.strip():
-        blobs.append(_despace(name))
-    return any(
-        len(tok) >= _MIN_SUBSTRING_TOKEN_LEN and any(tok in blob for blob in blobs)
-        for tok in ror_distinctive
-    )
+    """Require a complete distinctive name, alias, or explicit acronym."""
+    return organization_name_matches(ror_record, handle, name)
 
 
-# --- web-domain evidence (Tier A1) -----------------------------------------
-# A web-domain match is the highest-precision, zero-cost owner→ROR signal and
-# resolves the residual token-coincidence cases name comparison can't
-# (cloud.google.com vs deepmind.google; opig.stats.ox.ac.uk vs
-# oxfordresearchgroup.org.uk). Comparison is on the *registrable label* (the
-# name immediately left of the public suffix), so single labels colliding
-# ("google" in both cloud.google.com and deepmind.google) don't false-match —
-# google.com vs deepmind.google differ.
+# Domain labels support metadata hints and diagnostic messages. Acceptance in
+# _select_ror_parent uses organization_website_matches, which compares full
+# hosts (including suffixes) and permits institutional subdomains.
 
 # Common two-label public suffixes, so the registrable label is the org name
 # (opig.stats.ox.ac.uk -> "ox") and not the suffix ("ac").
@@ -1409,6 +1303,7 @@ async def _select_ror_parent(
         return None
 
     org_label = _org_domain_label(org_context)
+    homepage = (org_context or {}).get("homepage")
     org_ext = set((org_context or {}).get("external_ids") or [])
     org_name_keys = _name_keys(org_name, handle)
 
@@ -1419,7 +1314,8 @@ async def _select_ror_parent(
     #   A3 exact name / acronym (normalised equality)
     if org_label:
         domain_matches = [
-            hit for _score, hit in shortlist if org_label in _ror_domain_labels(hit)
+            hit for _score, hit in shortlist
+            if organization_website_matches(homepage, hit) is True
         ]
         chosen = _disambiguate_domain_matches(domain_matches)
         if chosen is not None:
@@ -1437,7 +1333,10 @@ async def _select_ror_parent(
                 return _stamp_match(hit, "A2_external_id", 0.99, handle, warnings)
     if org_name_keys:
         for _score, hit in shortlist:
-            if org_name_keys & (_ror_name_keys(hit) | _ror_acronyms(hit)):
+            if (
+                org_name_keys & (_ror_name_keys(hit) | _ror_acronyms(hit))
+                and organization_website_matches(homepage, hit) is not False
+            ):
                 return _stamp_match(hit, "A3_exact_name", 0.95, handle, warnings)
 
     # --- candidate selection: rule-based unambiguous winner, or the LLM picker ---
@@ -1491,18 +1390,12 @@ async def _select_ror_parent(
         )
         return None
 
-    # Decisive negative: both sides have a web domain and they differ -> they are
-    # different orgs (cloud.google.com vs deepmind.google; ox.ac.uk vs
-    # oxfordresearchgroup.org.uk). Only fires when the org has a usable domain.
-    if org_label:
-        ror_labels = _ror_domain_labels(chosen_hit)
-        if ror_labels and org_label not in ror_labels:
-            warnings.append(
-                f"github_handle_parents: rejected ROR '{chosen_ror_id}' for handle "
-                f"'{handle}' — web-domain mismatch (org '{org_label}' vs ROR "
-                f"{sorted(ror_labels)}).",
-            )
-            return None
+    if organization_website_matches(homepage, chosen_hit) is False:
+        warnings.append(
+            f"github_handle_parents: rejected ROR '{chosen_ror_id}' for handle "
+            f"'{handle}': web-domain mismatch.",
+        )
+        return None
 
     chosen_hit["_ror_match_tier"] = match_tier
     chosen_hit["_ror_match_confidence"] = match_conf
@@ -1699,232 +1592,46 @@ def _index_owners_and_orgs_by_handle(
     return index
 
 
-def _synthesize_owner_person_stub(handle: str) -> dict[str, Any]:
-    """Build a minimal valid `schema:Person` from a github owner handle.
-
-    Used by `guarantee_repo_author` when the repository's owner handle has no
-    Person or Organization entity in the reconciled graph (typical of solo
-    repos with no extracted contributors). The stub satisfies the strict
-    Person schema so it survives validation and can be referenced as
-    `schema:author` on the root repository.
-    """
-    profile_url = f"https://github.com/{handle}"
-    return {
-        "id": profile_url,
-        "type": "schema:Person",
-        "shacl": "pulse:PersonShape",
-        "identifiers": {
-            "pulse:orcid": None,
-            "pulse:infosciencePersonIdentifier": None,
-            "pulse:githubUsername": handle,
-            "uuid": str(uuid4()),
-        },
-        "idSource": "pulse:githubUsername",
-        "schema:name": handle,
-        # `schema:url` intentionally left None — for github-only synthesized
-        # stubs the only candidate URL would be the github profile, which
-        # IS the Person's `id`. Emitting it produces a tautological
-        # self-loop (Bug P, 1505 cases in the production audit + 14 more
-        # observed in `gabyx/pandoc` even after the agent-side fixes,
-        # because the stubs are added downstream of those agents).
-        "schema:url": None,
-        "pulse:githubUsername": handle,
-        "pulse:orcidIdentifier": None,
-        "pulse:infosciencePersonIdentifier": None,
-        "org:hasMembership": [],
-        "pulse:hasContribution": [],
-        "pulse:owns": [],
-        # Reference-only placeholder (synthesized from a handle), not an
-        # independently-extracted Person — complete the `_stub` signal so its
-        # absence reliably means "fully extracted" (Bug 07).
-        "_stub": True,
-    }
-
-
 def guarantee_repo_author(
     reconciled: ReconciledEntities,
 ) -> tuple[ReconciledEntities, list[str]]:
-    """Salvage Repository entities whose `schema:author` array is empty.
+    """Use an observed Person owner when repository author evidence is absent.
 
-    Known bug: occasionally the LLM repo agent emits `schema:author`
-    references that reconciliation can't canonicalize, and after dropping
-    the unresolvable references the array ends up empty. Strict validation
-    requires `schema:author` to be **non-empty**, which would fail the
-    entire extraction. This is a workaround, not a real fix — the real fix
-    is to teach reconciliation to keep the LLM-emitted reference verbatim
-    when it can't canonicalize.
-
-    Mitigation, two-tier:
-    1. If a Person or Organization with the same github handle as the repo's
-       `<owner>` already exists in the graph, stamp its `id` into
-       `schema:author`.
-    2. Otherwise, synthesize a minimal `schema:Person` stub from the github
-       owner handle, insert it into the persons bucket, and stamp its id.
-       This recovers solo-user repos where no contributor data was extracted.
-
-    Always emits a warning so the salvage stays visible in the output.
-
-    Mutates a copy; the original `reconciled` is unchanged.
+    An Organization or unknown account is not evidence for a Person author.
+    Leave those authors empty; canonical SHACL reports its minCount constraint
+    as a warning. Ownership also does not establish any contribution count.
     """
-
     repositories = reconciled.entities.get("repositories")
     if not isinstance(repositories, list) or not repositories:
         return reconciled, []
-
     owner_index = _index_owners_and_orgs_by_handle(reconciled)
     warnings: list[str] = []
     new_repos: list[dict[str, Any]] = []
-    synthesized_persons: list[dict[str, Any]] = []
-    synthesized_handles: set[str] = set()
-    changed = False
-
-    salvaged_contributions: list[dict[str, Any]] = []
-    existing_contribution_ids = {
-        contribution.get("id")
-        for contribution in reconciled.contributions
-        if isinstance(contribution, dict) and isinstance(contribution.get("id"), str)
-    }
-
-    def _stamp_owner_contribution(person_id: str, repo_id: str) -> None:
-        """Emit a synthetic Contribution for the salvaged owner→repo pair.
-
-        Production audit found 146/441 repos where the owner appeared in
-        `schema:author` but had no matching `pulse:Contribution` edge —
-        these are exactly the repos that hit this salvage path. The
-        author edge is half a relationship; without the Contribution
-        the graph reports who-but-not-how-much, which downstream
-        aggregators see as inconsistent. Emit a minimal Contribution
-        with `pulse:contributionCount=1` (the at-least-one-commit
-        baseline a repo owner must logically have) and null dates so
-        downstream consumers can recognise it as a baseline edge.
-        """
-        composite_id = f"{person_id}__{repo_id}"
-        if composite_id in existing_contribution_ids:
-            return
-        salvaged_contributions.append(
-            {
-                "id": composite_id,
-                "type": "pulse:Contribution",
-                "shacl": "pulse:ContributionShape",
-                "identifiers": {
-                    "pulse:composite": composite_id,
-                    "uuid": str(uuid.uuid4()),
-                },
-                "idSource": "pulse:composite",
-                "pulse:contributionTo": repo_id,
-                "pulse:contributionCount": 1,
-                "pulse:firstContributionDate": None,
-                "pulse:lastContributionDate": None,
-                "schema:author": person_id,
-            },
-        )
-        existing_contribution_ids.add(composite_id)
-
     for entity in repositories:
-        if not isinstance(entity, dict):
+        if not isinstance(entity, dict) or entity.get("schema:author"):
             new_repos.append(entity)
             continue
-        author_value = entity.get("schema:author")
-        is_empty = (
-            author_value is None
-            or (isinstance(author_value, list) and len(author_value) == 0)
-        )
-        if not is_empty:
-            new_repos.append(entity)
-            continue
-
-        repo_id = entity.get("id") if isinstance(entity.get("id"), str) else "<unknown>"
-        owner_handle = _owner_handle_for_repo(entity)
         cloned = deepcopy(entity)
-        owner_entity = owner_index.get(owner_handle) if owner_handle else None
-        owner_is_person = (
-            isinstance(owner_entity, dict)
-            and owner_entity.get("type") == "schema:Person"
-        )
-        owner_is_org = (
-            isinstance(owner_entity, dict)
-            and owner_entity.get("type") == "org:Organization"
-        )
-        if owner_is_person:
-            owner_id = owner_entity.get("id")
-            if isinstance(owner_id, str) and owner_id:
-                cloned["schema:author"] = [owner_id]
-                changed = True
-                _stamp_owner_contribution(owner_id, repo_id)
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"stamped fallback owner '{owner_id}' as schema:author on "
-                    f"{repo_id} (handle '{owner_handle}'). The LLM repo agent "
-                    "likely emitted a contributor reference that reconciliation "
-                    "couldn't canonicalize.",
-                )
-                new_repos.append(cloned)
-                continue
-        if owner_handle:
-            handle_original_case = _owner_handle_for_repo_original_case(entity) or owner_handle
-            # When the github account is already taken by an Organization
-            # entity in the graph, the synthesized Person needs a distinct
-            # id so the two don't collide. Use a urn-shaped id rooted at
-            # the repository so the placeholder is uniquely scoped.
-            if owner_is_org:
-                stub_id = f"urn:pulse:repo-author:{handle_original_case}/{handle_original_case}"
-                synthesis_key = f"org-owner:{owner_handle}"
-            else:
-                stub_id = f"https://github.com/{handle_original_case}"
-                synthesis_key = owner_handle
-            if synthesis_key not in synthesized_handles:
-                stub = _synthesize_owner_person_stub(handle_original_case)
-                if owner_is_org:
-                    stub["id"] = stub_id
-                    stub["idSource"] = "uuid"
-                synthesized_persons.append(stub)
-                synthesized_handles.add(synthesis_key)
-            cloned["schema:author"] = [stub_id]
-            changed = True
-            _stamp_owner_contribution(stub_id, repo_id)
-            if owner_is_org:
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"github owner '{handle_original_case}' is an Organization "
-                    "and SHACL requires schema:author targets to be Person — "
-                    f"synthesized Person placeholder '{stub_id}' as schema:author "
-                    f"on {repo_id}.",
-                )
-            else:
-                warnings.append(
-                    "KNOWN BUG (schema:author empty after reconciliation): "
-                    f"synthesized owner Person stub '{stub_id}' as schema:author on "
-                    f"{repo_id} (handle '{handle_original_case}'). No matching Person "
-                    "or Organization existed in the graph — typical of solo-user "
-                    "repositories with no extracted contributor data.",
-                )
-            new_repos.append(cloned)
-            continue
-        # Could not derive a github owner handle — leave the empty array.
-        # Strict validation will still reject the root.
-        warnings.append(
-            "KNOWN BUG (schema:author empty after reconciliation): could not "
-            f"derive a github owner handle for {repo_id}. Strict validation "
-            "will reject this root.",
-        )
+        repo_id = entity.get("id", "<unknown>")
+        owner_handle = _owner_handle_for_repo(entity)
+        owner = owner_index.get(owner_handle) if owner_handle else None
+        if isinstance(owner, dict) and owner.get("type") == "schema:Person" and owner.get("id"):
+            cloned["schema:author"] = [owner["id"]]
+            warnings.append(
+                f"Empty repository author list: stamped fallback owner '{owner['id']}' "
+                f"as schema:author on {repo_id}. No contribution count inferred.",
+            )
+        else:
+            cloned["schema:author"] = []
+            warnings.append(
+                f"Repository {repo_id} has no supported Person author; "
+                "left schema:author empty. Canonical SHACL requires an author "
+                "and will report missing evidence.",
+            )
         new_repos.append(cloned)
-
-    if not changed and not warnings:
-        return reconciled, []
-
     new_entities = {bucket: list(value) for bucket, value in reconciled.entities.items()}
     new_entities["repositories"] = new_repos
-    if synthesized_persons:
-        new_entities["persons"] = list(new_entities.get("persons") or []) + synthesized_persons
-    new_contributions = list(reconciled.contributions) + salvaged_contributions
-    new_reconciled = ReconciledEntities(
-        entities=new_entities,
-        memberships=list(reconciled.memberships),
-        contributions=new_contributions,
-        link_warnings=list(reconciled.link_warnings),
-        reconciliation_debug=dict(reconciled.reconciliation_debug),
-    )
-    return new_reconciled, warnings
+    return reconciled.model_copy(update={"entities": new_entities}), warnings
 
 
 def _strip_github_props(entity: dict[str, Any]) -> list[str]:
@@ -2018,6 +1725,21 @@ def demote_github_props_to_units(  # noqa: C901
             continue
         raw_handle = raw_handle.strip()
 
+        # `pulse:githubOrganizationHandle` may arrive in either form, so derive
+        # both explicitly rather than assuming. The strict Organization schema
+        # requires the URL form (`^https://github\.com/...`) for the handle
+        # property, while `schema:name` wants the bare handle — a display name
+        # should never be a URL.
+        #
+        # Concatenating `https://github.com/` onto the raw value produced
+        # `https://github.com/https://github.com/<handle>` whenever the field
+        # already held a URL, which it usually does. `github_org_iri` is
+        # idempotent and case-preserving, so it is safe for both forms.
+        unit_iri = github_org_iri(raw_handle)
+        if unit_iri is None:
+            continue
+        bare_handle = parse_github_org_iri(raw_handle) or raw_handle
+
         matched_child: dict[str, Any] | None = None
         units = parent.get(HAS_UNIT_KEY)
         if isinstance(units, list):
@@ -2035,7 +1757,7 @@ def demote_github_props_to_units(  # noqa: C901
 
         # Case 2: synthesize the unit if no matching child exists.
         if matched_child is None:
-            synthesized_id = f"https://github.com/{raw_handle}"
+            synthesized_id = unit_iri
             if synthesized_id in id_index:
                 # Same URL exists as a non-unit org (e.g. it wasn't in
                 # parent's hasUnit list yet). Reuse instead of duplicating.
@@ -2046,12 +1768,12 @@ def demote_github_props_to_units(  # noqa: C901
                     "type": ORGANIZATION_TYPE,
                     "shacl": "pulse:OrganizationShape",
                     "identifiers": {
-                        "pulse:githubOrganizationHandle": raw_handle,
+                        "pulse:githubOrganizationHandle": unit_iri,
                         "uuid": str(uuid4()),
                     },
                     "idSource": "pulse:githubOrganizationHandle",
-                    "schema:name": raw_handle,
-                    "pulse:githubOrganizationHandle": raw_handle,
+                    "schema:name": bare_handle,
+                    "pulse:githubOrganizationHandle": unit_iri,
                     "org:unitOf": [parent_id],
                     "_stub": True,
                 }
@@ -2059,7 +1781,7 @@ def demote_github_props_to_units(  # noqa: C901
                 id_index[synthesized_id] = matched_child
                 warnings.append(
                     f"Synthesized github-only org unit {synthesized_id} for "
-                    f"ROR parent {parent_id} (handle {raw_handle!r}). Issue #29/#33 "
+                    f"ROR parent {parent_id} (handle {bare_handle!r}). Issue #29/#33 "
                     f"extension: ROR carried the unit handle with no existing "
                     f"`org:hasUnit` link.",
                 )
@@ -2098,21 +1820,10 @@ def demote_github_props_to_units(  # noqa: C901
 def emit_fork_parent_stubs(
     assembled: AssembledOutput,
 ) -> tuple[AssembledOutput, list[str]]:
-    """For every repo with `pulse:isForkOf = <github_url>` referencing an
-    upstream not in the graph, emit minimal `schema:SoftwareSourceCode` +
-    `schema:Person` stubs so the SHACL `sh:class schema:SoftwareSourceCode`
-    constraint on `pulse:isForkOf` is satisfied.
+    """Materialize an upstream repository named by an explicit fork reference.
 
-    Without these stubs SHACL flags 3 violations per fork
-    (`schema:name`, `schema:author`, `pulse:githubRepositoryHandle` — all
-    minCount 1 on `pulse:RepositoryShape`). With them the graph conforms
-    and downstream consumers get a "this is a fork of X" pointer they
-    can dereference.
-
-    The stub carries only the SHACL-required fields:
-    SoftwareSourceCode → `schema:name`, `pulse:githubRepositoryHandle`,
-    `schema:author`. Person → `schema:name`, `pulse:githubUsername`.
-    `_stub = True` marks them as derived.
+    The repository URL supplies its identifier, handle and display name.
+    Authorship remains absent unless an existing upstream node supplies it.
     """
     new_root: dict[str, Any] | None = (
         deepcopy(assembled.root_entity)
@@ -2136,7 +1847,6 @@ def emit_fork_parent_stubs(
 
     warnings: list[str] = []
     new_stubs: list[dict[str, Any]] = []
-    seen_stubs: set[str] = set()
 
     for entity in candidates:
         if entity.get("type") != REPOSITORY_TYPE:
@@ -2145,7 +1855,7 @@ def emit_fork_parent_stubs(
         target = fork_of.get("@id") if isinstance(fork_of, dict) else fork_of
         if not isinstance(target, str) or not target.startswith("https://github.com/"):
             continue
-        if target in existing_ids or target in seen_stubs:
+        if target in existing_ids:
             continue
         handle = target.removeprefix("https://github.com/").strip("/")
         if "/" not in handle:
@@ -2153,28 +1863,6 @@ def emit_fork_parent_stubs(
         owner, repo_name = handle.split("/", maxsplit=1)
         if not (owner and repo_name):
             continue
-        owner_url = f"https://github.com/{owner}"
-
-        # Person stub (parent's owner). Skip if already present.
-        if owner_url not in existing_ids and owner_url not in seen_stubs:
-            new_stubs.append(
-                {
-                    "id": owner_url,
-                    "type": "schema:Person",
-                    "shacl": "pulse:PersonShape",
-                    "identifiers": {
-                        "pulse:githubUsername": owner,
-                        "uuid": str(uuid4()),
-                    },
-                    "idSource": "pulse:githubUsername",
-                    "schema:name": owner,
-                    "pulse:githubUsername": owner,
-                    "_stub": True,
-                },
-            )
-            seen_stubs.add(owner_url)
-
-        # SoftwareSourceCode stub for the fork parent.
         new_stubs.append(
             {
                 "id": target,
@@ -2187,18 +1875,16 @@ def emit_fork_parent_stubs(
                 "idSource": "pulse:githubRepositoryHandle",
                 "schema:name": repo_name,
                 "pulse:githubRepositoryHandle": handle,
-                "schema:author": [owner_url],
                 "_stub": True,
             },
         )
-        seen_stubs.add(target)
+        existing_ids.add(target)
         warnings.append(
             f"Inferred minimal SoftwareSourceCode stub for fork parent "
             f"{target!r} referenced by {entity.get('id')}.",
         )
 
-    if new_stubs:
-        new_related = list(new_related) + new_stubs
+    new_related.extend(new_stubs)
 
     return (
         AssembledOutput(

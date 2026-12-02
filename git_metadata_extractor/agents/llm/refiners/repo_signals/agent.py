@@ -22,6 +22,7 @@ import logging
 from pydantic import BaseModel, ConfigDict, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
+from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,8 @@ async def run_repo_signals(
     logger.info("%s — calling repo_signals LLM", identifier)
     try:
         llm_result = await asyncio.wait_for(
-            runtime.run_json_prompt(
+            run_refiner_prompt(
+                runtime,
                 system_prompt=_SYSTEM_PROMPT,
                 user_prompt=user_prompt,
                 output_type=RepoSignalsPatch,

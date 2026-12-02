@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from copy import deepcopy
-from dataclasses import dataclass
+from datetime import date
 from typing import Any
 from urllib.parse import urlparse
 
@@ -12,7 +13,18 @@ from git_metadata_extractor.agents.models import (
     generate_uuid,
     validate_permissive,
 )
-from git_metadata_extractor.canonicalization.string_utils import normalize_string, strip_accents
+from git_metadata_extractor.agents.rule_based._context import (
+    collect_known_organizations,
+    collect_known_persons,
+)
+from git_metadata_extractor.canonicalization.doi import doi_iri
+from git_metadata_extractor.canonicalization.infoscience import infoscience_article_iri
+from git_metadata_extractor.canonicalization.string_utils import (
+    normalize_string,
+    strip_accents,
+)
+from git_metadata_extractor.mapping import map_fields
+from git_metadata_extractor.models import InternalModel
 
 DEFAULT_QUERY_CAP = 8
 DOI_PREFIX = "doi"
@@ -32,8 +44,7 @@ YEAR_ONLY_DATE_PATTERN = re.compile(r"^\d{4}$")
 MIN_REPOSITORY_PATH_SEGMENTS = 2
 
 
-@dataclass(slots=True)
-class _PublicationCandidate:
+class _PublicationCandidate(InternalModel):
     publication: dict[str, Any]
     query: str
     query_index: int
@@ -102,53 +113,6 @@ def _dedupe_preserve_order(values: list[str]) -> list[str]:
 def _append_unique(target: list[str], warning: str) -> None:
     if warning and warning not in target:
         target.append(warning)
-
-
-def _is_pipeline_key(candidate: str, prefix: str) -> bool:
-    normalized = candidate.strip().lower()
-    return normalized == prefix or normalized.startswith(f"{prefix}:")
-
-
-def _collect_pipeline_entities(
-    context: dict[str, Any],
-    *,
-    prefix: str,
-) -> list[dict[str, Any]]:
-    pipeline_outputs = context.get("pipeline_outputs")
-    if not isinstance(pipeline_outputs, dict):
-        return []
-
-    entities: list[dict[str, Any]] = []
-    for key, value in pipeline_outputs.items():
-        if not isinstance(key, str) or not _is_pipeline_key(key, prefix):
-            continue
-        if isinstance(value, dict) and value:
-            entities.append(value)
-    return entities
-
-
-def _collect_known_persons(context: dict[str, Any]) -> list[dict[str, Any]]:
-    entities: list[dict[str, Any]] = []
-    for key in ("known_persons", "persons"):
-        value = context.get(key)
-        if isinstance(value, list):
-            entities.extend(
-                item for item in value if isinstance(item, dict) and item
-            )
-    entities.extend(_collect_pipeline_entities(context, prefix="person_agent"))
-    return entities
-
-
-def _collect_known_organizations(context: dict[str, Any]) -> list[dict[str, Any]]:
-    entities: list[dict[str, Any]] = []
-    for key in ("known_organizations", "organizations"):
-        value = context.get(key)
-        if isinstance(value, list):
-            entities.extend(
-                item for item in value if isinstance(item, dict) and item
-            )
-    entities.extend(_collect_pipeline_entities(context, prefix="org_agent"))
-    return entities
 
 
 def _register_lookup_token(lookup: dict[str, str], token: Any, canonical_id: str) -> None:
@@ -502,12 +466,80 @@ def _rank_and_dedupe_publications(
     return deduped
 
 
+def _expanded_given_name_match(author: str, persons: list[dict[str, Any]]) -> str | None:
+    """Match a cited author's expanded given names only when identity is unique."""
+    def tokens(name: str) -> list[str]:
+        if "," in name:
+            family, given = name.split(",", 1)
+            name = f"{given} {family}"
+        return re.findall(r"[^\W\d_]+", strip_accents(name).casefold())
+
+    wanted = tokens(author)
+    if len(wanted) < 2 or len(wanted[0]) < 2:  # noqa: PLR2004
+        return None
+    matches: set[str] = set()
+    for person in persons:
+        name = _as_string(person.get("schema:name"))
+        person_id = _as_string(person.get("id"))
+        if not name or not person_id:
+            continue
+        known = tokens(name)
+        if len(known) < 2 or (known[0], known[-1]) != (wanted[0], wanted[-1]):  # noqa: PLR2004
+            continue
+        # Missing middle names may be expanded; conflicting middle names may not.
+        if known[1:-1] and wanted[1:-1] and known[1:-1] != wanted[1:-1]:
+            continue
+        matches.add(person_id)
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _document_candidates(context: dict[str, Any], warnings: list[str]) -> tuple[list[_PublicationCandidate], set[str]]:
+    candidates: list[_PublicationCandidate] = []
+    cited_dois: set[str] = set()
+    for repository in context.get("known_repositories", []):
+        if not isinstance(repository, dict):
+            continue
+        for citation in repository.get("_project_citations") or []:
+            if not isinstance(citation, dict):
+                continue
+            iri = _as_string(citation.get("iri"))
+            if not iri or not iri.startswith("https://doi.org/"):
+                continue
+            cited_dois.add(iri.casefold())
+            published = _as_string(citation.get("publication_date"))
+            if not published or not ISO_DATE_PATTERN.fullmatch(published):
+                _append_unique(warnings, f"Document citation {iri}: no full publication date; retained as citation evidence")
+                continue
+            try:
+                date.fromisoformat(published)
+            except ValueError:
+                continue
+            if not citation.get("title") or not citation.get("authors"):
+                _append_unique(warnings, f"Document citation {iri}: missing title or named authors; retained as citation evidence")
+                continue
+            deposit = infoscience_article_iri(citation.get("url"))
+            if not deposit:
+                _append_unique(warnings, f"Document citation {iri}: no supported scholarly deposit identifier; retained as citation evidence")
+                continue
+            candidates.append(_PublicationCandidate(
+                publication={
+                    "doi": iri, "title": citation["title"], "authors": citation["authors"],
+                    "publicationDate": published,
+                    "infosciencePublicationIdentifier": deposit,
+                    "_citation_source": {"repository": repository.get("id"), "document": citation.get("source")},
+                },
+                query=iri, query_index=len(candidates),
+            ))
+    return candidates, cited_dois
+
+
 def _map_author_ids(
     publication: dict[str, Any],
     *,
     person_lookup: dict[str, str],
     authority_lookup: dict[str, str],
     publication_reference: str,
+    cited_persons: list[dict[str, Any]] | None = None,
 ) -> tuple[list[str], list[str], list[str], int, int]:
     warnings: list[str] = []
     unresolved_authors: list[str] = []
@@ -531,6 +563,8 @@ def _map_author_ids(
             resolved_author = authority_lookup.get(authority)
         if resolved_author is None:
             resolved_author = _resolve_lookup_token(person_lookup, author_name)
+        if resolved_author is None and cited_persons:
+            resolved_author = _expanded_given_name_match(author_name, cited_persons)
         if isinstance(resolved_author, str):
             mapped_authors.append(resolved_author)
             matched_authors += 1
@@ -648,8 +682,6 @@ def _build_article_payload(
     publication_date: str,
     article_uuid: str,
 ) -> dict[str, Any]:
-    from git_metadata_extractor.canonicalization import doi_iri, infoscience_article_iri
-
     raw_doi = _as_string(publication.get("doi"))
     # v3.0.0: every DOI lands in canonical `https://doi.org/<bare>`
     # form. Tolerates bare / `doi:` / legacy `dx.doi.org` / canonical
@@ -672,23 +704,22 @@ def _build_article_payload(
         article_id = article_uuid
         id_source = "uuid"
 
-    return {
-        "id": article_id,
-        "type": "schema:ScholarlyArticle",
-        "shacl": "pulse:ArticleShape",
-        "identifiers": {
-            "schema:identifier": doi,
-            "pulse:infoscienceArticleIdentifier": infoscience_id,
-            "uuid": article_uuid,
+    return map_fields(
+        "agent.article",
+        {
+            "id": article_id,
+            "identifiers_schema_identifier": doi,
+            "identifiers_pulse_infoscienceArticleIdentifier": infoscience_id,
+            "identifiers_uuid": article_uuid,
+            "idSource": id_source,
+            "name": _as_string(publication.get("title")) or "Untitled article",
+            "identifier": identifier_value,
+            "datePublished": publication_date,
+            "author": author_ids,
+            "infoscienceArticleIdentifier": infoscience_id,
+            "sourceOrganization": source_organization,
         },
-        "idSource": id_source,
-        "schema:name": _as_string(publication.get("title")) or "Untitled article",
-        "schema:identifier": identifier_value,
-        "schema:datePublished": publication_date,
-        "schema:author": author_ids,
-        "pulse:infoscienceArticleIdentifier": infoscience_id,
-        "schema:sourceOrganization": source_organization,
-    }
+    )
 
 
 class ArticleAgentV2:
@@ -733,14 +764,30 @@ class ArticleAgentV2:
             ),
         )
 
-        query_terms = _extract_root_terms(context)
+        # Source-declared paper identifiers are stronger search seeds than a
+        # repository slug. Their citation IRIs survive independently of search.
+        query_terms: list[str] = []
+        for repository in context.get("known_repositories", []):
+            if not isinstance(repository, dict):
+                continue
+            for citation in repository.get("_project_citations") or []:
+                if not isinstance(citation, dict):
+                    continue
+                iri = _as_string(citation.get("iri"))
+                if iri:
+                    query_terms.append(
+                        iri.removeprefix("https://doi.org/").removeprefix("https://arxiv.org/abs/"),
+                    )
+                if title := _as_string(citation.get("title")):
+                    query_terms.append(title)
+        query_terms.extend(_extract_root_terms(context))
         if include_person:
             query_terms.extend(
-                _extract_person_terms(_collect_known_persons(context)),
+                _extract_person_terms(collect_known_persons(context)),
             )
         if include_org:
             query_terms.extend(
-                _extract_organization_terms(_collect_known_organizations(context)),
+                _extract_organization_terms(collect_known_organizations(context)),
             )
         query_terms = _dedupe_preserve_order(query_terms)
         if self._max_queries <= 0:
@@ -753,21 +800,18 @@ class ArticleAgentV2:
         providers: ProviderSet,
     ) -> AgentResult:
         warnings: list[str] = []
+        unavailable_providers: list[str] = []
         queries = self.build_query_blend(context)
+        document_candidates, cited_dois = _document_candidates(context, warnings)
 
         max_unresolved_authors = context.get("max_unresolved_article_authors")
         if not isinstance(max_unresolved_authors, int) or max_unresolved_authors < 1:
             max_unresolved_authors = DEFAULT_MAX_UNRESOLVED_AUTHORS
 
         if providers.infoscience is None:
-            return AgentResult(
-                data={},
-                warnings=["Infoscience provider not configured for article enrichment"],
-                raw_output={},
-                stats={"queries": queries, "articles": []},
-            )
+            warnings.append("Infoscience provider not configured for article enrichment")
 
-        if not queries:
+        if not queries and not document_candidates:
             return AgentResult(
                 data={},
                 warnings=["No article queries could be derived from runtime context"],
@@ -777,10 +821,13 @@ class ArticleAgentV2:
 
         raw_candidates: list[_PublicationCandidate] = []
         for query_index, query in enumerate(queries):
+            if providers.infoscience is None:
+                break
             try:
-                publications = providers.infoscience.search_publications(query)
+                publications = await asyncio.to_thread(providers.infoscience.search_publications, query)
             except Exception as exc:  # noqa: BLE001
                 _append_unique(warnings, f"Infoscience publication search failed for '{query}': {exc}")
+                _append_unique(unavailable_providers, "infoscience")
                 continue
 
             raw_candidates.extend(
@@ -793,29 +840,43 @@ class ArticleAgentV2:
                 if isinstance(publication, dict)
             )
 
-        if not raw_candidates:
+        if not raw_candidates and not document_candidates:
             _append_unique(warnings, "No publications returned for blended article queries")
             return AgentResult(
                 data={},
                 warnings=warnings,
                 raw_output={},
-                stats={"queries": queries, "articles": []},
+                stats={"queries": queries, "articles": [], "unavailable_providers": unavailable_providers},
             )
 
         person_lookup, authority_lookup = _build_person_lookup(
-            _collect_known_persons(context),
+            collect_known_persons(context),
             person_derivations=context.get("person_derivations"),
         )
-        organization_lookup = _build_organization_lookup(_collect_known_organizations(context))
+        organization_lookup = _build_organization_lookup(collect_known_organizations(context))
 
-        ranked_candidates = _rank_and_dedupe_publications(raw_candidates)
+        # Keep document evidence as a fallback if a richer provider hit cannot
+        # satisfy the schema. Never blend its facts into a snapshot assertion.
+        ranked_candidates = _rank_and_dedupe_publications(raw_candidates) + document_candidates
+        document_dois = {candidate.publication["doi"].casefold() for candidate in document_candidates}
+        # Permissive validation does not require the canonical deposit. Try the
+        # complete document before a matching provider hit lacking that record;
+        # otherwise DOI deduplication would discard the only supported deposit.
+        ranked_candidates.sort(key=lambda candidate: (
+            (doi_iri(_as_string(candidate.publication.get("doi"))) or "").casefold() in document_dois
+            and infoscience_article_iri(candidate.publication.get("infosciencePublicationIdentifier")) is None
+        ))
         validated_articles: list[dict[str, Any]] = []
         raw_articles: list[dict[str, Any]] = []
         unresolved_author_names: list[str] = []
         skipped_missing_resolvable_author_candidates: list[tuple[str, int, int]] = []
         reported_unresolvable_author_identifiers_warning = False
+        emitted_dois: set[str] = set()
 
         for candidate in ranked_candidates:
+            candidate_doi = (doi_iri(_as_string(candidate.publication.get("doi"))) or "").casefold()
+            if candidate_doi in emitted_dois:
+                continue
             publication_reference = _publication_reference(candidate.publication)
             (
                 author_ids,
@@ -828,6 +889,7 @@ class ArticleAgentV2:
                 person_lookup=person_lookup,
                 authority_lookup=authority_lookup,
                 publication_reference=publication_reference,
+                cited_persons=collect_known_persons(context) if candidate_doi in cited_dois else None,
             )
             for unresolved_author in unresolved_authors:
                 if unresolved_author not in unresolved_author_names:
@@ -891,6 +953,8 @@ class ArticleAgentV2:
                 publication_date=publication_date,
                 article_uuid=generate_uuid(),
             )
+            if citation_source := candidate.publication.get("_citation_source"):
+                payload["_citation_source"] = deepcopy(citation_source)
             raw_payload = deepcopy(payload)
             validated_payload, validation_warnings = validate_permissive(
                 payload,
@@ -903,6 +967,7 @@ class ArticleAgentV2:
                 )
             validated_articles.append(validated_payload)
             raw_articles.append(raw_payload)
+            emitted_dois.add(candidate_doi)
 
         if unresolved_author_names:
             preview = ", ".join(f"'{name}'" for name in unresolved_author_names[:max_unresolved_authors])
@@ -974,6 +1039,7 @@ class ArticleAgentV2:
             raw_output=primary_raw_output,
             stats={
                 "queries": list(queries),
+                "unavailable_providers": unavailable_providers,
                 "raw_candidate_count": len(raw_candidates),
                 "ranked_candidate_count": len(ranked_candidates),
                 "articles": deepcopy(validated_articles),

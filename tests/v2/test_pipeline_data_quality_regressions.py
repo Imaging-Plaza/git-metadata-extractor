@@ -1,24 +1,7 @@
-"""Regression tests for the v1-era data-quality issues #29–#36.
+"""Regression tests for GitHub organization properties and membership roles.
 
-The fixes themselves shipped quietly inside v2 pipeline stages — see
-`demote_github_props_to_units`, `_pick_membership_role`, and the owner-stub
-synthesis path in `guarantee_repo_author`. The issues remained open because
-every one of them carries an explicit "add tests to prevent regression"
-task that nobody followed up on. This module fills that gap with
-targeted unit tests that exercise the functions directly, without
-spinning up the full pipeline.
-
-Issue coverage map:
-
-- #29 / #33 — `pulse:githubOrgFollowers` must live on the github unit,
-  not the ROR parent. Covered by `test_demote_*`.
-- #30 / #34 — duplicate Memberships differing only in role formatting
-  ("Ph.D Student" vs "PhD Student") must collapse cleanly. Covered by
-  `test_pick_membership_role_*`.
-- #31 / #32 / #35 / #36 — Contribution / Repository without an author
-  (deleted GitHub user) must get a synthetic Person stub instead of
-  flunking validation. Covered by `test_synthesize_owner_person_stub_*`
-  and `test_pick_membership_role_*` is unaffected.
+Issues #29 and #33 cover moving GitHub properties from a ROR parent to its
+GitHub unit. Issues #30 and #34 cover collapsing equivalent role labels.
 """
 
 from __future__ import annotations
@@ -27,13 +10,13 @@ from typing import Any
 
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
 from git_metadata_extractor.pipeline.stages.ownership_check import (
-    _synthesize_owner_person_stub,
     demote_github_props_to_units,
 )
 from git_metadata_extractor.pipeline.stages.reconciliation import (
     _normalize_role_value,
     _pick_membership_role,
 )
+from git_metadata_extractor.validation.schema_validation import StrictSchemaValidator
 
 ORG_TYPE = "org:Organization"
 
@@ -141,7 +124,16 @@ def test_demote_synthesizes_unit_when_parent_handle_has_no_matching_unit():
     ]
     assert len(synthesized) == 1
     assert synthesized[0]["pulse:githubOrgFollowers"] == 12
-    assert synthesized[0]["pulse:githubOrganizationHandle"] == "GeoEnergyLab-EPFL"
+    # URL form: the strict Organization schema requires
+    # `^https://github\.com/...` for this property, in all three of its
+    # locations. This assertion previously expected the bare handle, which is
+    # what let the invalid value ship.
+    assert (
+        synthesized[0]["pulse:githubOrganizationHandle"]
+        == "https://github.com/GeoEnergyLab-EPFL"
+    )
+    # ...while the display name stays bare — a name should never be a URL.
+    assert synthesized[0]["schema:name"] == "GeoEnergyLab-EPFL"
     assert synthesized[0]["org:unitOf"] == ["https://ror.org/02s376052"]
     # And the parent's hasUnit list now references the new stub.
     parent_has_unit = updated.root_entity["org:hasUnit"]
@@ -149,6 +141,37 @@ def test_demote_synthesizes_unit_when_parent_handle_has_no_matching_unit():
         "https://github.com/GeoEnergyLab-EPFL",
     }
     assert any("Synthesized github-only org unit" in w for w in warnings)
+
+
+def test_synthesized_org_unit_passes_strict_validation():
+    """A synthesized unit must satisfy the strict Organization schema.
+
+    Both handle forms are exercised: an agent may emit the bare handle or the
+    canonical URL, and the unit must come out valid either way. Concatenating
+    onto `https://github.com/` used to double-prefix the URL input.
+    """
+    for handle in ("GeoEnergyLab-EPFL", "https://github.com/GeoEnergyLab-EPFL"):
+        parent = _make_ror_parent(
+            ror_id="https://ror.org/02s376052",
+            handle=handle,
+            followers=12,
+            has_unit=[],
+        )
+        updated, _ = demote_github_props_to_units(
+            AssembledOutput(root_entity=parent, related_entities=[]),
+        )
+        units = [
+            e for e in updated.related_entities
+            if isinstance(e, dict) and e.get("_stub")
+        ]
+        assert len(units) == 1, f"{handle}: expected one synthesized unit"
+        unit = units[0]
+        assert unit["id"] == "https://github.com/GeoEnergyLab-EPFL", handle
+        assert "github.com/https" not in unit["id"], f"{handle}: double-prefixed id"
+
+        strippable = {k: v for k, v in unit.items() if not k.startswith("_")}
+        result = StrictSchemaValidator().validate_batch([("organization", strippable)])
+        assert len(result.valid_entities) == 1, (handle, result.warnings)
 
 
 def test_demote_is_noop_when_parent_has_no_github_handle():
@@ -206,33 +229,3 @@ def test_pick_membership_role_returns_none_when_no_valid_roles():
     assert _pick_membership_role([(None, None, None)]) is None
     assert _pick_membership_role([("   ", "2018", "2020")]) is None
     assert _pick_membership_role([]) is None
-
-
-# ----------------------------------------------------------------------------
-# #31 / #32 / #35 / #36 — synthesise a Person when the github owner is gone
-# ----------------------------------------------------------------------------
-
-
-def test_synthesize_owner_person_stub_is_a_valid_person_shape():
-    stub = _synthesize_owner_person_stub("RossComputerGuy")
-
-    assert stub["id"] == "https://github.com/RossComputerGuy"
-    assert stub["type"] == "schema:Person"
-    assert stub["shacl"] == "pulse:PersonShape"
-    assert stub["schema:name"] == "RossComputerGuy"
-    # PersonShape requires pulse:githubUsername among the identifiers.
-    assert stub["identifiers"]["pulse:githubUsername"] == "RossComputerGuy"
-    assert stub["idSource"] == "pulse:githubUsername"
-    # ORCID / Infoscience identifiers are explicitly nullable on a stub —
-    # we never invent those.
-    assert stub["identifiers"]["pulse:orcid"] is None
-    assert stub["identifiers"]["pulse:infosciencePersonIdentifier"] is None
-    # And every stub has its own uuid so two synthesised stubs never collide.
-    assert isinstance(stub["identifiers"]["uuid"], str)
-    assert stub["identifiers"]["uuid"]
-
-
-def test_two_stubs_have_distinct_uuids():
-    a = _synthesize_owner_person_stub("alice-handle")
-    b = _synthesize_owner_person_stub("bob-handle")
-    assert a["identifiers"]["uuid"] != b["identifiers"]["uuid"]

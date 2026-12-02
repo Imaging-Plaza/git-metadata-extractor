@@ -95,7 +95,7 @@ for the full list. Notable additions vs. v1:
 
 - `API_TOKEN` (required) — bearer token guarding both v1 and v2 routes;
   missing → 503.
-- `V2_AGENT_RUNTIME_DEFAULT` (default `llm`) — runtime selector.
+- `V2_AGENT_RUNTIME_DEFAULT` (default `rule_based`) — runtime selector.
 - `V2_USE_MOCK_PROVIDERS` (default `true`) — set `false` in production.
 - `V2_PROVIDER_CACHE_*` — shared provider + verdict + pipeline + job-store cache.
 - `V2_<INDEX>_RAG_ENABLED` — toggle each RAG tool family.

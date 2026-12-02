@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
-logger = logging.getLogger(__name__)
-
-from git_metadata_extractor.providers.cache import ProviderCache
+from git_metadata_extractor.canonicalization.orcid import (
+    parse_orcid,
+    valid_orcid_checksum,
+)
 from git_metadata_extractor.providers.base import (
     ORCIDAffiliation,
     ORCIDProvider,
@@ -21,6 +22,9 @@ from git_metadata_extractor.providers.base import (
     ProviderPermissionError,
     ProviderRateLimitError,
 )
+from git_metadata_extractor.providers.cache import ProviderCache
+
+logger = logging.getLogger(__name__)
 
 EXPANDED_SEARCH_EDISMAX = (
     '{!edismax qf="given-and-family-names^50.0 family-name^10.0 '
@@ -38,8 +42,6 @@ ORCID_PATTERN = re.compile(r"^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$")
 HTTP_NOT_FOUND = 404
 HTTP_FORBIDDEN = 403
 HTTP_RATE_LIMIT = 429
-ORCID_DIGIT_COUNT = 16
-CHECKSUM_X_VALUE = 10
 
 
 def _get_nested_value(payload: dict[str, Any], path: list[str]) -> str | None:
@@ -216,37 +218,18 @@ class RealORCIDProvider(ORCIDProvider):
         return payload
 
     @staticmethod
-    def _has_valid_checksum(orcid_id: str) -> bool:
-        digits = orcid_id.replace("-", "")
-        if len(digits) != ORCID_DIGIT_COUNT:
-            return False
-
-        total = 0
-        for character in digits[:15]:
-            if not character.isdigit():
-                return False
-            total = (total + int(character)) * 2
-
-        remainder = total % 11
-        check_value = (12 - remainder) % 11
-        expected = "X" if check_value == CHECKSUM_X_VALUE else str(check_value)
-        return digits[-1] == expected
-
-    @classmethod
-    def _normalize_orcid(cls, orcid_id: str) -> str:
+    def _normalize_orcid(orcid_id: str) -> str:
         """Return the bare-form ORCID for use as a path component
         against `pub.orcid.org`. Combines shape normalisation (via
         the shared `parse_orcid` helper) with mod-11 checksum
         validation that the shared helper deliberately doesn't do —
         bogus IDs should fail loudly when they reach a real provider,
         not silently pass through."""
-        from git_metadata_extractor.canonicalization.orcid import parse_orcid
-
         candidate = parse_orcid(orcid_id)
         if candidate is None:
             message = f"Invalid ORCID format: {orcid_id}"
             raise ValueError(message)
-        if not cls._has_valid_checksum(candidate):
+        if not valid_orcid_checksum(candidate):
             message = f"Invalid ORCID checksum: {orcid_id}"
             raise ValueError(message)
         return candidate

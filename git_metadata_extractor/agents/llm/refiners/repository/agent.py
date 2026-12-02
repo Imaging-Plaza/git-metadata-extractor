@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
+from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,14 @@ class RepositoryRefinerPatch(BaseModel):
     discipline: list[str] | None = Field(
         default=None,
         alias="pulse:discipline",
-        description="Wikidata QIDs (e.g., ['wd:Q428691']). At most 3.",
+        description=(
+            "Wikidata QIDs for the repository's research domain, most specific "
+            "first (e.g. ['wd:Q128570'] for a bioinformatics tool, "
+            "['wd:Q2539', 'wd:Q844240'] for a computer-vision model). "
+            "At most 3. Leave unset when the repository shows no clear domain "
+            "signal — an empty discipline list is valid and preferred over a "
+            "broad guess."
+        ),
     )
     repository_type: RepositoryTypeLiteral | None = Field(
         default=None,
@@ -100,7 +108,8 @@ class RepositoryRefinerAgent:
         )
         try:
             llm_result = await asyncio.wait_for(
-                self._llm_runtime.run_json_prompt(
+                run_refiner_prompt(
+                    self._llm_runtime,
                     system_prompt=_SYSTEM_PROMPT,
                     user_prompt=user_prompt,
                     output_type=RepositoryRefinerPatch,
