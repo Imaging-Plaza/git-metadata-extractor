@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **The documentation site opens on the docs.** The site root now redirects to
+  the MkDocs documentation (`/docs/latest/`) instead of showing the visual field
+  guide, which stays reachable from *More* at `/docs/<version>/guide/`. Links to
+  the old root keep their fragment.
+- **The ROR resolvers' skip warning names the right settings.** When no ROR
+  provider is available, `resolve_company_to_ror`, `resolve_bio_to_ror` and
+  `resolve_placeholder_orgs_to_ror` now point to `V2_ROR_RAG_ENABLED` and
+  `SOURCES_API_URL`, not `INDEX_QDRANT_URL`, which GME has not read since the
+  indices moved to open-pulse-sources.
+
 ## [4.0.1] — 2026-12-02
 
 A documentation release; the service and its output are unchanged from 4.0.0.
