@@ -64,6 +64,6 @@ collection, scope, data-directory and Qdrant settings on **sources**. Query
 embedding settings must still match the indexed vectors; changing a model does
 not rebuild an index automatically.
 
-The current local sources branch provides the new retrieval and auxiliary
-operations; the old published 0.1.2 image does not. See the
+Sources 0.2.0 provides the retrieval and auxiliary operations; 0.1.2 does
+not. See the
 [cross-repo contract](../docs/cross-repo-contract.md).

@@ -4,8 +4,8 @@
     "name": "c4-model-agentic-plugin",
     "version": "0.1.0"
   },
-  "model_sha256": "112a6a9eaca3228ede857758aa3bfd8b4723125d843f4739884e47440eff0fa1",
-  "page_sha256": "9e8fc114f381c29891e6a1829336c72166a527212fe3f38dad45f53c3f92373a",
+  "model_sha256": "d29e873983d18382d41c5b62d8338b85c628ccdc5b52deaa45458671e0fa12f7",
+  "page_sha256": "3938abf183e637a51d1c47bf5ca321035065b7f096ec41bea7a3e720ad98efe2",
   "anchors": {
     "node:client": {"path": "README.md"},
     "node:developer": {"path": "justfile"},

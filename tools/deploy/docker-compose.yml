@@ -59,8 +59,8 @@ services:
       - gme
 
   gme-sources:
-    # The new /v2/retrieval and /v2/extractor operations require this local
-    # branch; the published 0.1.2 image does not implement that contract.
+    # The /v2/retrieval and /v2/extractor operations require sources 0.2.0;
+    # the 0.1.2 image does not implement that contract.
     image: ${SOURCES_IMAGE:-open-pulse-sources:local}
     build:
       context: ../../dev/open-pulse-sources
