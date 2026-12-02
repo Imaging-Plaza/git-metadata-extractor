@@ -6,6 +6,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Organizations carry their kind** (`pulse:organizationType`), taken from
+  their ROR record's own types. No answer carried it before, over 100
+  repositories: the v2 graph holds `pulse:OrganizationType` and both the
+  canonical and raw projections copied the v3 name, which never occurs there.
+  New mappings `canonical.organization_fields` and `raw.organization` rename
+  it. Organizations built from ROR hits by the resolvers and by the
+  GitHub-parent search now carry the type too, and ROR's `facility` counts as
+  `pulse:ResearchInstitution` (`policies.extraction` version 2).
+- **A canonical Person lists the articles they wrote**
+  (`pulse:hasAuthoredArticle`), stated from each article's `schema:author`,
+  whose declared inverse it is. The raw layer is unchanged.
+
+### Changed
+
+- **An organization with no registry record has no type.** It was declared
+  `pulse:OtherOrganizationType`, which claims it is none of the listed kinds
+  when its kind is unknown. This changes `output_format=json` for such
+  organizations. The hybrid refiner, which fills missing fields, now considers
+  them for a type; the default had looked like a value and hid them from it.
+
+### Fixed
+
+- **An organization is never a unit of itself.** Infoscience units such as
+  "SDSC - Administration" came out as their own `org:unitOf` when the parent's
+  acronym resolved to the unit. Reconciliation drops such a link, and
+  `prune_dangling_refs` removes any self reference left, so a unit referenced
+  only by itself is pruned as an orphan.
+- **An empty EPFL Graph search is reported.** When the sources index returns
+  no categories, the discipline stage now adds a warning instead of leaving the
+  repository without a discipline in silence.
+- **The worked example's field statuses match measured output.** Contribution
+  dates are filled for the first 50 contributors, not "rarely available", and
+  an organization without a ROR record has no kind.
+
 ## [4.1.0] — 2026-12-02
 
 The release that pairs with open-pulse-sources `0.3.0`. GME's code and its

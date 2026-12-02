@@ -161,7 +161,6 @@ to follow the story.
     "@id": "https://github.com/example-imaging-lab",
     "@type": "org:Organization",
     "schema:name": "Example Imaging Lab",
-    "pulse:organizationType": ["pulse:ResearchInstitution"],
     "pulse:hasOrganizationProfile": [
       {"@id": "urn:pulse:org-profile:github:example-imaging-lab"}
     ],
@@ -350,6 +349,9 @@ A university, an institute, a lab, a company, or a GitHub organization.
 
 An organization needs at least a ROR identifier or one account. That is why
 EPFL appears with its ROR page as `@id`, and the lab with its GitHub page.
+The kind of organization comes from its ROR record, which says whether it is
+a university, a company, a research facility and so on. An organization with
+no ROR record, such as the lab, has no kind: GME does not guess.
 
 ### Organization account (`pulse:OrganizationProfile`)
 
@@ -389,14 +391,17 @@ How much one person worked on one repository.
 | `schema:author` | The person | Josiah | Required |
 | `pulse:contributionTo` | The repository | cell-counter | Required |
 | `pulse:contributionCount` | The number of commits (saved changes) GitHub counts for that person | 212 | Required |
-| `pulse:firstContributionDate` | Date of their first commit | | Optional, rarely available |
-| `pulse:lastContributionDate` | Date of their latest commit | | Optional, rarely available |
+| `pulse:firstContributionDate` | Date of their first commit | | Optional |
+| `pulse:lastContributionDate` | Date of their latest commit | | Optional |
 | `pulse:gitAuthorName` | The name written in the commits themselves | | *Not filled yet* |
 | `pulse:gitAuthorEmail` | The email address written in the commits themselves | | *Not filled yet* |
 
 The count is GitHub's running total at the time of the extraction, so asking
-again a week later can give a higher number. GitHub's contributor list carries
-no dates, so the two date fields are usually absent.
+again a week later can give a higher number. For the dates, GME asks GitHub
+for each person's first and latest commit in the repository. It does so for the
+first 50 contributors GitHub lists; people beyond them get a count but no
+dates, and so does everyone when GitHub cannot answer for a very large
+repository.
 
 ### Scholarly article (`schema:ScholarlyArticle`)
 
