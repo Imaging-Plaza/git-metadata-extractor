@@ -336,7 +336,7 @@ async def run_resolve_bio_to_ror_stage(
     if provider is None:
         logger.warning(
             "resolve_bio_to_ror: RorRagProvider unavailable (check "
-            "V2_ROR_RAG_ENABLED + INDEX_QDRANT_URL); stage skipped",
+            "V2_ROR_RAG_ENABLED + SOURCES_API_URL); stage skipped",
         )
         return BioAffiliationResult(persons_examined=0, persons_resolved=0, memberships_created=0, organizations_created=0, candidates_extracted=0, queries_attempted=0, queries_accepted=0, rejection_reasons={"provider_unavailable": 1})
 
