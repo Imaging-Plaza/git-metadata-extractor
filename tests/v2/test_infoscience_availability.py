@@ -223,7 +223,10 @@ def test_parallel_event_loops_share_single_inflight_request(monkeypatch):
         release.set()
         assert all(future.result() == {"ok": True} for future in [first, *rest])
     assert counts["peak"] == 1
-    assert all(second - first >= 0.99 for first, second in zip(starts, starts[1:], strict=False))
+    # The provider reserves slots 1.0 s apart, but `starts` is stamped inside the
+    # handler, after each request's own dispatch latency; on a loaded CI runner
+    # those differ by more than 10 ms. Unpaced requests would be ~0 s apart.
+    assert all(second - first >= 0.9 for first, second in zip(starts, starts[1:], strict=False))
 
 
 @pytest.mark.usefixtures("clock")
