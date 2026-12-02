@@ -1,0 +1,1696 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.0.1/v2-api-reference/">
+      
+      
+        <link rel="prev" href="../getting-started/">
+      
+      
+        <link rel="next" href="../migration-v3-to-v4/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>API reference - Git Metadata Extractor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#v2-api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-header__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Git Metadata Extractor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-nav__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Git Metadata Extractor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rate-limiting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate limiting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extraction
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extraction">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#synchronous-get-v2extractfull_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synchronous: GET /v2/extract/{full_path}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asynchronous-post-v2extract-then-poll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Asynchronous: POST /v2/extract, then poll
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-run-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional run report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#graph-store-queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graph store queries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2-environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V2 environment variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive explorer (C4)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/ontology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology (interactive)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v2-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docs publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../more/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    More
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rate-limiting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate limiting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extraction
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extraction">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#synchronous-get-v2extractfull_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synchronous: GET /v2/extract/{full_path}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asynchronous-post-v2extract-then-poll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Asynchronous: POST /v2/extract, then poll
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-run-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional run report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#graph-store-queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graph store queries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2-environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        V2 environment variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="v2-api-reference">V2 API Reference<a class="headerlink" href="#v2-api-reference" title="Permanent link">&para;</a></h1>
+<p>Every API route is under <code>/v2</code>; the interactive OpenAPI UI is at <code>/docs</code>. How a
+run executes is in <a href="../v2-pipeline/">the extraction pipeline</a> and the
+<a href="../architecture/explorer/">architecture explorer</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Auth</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/health</code></td>
+<td>open</td>
+<td>Readiness: <code>status</code>, per-component <code>components</code>, <code>version</code>, <code>github_rate_limit</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/extract/{full_path}</code></td>
+<td>token</td>
+<td>Synchronous extraction</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/v2/extract</code></td>
+<td>token</td>
+<td>Submit an extraction job (<code>202</code>)</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/jobs/{job_id}</code></td>
+<td>token</td>
+<td>Full job record, including the result</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/v2/jobs/{job_id}/cancel</code></td>
+<td>token</td>
+<td>Cancel a pending or running job</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/crawl/{job_id}</code></td>
+<td>token</td>
+<td>Compact job status without the result graph</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/v2/cache/clear</code></td>
+<td>token</td>
+<td>Clear every entry of the shared provider cache</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/graph/status</code></td>
+<td>token</td>
+<td>What the graph store holds</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/graph/entity</code></td>
+<td>token</td>
+<td>One entity from <code>graph:canonical</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/v2/graph/provenance</code></td>
+<td>token</td>
+<td>Why each contested value was chosen</td>
+</tr>
+</tbody>
+</table>
+<h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
+<p>Protected routes need <code>Authorization: Bearer &lt;API_TOKEN&gt;</code>, matching the
+server's <code>API_TOKEN</code> (generate with
+<code>python -c "import secrets; print(secrets.token_urlsafe(32))"</code>). The comparison
+is constant-time (<code>verify_token</code> in <code>git_metadata_extractor/auth.py</code>). Besides
+<code>/v2/health</code>, <code>/</code>, <code>/docs</code>, <code>/openapi.json</code> and <code>/redoc</code> are open.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>API_TOKEN</code> unset on the server</td>
+<td><code>503</code>; fails closed, no dev bypass</td>
+</tr>
+<tr>
+<td>Header missing or token wrong</td>
+<td><code>401</code> with <code>WWW-Authenticate: Bearer</code></td>
+</tr>
+<tr>
+<td>Valid token</td>
+<td>the route's normal response</td>
+</tr>
+</tbody>
+</table>
+<h2 id="rate-limiting">Rate limiting<a class="headerlink" href="#rate-limiting" title="Permanent link">&para;</a></h2>
+<p>Off by default. A positive <code>V2_RATE_LIMIT_PER_MINUTE</code> caps requests per client
+(bearer token, else IP) on <code>POST /v2/extract</code> and <code>GET /v2/extract/{full_path}</code>;
+excess requests get <code>429</code> with <code>Retry-After</code>. The fixed 60 s window is held in
+memory per worker, so N gunicorn workers allow about N times the limit.</p>
+<h2 id="extraction">Extraction<a class="headerlink" href="#extraction" title="Permanent link">&para;</a></h2>
+<h3 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h3>
+<p><code>GET</code> takes the source in the path and the rest as query parameters; <code>POST</code>
+takes them all in a JSON body.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Values</th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_url</code></td>
+<td>GitHub repository, user or organization URL or handle</td>
+<td>required</td>
+<td><code>{full_path}</code> on <code>GET</code></td>
+</tr>
+<tr>
+<td><code>output_format</code></td>
+<td><code>jsonld</code>, <code>json</code></td>
+<td><code>jsonld</code></td>
+<td>See <a href="#response">Response</a></td>
+</tr>
+<tr>
+<td><code>agent_runtime</code></td>
+<td><code>rule_based</code>, <code>hybrid</code>, <code>llm</code></td>
+<td><code>V2_AGENT_RUNTIME_DEFAULT</code></td>
+<td>See below</td>
+</tr>
+<tr>
+<td><code>source_mode</code></td>
+<td><code>direct</code>, <code>snapshot</code></td>
+<td><code>V2_SOURCE_MODE</code></td>
+<td><code>snapshot</code> reads scholarly data through the sources service (requires <code>SOURCES_API_URL</code>); GitHub stays live. See <a href="../snapshot-sources/">snapshot sources</a></td>
+</tr>
+<tr>
+<td><code>include_context_summary</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Adds <code>context_summary_markdown</code> when a summary was compiled</td>
+</tr>
+<tr>
+<td><code>include_run_report</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Adds the <a href="#optional-run-report">run report</a></td>
+</tr>
+<tr>
+<td><code>include_internal_fields</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Keeps <code>_</code>-prefixed internal fields; validation is unchanged</td>
+</tr>
+<tr>
+<td><code>model_override</code></td>
+<td><code>provider</code>, <code>model</code>, <code>base_url</code>, <code>api_key_env</code></td>
+<td>none</td>
+<td><code>POST</code> only; honoured only with <code>V2_ALLOW_REQUEST_MODEL_OVERRIDE</code></td>
+</tr>
+<tr>
+<td><code>refresh</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td><code>POST</code> only; skips the pipeline-cache read and re-fetches providers, then overwrites the stale entries</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th><code>agent_runtime</code></th>
+<th>What runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rule_based</code></td>
+<td>Deterministic generators; no runtime-gated LLM stage</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>Rule-based generators plus the bounded <code>refine_with_llm</code> stage (<code>V2_HYBRID_REFINER_ENABLED</code>); the other LLM stages stay off</td>
+</tr>
+<tr>
+<td><code>llm</code></td>
+<td>LLM agents plus LLM-only stages such as <code>llm_dedup</code>, <code>org_relationships</code>, <code>link_veracity</code> (on unless <code>V2_LINK_VERACITY_ENABLED=false</code>; skipped in snapshot mode) and <code>llm_critic</code> (off unless <code>V2_APPLY_CRITIC_PRUNING=true</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The opt-in <code>concept_tagging</code> stage can call a model in any runtime when its
+backend is <code>llm</code>. For a repository, GitHub traversal is direct (the repository,
+its owner and its contributors, without expanding owners' repository lists);
+ORCID, ROR and Infoscience enrichment still apply. All stages and gates are in
+<a href="../v2-pipeline/">the extraction pipeline</a>.</p>
+<h3 id="synchronous-get-v2extractfull_path">Synchronous: <code>GET /v2/extract/{full_path}</code><a class="headerlink" href="#synchronous-get-v2extractfull_path" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"http://localhost:1234/v2/extract/github.com/octocat/Hello-World?agent_runtime=rule_based"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
+</code></pre></div>
+<h3 id="asynchronous-post-v2extract-then-poll">Asynchronous: <code>POST /v2/extract</code>, then poll<a class="headerlink" href="#asynchronous-post-v2extract-then-poll" title="Permanent link">&para;</a></h3>
+<p>An unsupported URL fails at once with <code>422</code> and creates no job; otherwise the
+pipeline runs in the background.</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://localhost:1234/v2/extract"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$API_TOKEN</span><span class="s2">"</span><span class="w"> </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"source_url": "github.com/octocat/Hello-World", "agent_runtime": "hybrid"}'</span>
+<span class="c1"># 202 {"job_id": "5d2b…", "status": "pending", "status_url": "/v2/jobs/5d2b…", "submitted_at": "…"}</span>
+
+curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="s2">"http://localhost:1234/v2/jobs/5d2b…"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Job field</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>job_id</code>, <code>status</code></td>
+<td><code>pending</code>, <code>running</code>, <code>completed</code>, <code>failed</code> or <code>cancelled</code></td>
+</tr>
+<tr>
+<td><code>request</code></td>
+<td>The submitted body, with <code>source_url</code> normalized and <code>source_mode</code> resolved</td>
+</tr>
+<tr>
+<td><code>submitted_at</code>, <code>started_at</code>, <code>completed_at</code>, <code>last_heartbeat_at</code></td>
+<td>Lifecycle timestamps</td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td>When <code>completed</code>: the same body <code>GET /v2/extract/{full_path}</code> returns</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>When <code>failed</code>: the error body described under <a href="#errors">Errors</a></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>GET /v2/crawl/{job_id}</code> returns the lifecycle fields, <code>error</code>, <code>source_url</code>
+  and <code>result_url</code>. <code>POST /v2/jobs/{job_id}/cancel</code> marks a pending or running
+  job <code>cancelled</code> and returns a finished one unchanged.</li>
+<li>A <code>running</code> job with no heartbeat for 10 minutes is marked <code>failed</code>
+  (orphaned worker) on its next read.</li>
+<li>Jobs are stored in the provider cache (namespace <code>v2-extract-job</code>) and expire
+  with its TTL; <code>V2_PROVIDER_CACHE_ENABLED=false</code> disables them and
+  <code>POST /v2/cache/clear</code> deletes them.</li>
+</ul>
+<h3 id="response">Response<a class="headerlink" href="#response" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_url</code>, <code>detected_type</code>, <code>output_format</code>, <code>source_mode</code></td>
+<td>The resolved request; <code>detected_type</code> is <code>repository</code>, <code>user</code> or <code>organization</code></td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td><code>jsonld</code>: <code>@context</code>, <code>@graph</code> (v3 canonical shapes unless <code>V2_CANONICAL_OUTPUT_ENABLED=false</code>), <code>excluded_entities</code> when any. <code>json</code>: <code>root_entity</code>, <code>related_entities</code>, <code>excluded_entities</code>, <code>entities_by_type</code> (<code>repositories</code>, <code>persons</code>, <code>organizations</code>, <code>articles</code>, <code>memberships</code>, <code>contributions</code>)</td>
+</tr>
+<tr>
+<td><code>warnings</code>, <code>stats</code></td>
+<td>Fail-open warnings; <code>entities_count</code>, <code>triples_count</code>, <code>run_id</code>, <code>duration_ms</code>, <code>stages_completed</code></td>
+</tr>
+<tr>
+<td><code>extraction_run</code></td>
+<td>The run as a <code>pulse:ExtractionRun</code> plus its <code>prov:SoftwareAgent</code></td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td>Field assertions, agent/model executions and retrieval activities</td>
+</tr>
+<tr>
+<td><code>substrate</code></td>
+<td>The raw layer as named graphs; only with <code>V2_SUBSTRATE_ENABLED=true</code></td>
+</tr>
+<tr>
+<td><code>context_summary_markdown</code>, <code>run_report</code>, <code>execution_profile</code></td>
+<td>Present only when requested or selected</td>
+</tr>
+</tbody>
+</table>
+<h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h3>
+<p>Extraction and job errors carry <code>error_type</code> (<code>unsupported_url</code>,
+<code>validation_error</code>, <code>provider_error</code>, <code>pipeline_error</code>, <code>not_found</code>), <code>detail</code>
+and optionally <code>source_url</code>, <code>detected_path_kind</code>, <code>errors[]</code>, <code>run_report</code>.
+Auth, rate-limit and FastAPI request-validation errors are <code>{"detail": ...}</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>400</code></td>
+<td><code>/v2/graph/*</code>: an IRI that RDF does not allow</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>Missing or wrong bearer token</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Unknown or expired job id; entity absent from <code>graph:canonical</code></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Unsupported URL or invalid request</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Rate limit exceeded</td>
+</tr>
+<tr>
+<td><code>500</code> / <code>502</code></td>
+<td><code>GET</code> extraction: <code>pipeline_error</code> / <code>provider_error</code> (a job records these as <code>failed</code>)</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td><code>API_TOKEN</code> unset; job store or provider cache disabled; no graph store configured (or, for <code>/v2/graph/status</code>, unreachable)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="optional-run-report">Optional run report<a class="headerlink" href="#optional-run-report" title="Permanent link">&para;</a></h2>
+<p><code>include_run_report=true</code> adds a versioned <code>run_report</code> beside <code>output</code>
+(<code>result.run_report</code> on a completed job; a typed failure after the run starts
+can carry <code>error.run_report</code>). It records what was observed across both
+sequencers; <code>stats.stages_completed</code> remains a compatibility summary.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>request_run_id</code>, <code>output_run_id</code>, <code>runtime</code>, <code>status</code></td>
+<td>Current run, the run that produced the returned graph, and <code>completed</code>, <code>failed</code> or <code>cache_hit</code></td>
+</tr>
+<tr>
+<td><code>stages</code></td>
+<td>Observed order, repeats, completed/partial/skipped/failed/cancelled outcomes, timing, activity links; <code>changes</code> gives entity counts and changed property names, without values</td>
+</tr>
+<tr>
+<td><code>activities</code></td>
+<td>Agent/model/mapping metadata, parent links, cache/history flags and available usage</td>
+</tr>
+<tr>
+<td><code>retrievals</code></td>
+<td>Service, outcome, owning activity, cache/history flags and source URLs without credentials, query strings or fragments</td>
+</tr>
+<tr>
+<td><code>validations</code></td>
+<td>Strict entity, output SHACL and optional substrate SHACL outcomes</td>
+</tr>
+<tr>
+<td><code>usage</code></td>
+<td>Known model-call, token, request and tool-call totals, with <code>complete</code> and missing-usage counts</td>
+</tr>
+<tr>
+<td><code>attribution</code>, <code>limitations</code></td>
+<td>Citation and matching-claim counts, and what the observations cannot establish</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The flag bypasses no cache. A pipeline-cache hit gets a fresh report with
+  <code>status=cache_hit</code>, the original <code>output_run_id</code>, no current stages or
+  activities and zero new model usage. The pipeline cache stores no report.</li>
+<li>Reports omit prompts, provider response bodies, raw query arguments and
+  exception messages. <code>usage</code> with <code>complete=false</code> is a known subtotal. Errors
+  before execution, unexpected framework errors and cancelled jobs get none.</li>
+<li>Local callers pass <code>include_run_report=True</code> to <code>ExtractionOptions</code> or
+  <code>run_profile</code>; the profile fingerprint is unchanged.</li>
+</ul>
+<h2 id="graph-store-queries">Graph store queries<a class="headerlink" href="#graph-store-queries" title="Permanent link">&para;</a></h2>
+<p>The <code>/v2/graph/*</code> routes read the store the substrate writer and the unifier
+fill. Without <code>V2_SUBSTRATE_STORE_URL</code> they answer <code>503</code>, not <code>404</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Parameters</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v2/graph/status</code></td>
+<td>none</td>
+<td><code>store_url</code>, <code>named_graphs</code>, <code>triples</code>, <code>canonical_triples</code>, <code>provenance_triples</code>, <code>extraction_runs</code>, <code>canonical_entities_by_type</code></td>
+</tr>
+<tr>
+<td><code>GET /v2/graph/entity</code></td>
+<td><code>iri</code></td>
+<td>The entity as JSON-LD (<code>@context</code>, <code>@graph</code>), in the shape <code>/v2/extract</code> returns</td>
+</tr>
+<tr>
+<td><code>GET /v2/graph/provenance</code></td>
+<td><code>subject</code>, optional <code>property</code> (compact or full IRI)</td>
+<td><code>subject</code>, <code>records[]</code>, <code>same_as[]</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$API_TOKEN</span><span class="s2">"</span><span class="w"> </span>--get<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">"iri=https://orcid.org/0000-0002-1825-0097"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"http://localhost:1234/v2/graph/entity"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
+</code></pre></div>
+<p>A provenance record gives the property, the chosen value, the
+<code>pulse:ExtractionOutput</code> and run it came from, the selection rule and the
+observation counters, as a flat list (<code>graph:prov</code> holds RDF-star triples).
+Empty <code>records</code> means no value was contested; <code>same_as</code> lists
+<code>pulse:samePersonAs</code> and <code>pulse:sameOrganizationAs</code> links. No endpoint accepts
+a SPARQL string: queries are fixed text, and IRIs that RDF forbids are refused.</p>
+<h2 id="v2-environment-variables">V2 environment variables<a class="headerlink" href="#v2-environment-variables" title="Permanent link">&para;</a></h2>
+<p>Service-level settings; pipeline stage flags (link veracity, critic,
+concurrency, canonical output, substrate validation) are in
+<a href="../v2-pipeline/">the extraction pipeline</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>API_TOKEN</code></td>
+<td>unset</td>
+<td>Bearer token for protected routes; unset gives <code>503</code>. See <a href="#authentication">Authentication</a></td>
+</tr>
+<tr>
+<td><code>V2_RATE_LIMIT_PER_MINUTE</code></td>
+<td>unset (off)</td>
+<td>See <a href="#rate-limiting">Rate limiting</a></td>
+</tr>
+<tr>
+<td><code>V2_AGENT_RUNTIME_DEFAULT</code></td>
+<td><code>rule_based</code></td>
+<td>Runtime when a request omits <code>agent_runtime</code></td>
+</tr>
+<tr>
+<td><code>V2_SOURCE_MODE</code></td>
+<td><code>direct</code></td>
+<td>Source mode when a request omits <code>source_mode</code></td>
+</tr>
+<tr>
+<td><code>V2_USE_MOCK_PROVIDERS</code></td>
+<td><code>true</code></td>
+<td>Mock GitHub/ORCID/Infoscience/ROR providers; set <code>false</code> for live data</td>
+</tr>
+<tr>
+<td><code>V2_ALLOW_REQUEST_MODEL_OVERRIDE</code></td>
+<td>unset (off)</td>
+<td>Honour <code>model_override</code> in <code>POST</code> bodies</td>
+</tr>
+<tr>
+<td><code>V2_SUBSTRATE_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Return the raw layer as <code>substrate</code></td>
+</tr>
+<tr>
+<td><code>V2_SUBSTRATE_STORE_URL</code></td>
+<td>unset</td>
+<td>Oxigraph root the substrate is written to and <code>/v2/graph/*</code> reads</td>
+</tr>
+<tr>
+<td><code>V2_PROVIDER_CACHE_PATH</code></td>
+<td><code>.cache/v2/providers.db</code></td>
+<td>SQLite file for provider, verdict and pipeline caches and job records</td>
+</tr>
+<tr>
+<td><code>V2_PROVIDER_CACHE_TTL_DAYS</code></td>
+<td><code>30</code></td>
+<td>Cache and job-record TTL</td>
+</tr>
+<tr>
+<td><code>V2_PROVIDER_CACHE_ENABLED</code></td>
+<td><code>true</code></td>
+<td><code>false</code> makes lookups fresh and disables the job store</td>
+</tr>
+<tr>
+<td><code>V2_PIPELINE_CACHE_ENABLED</code></td>
+<td><code>true</code></td>
+<td><code>false</code> re-runs the full pipeline on every extraction</td>
+</tr>
+<tr>
+<td><code>SOURCES_API_URL</code>, <code>SOURCES_API_TOKEN</code></td>
+<td>unset</td>
+<td>The open-pulse-sources service behind the retrieval tools; the token is required with the URL</td>
+</tr>
+<tr>
+<td><code>V2_&lt;PROVIDER&gt;_RAG_ENABLED</code></td>
+<td><code>true</code></td>
+<td>Per-provider retrieval toggle, e.g. <code>ORCID</code>, <code>ROR</code>, <code>INFOSCIENCE</code>, <code>OPENALEX</code>, <code>ZENODO</code>; see <a href="../v2-rag-tools/">RAG tools</a></td>
+</tr>
+<tr>
+<td><code>GME_GITHUB_TOKEN</code></td>
+<td>unset</td>
+<td>GitHub token for live providers; <code>/v2/health</code> reports <code>github_token</code> degraded without it</td>
+</tr>
+<tr>
+<td><code>RCP_TOKEN</code> / <code>OPENAI_API_KEY</code> / <code>OPENROUTER_API_KEY</code></td>
+<td>unset</td>
+<td>LLM credentials for the <code>llm</code> and <code>hybrid</code> runtimes</td>
+</tr>
+<tr>
+<td><code>SELENIUM_REMOTE_URL</code></td>
+<td>unset</td>
+<td>Enables Selenium fetching for link veracity and agent tools</td>
+</tr>
+<tr>
+<td><code>GIMIE_API_URL</code></td>
+<td>unset</td>
+<td>GIMIE sidecar, e.g. <code>http://gme-gimie-api:15400</code>. Unset falls back to in-process GIMIE, which the image does not install. See <a href="../OPERATIONS_RUNBOOK/">the runbook</a></td>
+</tr>
+<tr>
+<td><code>GIMIE_API_TIMEOUT_SECONDS</code></td>
+<td><code>180</code></td>
+<td>Sidecar request timeout</td>
+</tr>
+<tr>
+<td><code>V2_QUERY_LOG_DIR</code></td>
+<td><code>logs/v2_queries</code></td>
+<td>Per-request external-query log directory</td>
+</tr>
+<tr>
+<td><code>LOG_LEVEL</code></td>
+<td><code>INFO</code></td>
+<td><code>DEBUG</code>, <code>INFO</code>, <code>WARNING</code> or <code>ERROR</code></td>
+</tr>
+</tbody>
+</table>
+<p>The full list is in <code>.env.example</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+      
+        <script src="../assets/javascripts/mermaid-init.js"></script>
+      
+    
+  </body>
+</html>
