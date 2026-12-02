@@ -128,6 +128,21 @@ def test_ontology_page_covers_every_canonical_shape() -> None:
     assert len(re.findall(r"<script\b", html)) == 2  # noqa: PLR2004
 
 
+@pytest.mark.skipif(not ONTOLOGY.is_dir(), reason="ontology submodule not checked out")
+def test_published_ontology_page_is_current() -> None:
+    """The docs publish a committed copy; it must match the prepared ontology."""
+    import ontology_page  # noqa: PLC0415
+
+    if ontology_page.ontology_status()[2]:
+        pytest.skip("ontology not prepared (scripts/v2/prepare_ontology.py)")
+    assert ontology_page.DOCS_OUT.is_file(), "run `just docs-ontology`"
+    current = ontology_page.DOCS_OUT.read_text(encoding="utf-8")
+    assert current == ontology_page.build_page(stable=True), (
+        "docs/architecture/ontology/index.html is stale: run `just docs-ontology`"
+    )
+    assert "generated:" not in current
+
+
 def test_merge_disposition_mirrors_the_unifier() -> None:
     sys.path.insert(0, str(REPO_ROOT / "scripts" / "v2"))
     import ontology_page  # noqa: PLC0415

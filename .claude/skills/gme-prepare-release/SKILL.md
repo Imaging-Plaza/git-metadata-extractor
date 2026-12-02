@@ -30,9 +30,10 @@ section 7.
   the body. Three consequences follow:
   - A merge to `main` without a new version overwrites the published
     `:<version>` image and rewrites that release.
-  - The workflow creates the tag with its own token, which starts no other
-    workflow. So `docs_pages.yml` doesn't publish the versioned docs: run
-    `just docs-deploy-release <version>` afterwards.
+  - The same push runs `docs_pages.yml`, which publishes the version's docs
+    and moves `stable` (final `X.Y.Z` versions only). Don't dispatch it on the
+    tag afterwards: Pages keeps one deployment per commit and ignores a second
+    deployment of the release commit.
   - Don't push `v*` tags by hand. Releases are tagged on the `develop` → `main`
     merge commit, which is what the workflow tags.
 - **CI takes the notes from the `## [VERSION]` section.** The workflow's awk
@@ -158,12 +159,13 @@ each one.
 2. Push the branch, then open the PR to `develop`, then the `develop` → `main`
    PR. Merging into `main` is the release: image, GitHub Release, tag. The
    user merges, or explicitly asks you to.
-3. When the workflow has finished, run `just docs-deploy-release X.Y.Z`. This
-   needs an authenticated `gh` and runs the docs workflow on the new tag.
+3. Wait for both workflows the merge started: the image workflow and
+   `Publish Documentation`.
 4. Verify:
    - `gh release view vX.Y.Z` matches the `notes` preview,
    - the `ghcr.io/<owner>/git-metadata-extractor:X.Y.Z` image exists,
-   - the docs show X.Y.Z as `stable`.
+   - the live site, not only `gh-pages`, serves `/docs/X.Y.Z/` and lists X.Y.Z
+     as `stable` in `/docs/versions.json`.
 5. Deployments set `GME_IMAGE` and `SOURCES_IMAGE` explicitly (contract step 4).
 
 Never push a tag by hand, force-push, move a published tag, or publish over a

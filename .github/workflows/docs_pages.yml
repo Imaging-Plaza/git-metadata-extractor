@@ -65,10 +65,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Build dev and latest reference versions
+      # A push to main is the release: publish_image_in_GHCR.yaml tags this
+      # commit v<version>. Pages keeps one deployment per commit, so a later run
+      # on that tag deploys the same commit again and is ignored (v4.0.0,
+      # 2026-12-02). The release version therefore deploys here, beside `dev`.
+      # Only a final X.Y.Z version moves `stable`.
+      - name: Build dev, latest and the release version
         if: github.ref == 'refs/heads/main'
-        run: mike deploy --branch gh-pages --update-aliases dev latest
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          mike deploy --branch gh-pages --update-aliases dev latest
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            mike deploy --branch gh-pages --update-aliases "$version" stable
+          else
+            mike deploy --branch gh-pages "$version"
+          fi
 
+      # Rebuilds an existing tag's version in the archive. When that commit was
+      # already deployed (every release commit is), the site shows the rebuild
+      # only from the next deployment of another commit.
       - name: Build tagged reference version and stable alias
         if: startsWith(github.ref, 'refs/tags/v')
         run: mike deploy --branch gh-pages --update-aliases "${GITHUB_REF_NAME#v}" stable

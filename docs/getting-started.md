@@ -195,7 +195,7 @@ Publish (CI handles `main` and tag pushes; manual commands available):
 
 ```bash
 just docs-deploy-dev                  # dispatch the main publishing workflow
-just docs-deploy-release 3.1.0         # dispatch for an existing v3.1.0 tag
+just docs-deploy-release 3.1.0         # rebuild v3.1.0 in the archive
 ```
 
 See [Documentation publishing](publishing.md) for GitHub Pages configuration,
