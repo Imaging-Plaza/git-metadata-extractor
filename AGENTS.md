@@ -38,6 +38,7 @@ work without Claude.
 | `gme-prod-instance` | preflight/up/verify/down of `tools/deploy/docker-compose.yml` | `scripts/dev/instance.py preflight` |
 | `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy) | `scripts/explain/ontology_page.py` |
 | `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
+| `gme-prepare-commit` | scope, hooks, ruff, path-driven CI gates, secret scan, review, trailer-free message | `scripts/dev/prepare_commit.py` |
 
 - **No attribution.** Commits and PRs carry no `Co-Authored-By` trailer or
   generated-by footer; `settings.json` sets `attribution` to empty strings (and
@@ -50,6 +51,11 @@ work without Claude.
   and never prints a token. Mock mode always serves the `octocat/Hello-World`
   fixture. `V2_USE_MOCK_PROVIDERS` defaults to `true` in code, so preflight
   warns when a production stack would serve fixtures.
+- **Commit preparation** judges ruff against HEAD (only introduced violations
+  fail; legacy files are formatted per changed hunk, never whole) and skips
+  the two ruff pre-commit hooks: their pinned `ruff-pre-commit` rev cannot
+  parse `pyproject.toml`. It never stages or commits; the skill commits only
+  when asked, by explicit path, and never pushes.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.
   Data pages contain personal data from public sources: never commit or
   publish them without the owner's agreement.
@@ -197,9 +203,11 @@ git_metadata_extractor/
 
 tests/v2/                        # default test target
 tests/contracts/                 # optional paired-service HTTP contracts + Docker fixtures
-tests/dev/                       # stdlib tests: sources checkout, dev-instance helper
+tests/dev/                       # stdlib tests: sources checkout, dev-instance and
+                                  #   commit-preparation helpers
 scripts/dev/                     # pinned checkout, isolated Docker smoke commands,
-                                  #   instance.py (dev instance up/smoke/down, preflight)
+                                  #   instance.py (dev instance up/smoke/down, preflight),
+                                  #   prepare_commit.py (pre-commit checks + diff scan)
 scripts/explain/                 # self-contained HTML explainers (ontology, extraction)
 config/services/sources.lock.json # tested sources commit/version; not a Python dependency
 .claude/                         # shared Claude Code settings + skills (see above)
@@ -869,6 +877,7 @@ The `justfile` is the source of truth. Prefer `just <recipe>` over ad-hoc shell.
 | `just dev-up` / `dev-status` / `dev-smoke` / `dev-down` | background dev instance (`--mode live` for real APIs) |
 | `just prod-preflight` | readiness of the Compose stack, names and statuses only |
 | `just explain-ontology` / `just explain-data <response.json>` | HTML explainers under `data/explain/` |
+| `just prepare-commit [PATH ...] [--full]` | hooks, ruff against HEAD, the gates the paths need, secret scan; stages nothing |
 
 For batch extractions over many repos: `scripts/v2/batch_extract.sh` reads
 a hardcoded URL list and runs them through `/v2/extract` with configurable
@@ -940,6 +949,8 @@ isolated and independently invalidatable.
 - Do not run destructive git/file operations unless explicitly requested.
 - If unrelated local changes exist, do not revert them — work around them and report context.
 - Commit messages and PR descriptions carry no co-author trailers or tool attribution.
+- Before committing, run `scripts/dev/prepare_commit.py run <paths>` (or the
+  `gme-prepare-commit` skill) on exactly the paths being committed.
 
 ## Mapping change rules
 

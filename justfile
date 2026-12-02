@@ -129,6 +129,11 @@ dev-down:
 prod-preflight:
     python scripts/dev/instance.py preflight --profile prod
 
+# Prepare a commit: hooks, ruff and the gates the changed paths need, plus a secret scan.
+# `just prepare-commit PATH... [--full]`; nothing is staged or committed.
+prepare-commit *args:
+    python scripts/dev/prepare_commit.py run {{args}}
+
 # ============================================================================
 # Explainer pages (self-contained HTML under data/explain/)
 # ============================================================================
