@@ -44,7 +44,7 @@ work without Claude.
 |---|---|---|
 | `gme-dev-instance` | local API with reload; mock providers, or live APIs + GIMIE sidecar | `scripts/dev/instance.py` |
 | `gme-prod-instance` | preflight/up/verify/down of `tools/deploy/docker-compose.yml` | `scripts/dev/instance.py preflight` |
-| `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy) | `scripts/explain/ontology_page.py` |
+| `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy); `--docs` writes the published copy | `scripts/explain/ontology_page.py` |
 | `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
 | `gme-prepare-commit` | scope, hooks, ruff, path-driven CI gates, secret scan, review, trailer-free message | `scripts/dev/prepare_commit.py` |
 | `gme-prepare-release` | version choice, CHANGELOG, sources pairing, gates, bump, exact release-notes preview; publishes only when asked | `scripts/dev/prepare_release.py` |
@@ -72,11 +72,17 @@ work without Claude.
   version: `publish_image_in_GHCR.yaml` publishes the `<version>` and `latest`
   images and creates the `v<version>` release and tag from that version's
   CHANGELOG section. A merge to `main` without a bump overwrites the published
-  version's image. The workflow-created tag starts no docs build: run
-  `just docs-deploy-release <version>`. The notes are the literal
+  version's image. The same push publishes that version's docs and moves
+  `stable` (`docs_pages.yml`). Pages keeps one deployment per commit, so a docs
+  run on the release tag is ignored; `just docs-deploy-release` only rebuilds a
+  version in the archive. The notes are the literal
   `## [<version>]` section; `prepare_release.py notes` previews them, and a
   `tests/dev` test runs the workflow's awk program against that preview.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.
+  One exception: the docs publish the ontology page from
+  `docs/architecture/ontology/index.html`, written by `just docs-ontology`
+  without a timestamp. A test fails while it is stale, so regenerate it with
+  any change to the ontology pin, `ontology/patches/` or `merge.yaml`.
   Data pages contain personal data from public sources: never commit or
   publish them without the owner's agreement.
 - On a Windows host, call the scripts with `.venv-win/Scripts/python.exe`;

@@ -1,278 +1,189 @@
 # Git Metadata Extractor
 
-Turn a GitHub URL into an [Open Pulse Ontology](https://open-pulse.epfl.ch/ontology) graph with SHACL validation feedback — repositories, the people who built them, the organizations behind them, and the papers they cite.
+Turn a GitHub repository, user or organization URL into an
+[Open Pulse Ontology](https://open-pulse.epfl.ch/ontology) graph: the software,
+the people who built it, their organizations and the papers they cite, as
+SHACL-validated JSON-LD.
 
-> 🌐 **In production at**
-> - **[imagingplaza.epfl.ch](https://imagingplaza.epfl.ch)** — discovery portal for EPFL imaging software.
-> - **[openpulse.science](https://openpulse.science)** — broader EPFL/Swiss open-science software graph.
+> In production at [imagingplaza.epfl.ch](https://imagingplaza.epfl.ch) and
+> [openpulse.science](https://openpulse.science).
 
----
+A FastAPI service (`/v2`) that runs a deterministic pipeline by default
+(`rule_based`), with optional LLM refinement (`hybrid`, `llm`). Indexed research
+sources are served over HTTP by
+[open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources).
+Upgrading from 3.x: see the [migration guide](docs/migration-v3-to-v4.md).
 
-## What it does
-
-The `/v2` API connects a repository, user or organization to software, people,
-affiliations and publications. Output follows the **Open Pulse v3 canonical
-shapes** of the ontology pinned in `vendor/open-pulse-ontology`, including
-platform profiles. API and ontology versions are separate. The pipeline is
-deterministic by default (`rule_based`), combining provider lookups with indexed
-research sources served by
-[open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources); LLM
-agents are opt-in (`hybrid`, `llm`). SHACL violations are reported as warnings.
-
-Upgrading from 3.x? The output graph, the default runtime and the deployment
-changed in 4.0: see the [migration guide](docs/migration-v3-to-v4.md).
-
-**[Open the visual field guide](docs/guide/index.html)**
-for C4 architecture diagrams, animated extraction sequences and mapping recipes,
-or the interactive [architecture explorer](docs/architecture/explorer/index.html)
-to drill from the system context down to code. Run `just docs-serve` and open
-`http://127.0.0.1:8000/` to browse both; the guide is the landing page and
-reference docs live under `/docs/`. See
-[publishing and preview instructions](docs/publishing.md). Use the
-[maintenance guide](docs/architecture/maintenance.md) for searchable mapping,
-ontology and optional run-report instructions.
-
-Deterministic mappings live in versioned YAML: source adapters prepare facts,
-entity mappings build agent payloads, and projections map the reconciled graph
-into raw and canonical ontology shapes. Each source/entity has a small mapping;
-shared policies cover routing, classification and merging. Start with the
-[mapping overview](docs/architecture/overview.md#source-to-ontology-mappings)
-or the [mapping editing guide](git_metadata_extractor/mapping/config/README.txt).
+**Documentation:** <https://imaging-plaza.github.io/git-metadata-extractor/>,
+including the interactive [architecture explorer](docs/architecture/explorer/index.html)
+and [ontology](docs/architecture/ontology/index.html).
 
 ---
 
-## Try it in 30 seconds
+## Minimal configuration
+
+Keys go in `.env`. Start from `cp .env.example .env`, which already holds
+placeholders for the first two.
+
+| Key | Mock dev | Live dev | Production |
+|---|---|---|---|
+| `API_TOKEN`: the bearer token clients send | generated | generated, or yours with `--token-from-env` | **required** |
+| `GME_GITHUB_TOKEN`: a GitHub personal access token | not used | **required** | **required** |
+| `V2_USE_MOCK_PROVIDERS=false` | not used | set by `dev-up` | **required** |
+| `GME_IMAGE`, `SOURCES_IMAGE`: the image tags to run | not used | not used | **required** |
+| `RCP_TOKEN`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY` | only for `hybrid` / `llm` | only for `hybrid` / `llm` | only for `hybrid` / `llm` |
+
+- **`API_TOKEN`.** Generate it with
+  `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Unset, the
+  protected routes answer 503.
+- **`GME_GITHUB_TOKEN`.** Read-only access to public repositories is enough.
+  It may be a comma-separated pool of tokens. In that case, also set
+  `GIMIE_ACCESS_TOKEN` to one of them, because the GIMIE sidecar takes only one.
+- **Optional.** Everything else is optional. Compose reuses `API_TOKEN` as the
+  token between the API and sources unless you set `SOURCES_API_TOKEN`.
+  `INFOSCIENCE_TOKEN` is only for protected Infoscience routes. Index credentials
+  (`HF_TOKEN`, `ZENODO_TOKEN`, ...) belong to the sources service.
+  [`.env.example`](.env.example) documents every variable.
+
+---
+
+## Start developing
+
+You need Git, Docker, and either VS Code with the Dev Containers extension or
+Python 3.10–3.13 with [uv](https://docs.astral.sh/uv/) and
+[just](https://just.systems).
 
 ```bash
-# 1. Setup: the submodule holds the pinned ontology shapes
 git clone --recurse-submodules https://github.com/Imaging-Plaza/git-metadata-extractor.git
 cd git-metadata-extractor
-just install-dev
-just ontology-prepare  # apply ontology/patches/ to the pinned shapes
-cp .env.example .env   # set API_TOKEN and GME_GITHUB_TOKEN; LLM credentials are optional
-
-# 2. Run: mock providers, no external calls; answers with the octocat/Hello-World fixture
-just dev-up
-just dev-smoke         # one extraction job, summarised and saved under data/dev-instance/
-just dev-down
-
-# 3. Run against the real APIs (needs Docker: starts the GIMIE sidecar)
-just dev-up --mode live --token-from-env
-export API_TOKEN=...   # the value from .env
-curl -H "Authorization: Bearer $API_TOKEN" \
-  "http://localhost:1234/v2/extract/github.com/Imaging-Plaza/git-metadata-extractor"
-just dev-down
+cp .env.example .env      # see Minimal configuration: mock mode needs no keys
 ```
 
-The dev instance reloads on code changes and keeps mock and live caches apart.
-Without `--token-from-env` it generates a throwaway API token that it never
-prints, so use `just dev-smoke` instead of `curl`.
+**Devcontainer (recommended).** It runs the API next to the sources service,
+Qdrant, Selenium and the GIMIE sidecar. The sources service is built from a
+separate checkout, so fetch it first:
 
-The response wraps a JSON-LD graph in `output`, with an extraction-run
-descriptor beside it. The default generated context follows the pinned
-`v3.0.0-develop` ontology; repository metrics and platform profiles use that
-contract. Add `include_run_report=true` to inspect observed stages, retrievals,
-validation and known model-usage subtotals without mixing them into entity data.
-See the [API reference](docs/v2-api-reference.md) for response fields and the
-[pipeline walkthrough](docs/v2-pipeline.md) for execution gates.
+```bash
+python3 scripts/dev/sources_checkout.py   # dev/open-pulse-sources at the locked revision
+```
+
+Then *Reopen in Container*. The container creates `.venv` and installs the dev
+extras. In its terminal:
+
+```bash
+just ontology-prepare    # apply ontology/patches/ to the pinned shapes
+just dev-up              # API on :1234 with mock providers; reloads on code changes
+just dev-smoke           # one extraction job, summarised under data/dev-instance/
+just dev-down
+just dev-up --mode live --gimie-url http://gme-gimie-api:15400 --token-from-env
+```
+
+**Without the devcontainer.** Use a local virtualenv. Live mode starts the
+GIMIE sidecar in Docker itself:
+
+```bash
+uv venv && source .venv/bin/activate
+just install-dev
+just ontology-prepare
+just dev-up                                # mock providers: no external calls
+just dev-smoke
+just dev-down
+just dev-up --mode live --token-from-env   # real GitHub, ORCID, ROR, Infoscience
+```
+
+Without `SOURCES_API_URL`, the indexed lookups are skipped with a warning; the
+devcontainer sets it. Mock mode always answers with the `octocat/Hello-World`
+fixture. On Windows, prefer the devcontainer: the `just` recipes assume bash
+and `.venv/bin`.
+
+Before committing:
+
+```bash
+just test-docker         # the full suite in the locked Linux image
+just prepare-commit      # hooks, ruff, the gates your changed paths need, a secret scan
+```
 
 ---
 
-## More examples
+## Run in production
 
-See [runnable Python examples](examples/README.md) for V2 user and organization
-extraction, ORCID affiliations, and an offline cache demonstration.
+The stack is `tools/deploy/docker-compose.yml`:
 
-Every `/v2/extract` and `/v2/jobs` call needs the bearer token:
+| Service | Role |
+|---|---|
+| `gme-api` | the extraction API, on port 1234 |
+| `gme-sources` | open-pulse-sources, on port 8080 |
+| `gme-qdrant` | the vector store for sources |
+| `gme-gimie-api` | the GIMIE sidecar, built from `tools/gimie-api` |
+| `gme-oxigraph` | optional: the substrate store |
+| `gme-selenium` | optional: a browser for link checks |
+
+Run it from a checkout of the release tag with the published images:
+
+```bash
+git clone --branch v4.0.1 https://github.com/Imaging-Plaza/git-metadata-extractor.git
+cd git-metadata-extractor
+cp .env.example .env      # set API_TOKEN and GME_GITHUB_TOKEN (see Minimal configuration)
+cat >> .env <<'EOF'
+V2_USE_MOCK_PROVIDERS=false
+GME_IMAGE=ghcr.io/imaging-plaza/git-metadata-extractor:4.0.1
+SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.2.0
+EOF
+
+python3 scripts/dev/instance.py preflight     # .env, Docker, images, ports; prints no secrets
+docker compose -f tools/deploy/docker-compose.yml --env-file .env up -d
+curl -s http://localhost:1234/v2/health
+python3 scripts/dev/instance.py smoke https://github.com/sdsc-ordes/gimie \
+    --api-url http://localhost:1234 --token-from-env
+```
+
+- **`V2_USE_MOCK_PROVIDERS=false` is required.** The code defaults to mock
+  providers, which serve fixture data.
+- **TLS.** Put port 1234 behind your TLS reverse proxy, so the bearer token
+  never travels in clear.
+- **Indices.** A new stack starts with empty indices: populate them through
+  open-pulse-sources (see its documentation).
+- **LLM runtimes.** `hybrid` and `llm` need `RCP_TOKEN`, `OPENAI_API_KEY` or
+  `OPENROUTER_API_KEY`.
+- **Upgrade.** Change the image tags in `.env` and run `up -d` again.
+- **Stop.** `docker compose ... down` keeps the named volumes: the indices, the
+  caches and the substrate. Never run `down -v` on a deployment you want to
+  keep.
+
+The [operations runbook](docs/OPERATIONS_RUNBOOK.md) covers the optional
+services and troubleshooting.
+
+---
+
+## Use the API
+
+The `/v2` routes need the bearer token, except `/v2/health`. The Swagger UI at
+`/docs` is open.
 
 ```bash
 AUTH="Authorization: Bearer $API_TOKEN"
 
-# Async extraction: returns {"job_id", "status": "pending", "status_url", "submitted_at"}
-curl -X POST http://localhost:1234/v2/extract -H "$AUTH" \
-     -H "Content-Type: application/json" \
-     -d '{"source_url": "https://github.com/epfl-llm/meditron-7b", "include_run_report": true}'
+# Synchronous: a repository, a user (github.com/<login>) or an organization
+curl -H "$AUTH" "http://localhost:1234/v2/extract/github.com/sdsc-ordes/gimie"
 
-curl -H "$AUTH" http://localhost:1234/v2/jobs/<job_id>   # the result arrives when completed
-
-# Extract a person profile (fans out to their owned repos)
-curl -H "$AUTH" "http://localhost:1234/v2/extract/github.com/caviri"
-
-# Extract an organization
-curl -H "$AUTH" "http://localhost:1234/v2/extract/github.com/Imaging-Plaza"
-
-# Keep the `_`-prefixed internal fields (bio, avatar, company, ...) in the response
-curl -H "$AUTH" "http://localhost:1234/v2/extract/github.com/X?include_internal_fields=true"
-
-# Opt into model-assisted refinement (rule_based is the default; llm is the full LLM run)
-curl -H "$AUTH" "http://localhost:1234/v2/extract/github.com/X?agent_runtime=hybrid"
+# Asynchronous: submit, then poll the status_url
+curl -X POST http://localhost:1234/v2/extract -H "$AUTH" -H "Content-Type: application/json" \
+     -d '{"source_url": "https://github.com/sdsc-ordes/gimie", "agent_runtime": "hybrid"}'
+curl -H "$AUTH" http://localhost:1234/v2/jobs/<job_id>
 ```
 
-`hybrid` and `llm` need a model credential (see [Configuration](#configuration)).
-With `V2_SUBSTRATE_ENABLED=true` the response also carries the raw `substrate`
-layer, and with a store configured the `/v2/graph/*` endpoints answer what the
-accumulated store knows.
-
-Swagger UI: <http://localhost:1234/docs>
-
----
-
-## Documentation
-
-| Doc | What's in it |
-|---|---|
-| **[docs/v2-pipeline.md](docs/v2-pipeline.md)** | Every stage, **load-bearing assumptions**, affiliation strategy, env flags. Start here. |
-| **[docs/architecture/overview.md](docs/architecture/overview.md)** | Layers, request lifecycle, the three runtimes, hallucination guards, caches |
-| [docs/cross-repo-contract.md](docs/cross-repo-contract.md) | The index-layer split: who writes, who reads, version pinning |
-| [docs/getting-started.md](docs/getting-started.md) | Install + first run, the long version |
-| [docs/v2-api-reference.md](docs/v2-api-reference.md) | `/v2/extract`, `/v2/jobs`, `/v2/graph` endpoints |
-| [docs/rag-indices.md](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/rag-indices.md) | Nine RAG indices + federated layer |
-| [docs/v2-rag-tools.md](docs/v2-rag-tools.md) | Agent-side RAG tools wired into the pipeline |
-| **[docs/migration-v3-to-v4.md](docs/migration-v3-to-v4.md)** | Upgrading to 4.0: output graph, default runtime, sources deployment |
-| [docs/migration-v1-to-v2.md](docs/migration-v1-to-v2.md) | `/v1` → `/v2` endpoint mapping |
-| [Architecture explorer](docs/architecture/explorer/index.html) | Interactive C4 model: containers, components, flows and data, with RDF export |
-| [Mapping and ontology maintenance](docs/architecture/maintenance.md) | Update source mappings, schemas and the pinned ontology |
-| [Design notes](docs/architecture/design-notes.md) | Current components, data flow and service boundaries |
-| [.env.example](.env.example) | Every env var with defaults and notes |
-
-Project site: <https://imaging-plaza.github.io/git-metadata-extractor/>
-
-After the Pages workflow publishes this layout, the visual guide is at the site
-root and versioned reference documentation is under `/docs/`.
-
----
-
-## Repository layout
-
-```
-git_metadata_extractor/
-  app.py                 # FastAPI app
-  api/                   # /v2 routes (extract, jobs, graph, auto-ingest, system)
-  pipeline/              # orchestrator (agent plans) + the post-agent stage chains
-  agents/llm/            # LLM-backed entity agents, refiners + RAG tools
-  agents/rule_based/     # deterministic counterparts (the default runtime)
-  providers/             # GitHub, GIMIE, ROR, ORCID, Infoscience clients + the sources HTTP client
-  mapping/config/        # versioned YAML mappings and policies (source -> ontology)
-  store/                 # Oxigraph writer for the raw substrate
-  unify/                 # substrate -> canonical graph, with RDF-star provenance
-  schema/                # JSON Schema + JSON-LD context + Pydantic models
-  validation/            # strict-schema + SHACL validators, per layer
-  experimental/          # pi terminal-agent PoC (not production)
-
-# RAG indices live in https://github.com/sdsc-ordes/open-pulse-sources:
-# extraction providers call that service over HTTP; retrieval, ingest/embed
-# and all index configuration/storage live in that repo/service.
-
-vendor/open-pulse-ontology/  # pinned ontology submodule (the v3 SHACL shapes)
-ontology/patches/            # reviewed local deltas applied on top of the pin
-tests/v2/                # default test target
-tests/contracts/         # paired-service HTTP contracts + the image smoke
-tests/dev/               # stdlib tests for the dev, commit and release helpers
-config/                  # experiment profiles, benchmark corpora, service compatibility
-docs/                    # MkDocs site source
-```
-
-See [configuration ownership](config/README.md) before editing an index config
-or choosing an extraction/benchmark profile.
-
-### Sources service compatibility
-
-The extractor uses HTTP; it does not install the sources Python library or
-open DuckDB/Qdrant indices. 4.0 pairs with sources **0.2.0**, which serves the
-`/v2/retrieval/*` and `/v2/extractor/*` routes; `0.1.2` lacks them. The exact
-tested sources commit is recorded in `config/services/sources.lock.json`. Local
-development keeps sources as an independent Git checkout in
-`dev/open-pulse-sources`, excluded from this repository and its image build
-context.
-
-```bash
-just sources-setup   # fetch/check the exact sources revision in config/services/sources.lock.json
-docker compose -f tools/deploy/docker-compose.yml build gme-api gme-sources
-just sources-smoke   # isolated HTTP checks using temporary data
-# Start only after configuring API_TOKEN and provider credentials in your environment.
-docker compose -f tools/deploy/docker-compose.yml up -d
-```
-
-`SOURCES_API_URL` and `SOURCES_API_TOKEN` connect the extractor to sources.
-Setup preserves existing branches and rejects dirty or mismatched checkouts
-instead of resetting them. Compose wires these and gives sources exclusive
-access to the existing index volume; the extractor gets a separate cache/output
-volume. No indices are reset or moved when updating the Compose configuration.
-See the [cross-repo contract](docs/cross-repo-contract.md) for endpoints and
-release order.
-
-
-## Configuration
-
-Everything is in `.env` — copy `.env.example` and fill in what you need. Required minimum:
-
-- `API_TOKEN` — bearer token guarding `/v2/extract` and `/v2/jobs/{id}`. **Fails closed** (unset → `503` on every protected route). Generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
-- `GME_GITHUB_TOKEN` — required for any real GitHub call.
-- `GIMIE_API_URL` — points at the `gme-gimie-api` sidecar (e.g. `http://gme-gimie-api:15400`); **required for repository extraction** (the `gimie` package was removed from the image).
-- `V2_USE_MOCK_PROVIDERS=false` — the code defaults to `true`, which serves the
-  `octocat/Hello-World` fixture for every request. Any deployment that should
-  reach the real GitHub/ORCID/ROR/Infoscience APIs must set it to `false`.
-
-Default `rule_based` extraction needs no model credential. For explicitly
-selected `hybrid` or `llm`, configure `RCP_TOKEN`, `OPENAI_API_KEY`, or
-`OPENROUTER_API_KEY` for the selected model.
-
-Optional extractor settings include `INFOSCIENCE_TOKEN`, `SELENIUM_REMOTE_URL`,
-`SOURCES_API_URL` and `SOURCES_API_TOKEN`. Indexed-source credentials such as
-`HF_TOKEN`, `ZENODO_TOKEN`, `OPENALEX_MAILTO` and `EPFL_GRAPH_USERNAME` /
-`EPFL_GRAPH_PASSWORD` belong on the sources service.
-
-All ~40 env vars (with defaults + per-feature explanations) are in [`.env.example`](.env.example).
-
----
-
-## Testing
-
-```bash
-just test-docker       # preferred full check: locked Linux image, no network
-just test              # fast loop via testmon (recompiles only what changed)
-just test-full         # full deterministic run
-just lint              # ruff
-just type-check        # mypy
-just ci                # lint + type-check + coverage
-just prepare-commit    # hooks, ruff against HEAD, the gates the changed paths need
-```
-
-`just test*` and `just ci` use the devcontainer's `.venv/bin`; on a Windows
-host, run `just test-docker` or call `.venv-win/Scripts/python.exe -m pytest`.
-
-Index-layer test suites live in the
-[open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources) repo
-(`just test` there).
-
----
-
-## Docker
-
-```bash
-# The image ships the v3 SHACL shapes from this submodule; the build fails without it.
-git submodule update --init vendor/open-pulse-ontology
-docker build -t git-metadata-extractor -f tools/image/Dockerfile .
-docker run -it --rm --env-file .env -p 1234:1234 \
-    -v ./data:/app/data --name gme --network dev \
-    git-metadata-extractor
-```
-
-Published images: `ghcr.io/imaging-plaza/git-metadata-extractor:<version>`
-(`develop` tracks the develop branch) and
-`ghcr.io/sdsc-ordes/open-pulse-sources:<version>`. The production-shaped stack
-in `tools/deploy/docker-compose.yml` runs `gme-api`, `gme-sources`,
-`gme-gimie-api` and `gme-qdrant`, with optional `gme-selenium` (link veracity)
-and `gme-oxigraph` (substrate store). Pin `GME_IMAGE` and `SOURCES_IMAGE`
-explicitly in a deployment, and run `just prod-preflight` before bringing it
-up. See [docs/getting-started.md](docs/getting-started.md) for the full setup.
+The graph comes back in `output`, with a run descriptor beside it in
+`extraction_run`. Add `include_run_report=true` to see which stages ran, what
+was retrieved and how validation went. See the
+[API reference](docs/v2-api-reference.md) and [examples](examples/README.md).
 
 ---
 
 ## Credits
 
-- **Quentin Chappuis** — EPFL Center for Imaging
-- **Robin Franken** — SDSC
-- **Carlos Vivar Rios** — SDSC / EPFL Center for Imaging
+- **Quentin Chappuis**, EPFL Center for Imaging
+- **Robin Franken**, SDSC
+- **Carlos Vivar Rios**, SDSC / EPFL Center for Imaging
 
-Built at [SDSC](https://datascience.ch) and the [EPFL Center for Imaging](https://imaging.epfl.ch).
+Built at [SDSC](https://datascience.ch) and the
+[EPFL Center for Imaging](https://imaging.epfl.ch).

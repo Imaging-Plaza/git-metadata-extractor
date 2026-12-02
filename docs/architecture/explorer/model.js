@@ -80,7 +80,7 @@ window.MODEL = {
       desc: 'One-shot job: reads every substrate graph from Oxigraph, clusters records describing the same entity, merges them by policy, validates, and replaces urn:pulse:graph:canonical; records contested choices in urn:pulse:graph:prov.',
       notes: ['--dry-run reports without writing; --no-enforce publishes a failing graph; --no-provenance skips graph:prov.', 'Exit 1 store unreachable, 2 stale references, 3 canonical refused.'] },
     { id: 'toolchain', parent: 'gme', type: 'container', name: 'Ontology toolchain', icon: 'terminal', tag: 'CONTAINER · CLI · JUST',
-      sub: 'prepare · generate · check', tech: ['just', 'Python', 'pytest', 'ruff'], path: 'justfile', line: 248,
+      sub: 'prepare · generate · check', tech: ['just', 'Python', 'pytest', 'ruff'], path: 'justfile', line: 254,
       desc: 'Developer commands that move the pinned ontology and prove the code still agrees with it: prepare and patch the submodule, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.' },
     { id: 'ontology', parent: 'gme', type: 'store', name: 'Pinned ontology', icon: 'tabler:file-code', tag: 'FILES · TURTLE · SHACL',
       sub: 'vendor submodule + patches', tech: ['Turtle', 'SHACL', 'git submodule'], path: 'vendor/open-pulse-ontology/src/ontology/',
@@ -367,8 +367,8 @@ window.MODEL = {
       desc: 'Re-projects saved job records and validates them with the live validator per layer (canonical, raw, substrate); reports conforming counts, violations and stranded entities.',
       notes: ['Always exits 0: compare with the baselines (120/120 canonical, 119/119 substrate, 0 stranded).'] },
     { id: 'explain-ontology', parent: 'toolchain', type: 'component', name: 'ontology_page.py', tag: 'just explain-ontology', sub: 'HTML explainer',
-      path: 'scripts/explain/ontology_page.py', line: 562,
-      desc: 'Writes data/explain/ontology.html: layers, every shape with cardinalities, enumerations, merge dispositions; warns when the ontology is not prepared.' }
+      path: 'scripts/explain/ontology_page.py', line: 579,
+      desc: 'Writes data/explain/ontology.html: layers, every shape with cardinalities, enumerations, merge dispositions; warns when the ontology is not prepared. With --docs (just docs-ontology) it writes the copy the docs publish, docs/architecture/ontology/index.html, with no timestamp; a test fails while it is stale.' }
   ],
 
   edges: [

@@ -10,6 +10,14 @@ disposition for each canonical property (`mapping/config/policies/merge.yaml`).
 
     python scripts/explain/ontology_page.py                       # -> data/explain/ontology.html
     python scripts/explain/ontology_page.py --out /tmp/onto.html --narrative intro.html
+    python scripts/explain/ontology_page.py --docs           # -> the published docs copy
+    python scripts/explain/ontology_page.py --docs --check   # is that copy current?
+
+`--docs` writes the copy the documentation site publishes
+(`docs/architecture/ontology/index.html`). It carries no generation time, so it
+changes only when the ontology pin, its patches, the merge policy or this
+script change, and it refuses an unprepared ontology. `--check` renders it and
+compares instead of writing.
 
 `--narrative` inserts an HTML fragment (for example an audience-specific
 introduction) after the header. It is trusted input: it is inserted verbatim.
@@ -51,6 +59,10 @@ from prepare_ontology import (  # noqa: E402
 
 MERGE_POLICY = REPO_ROOT / "git_metadata_extractor" / "mapping" / "config" / "policies" / "merge.yaml"
 DEFAULT_OUT = REPO_ROOT / "data" / "explain" / "ontology.html"
+DOCS_OUT = REPO_ROOT / "docs" / "architecture" / "ontology" / "index.html"
+#: Diagram width in SVG units. Wider than the boxes need: edge labels near the
+#: right-hand column (pulse:hasOrganizationProfile) run past x=1000.
+DIAGRAM_W = 1060
 LAYERS = ("canonical", "raw", "provenance")
 
 LAYER_TEXT = {
@@ -294,7 +306,7 @@ def class_diagram(shapes: list[NodeShape], layer: str) -> str:
     edges, self_loops = _collect_edges(shapes, positions)
 
     parts: list[str] = [
-        f'<svg class="diagram" id="diagram-{layer}" viewBox="0 0 1000 {height}" role="img" '
+        f'<svg class="diagram" id="diagram-{layer}" viewBox="0 0 {DIAGRAM_W} {height}" role="img" '
         f'aria-label="{esc(layer)} classes and the properties that link them">',
         '<defs><marker id="arrow-' + layer + '" viewBox="0 0 10 10" refX="9" refY="5" '
         'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -468,8 +480,13 @@ def shape_card(
     if resolver:
         keys = ", ".join(term_link(k) for k in resolver.get("match_keys", []))
         same_as = resolver.get("same_as")
+        matched = (
+            f'<span class="muted">Unifier matches records on</span> {keys}'
+            if keys
+            else '<span class="muted">Unifier matches records by</span> <code>@id</code> only'
+        )
         lines.append(
-            f'<p><span class="muted">Unifier matches records on</span> {keys}'
+            f"<p>{matched}"
             + (f"; divergent ids are linked with {term_link(same_as)}" if same_as else "")
             + ".</p>",
         )
@@ -559,7 +576,8 @@ def enumerations_section(enumerations: list[Any]) -> str:
     return "".join(rows)
 
 
-def build_page(narrative: str | None = None) -> str:
+def build_page(narrative: str | None = None, *, stable: bool = False) -> str:
+    """The page; `stable` leaves out the generation time (the published docs copy)."""
     shapes = {layer: read_shapes(ONTOLOGY_DIR / SHAPE_FILES[layer]) for layer in LAYERS}
     enumerations = read_enumerations([ONTOLOGY_DIR / f for f in ENUMERATION_FILES])
     definitions = read_definitions()
@@ -628,8 +646,9 @@ winner (<code>schema:name</code> and <code>pulse:owns</code> both lack <code>sh:
 {enumerations_section(enumerations)}
 </section>
 """
+    generated = "" if stable else f" {esc(now_utc())}"
     footer = (
-        f"Generated {esc(now_utc())} by <code>scripts/explain/ontology_page.py</code> from "
+        f"Generated{generated} by <code>scripts/explain/ontology_page.py</code> from "
         f"<code>vendor/open-pulse-ontology</code> @ <code>{esc(sha)}</code>"
         + (f" + patches {', '.join(f'<code>{esc(p)}</code>' for p in patch_names)}" if patch_names else "")
         + f" and <code>{esc(MERGE_POLICY.relative_to(REPO_ROOT).as_posix())}</code>."
@@ -641,7 +660,7 @@ winner (<code>schema:name</code> and <code>pulse:owns</code> both lack <code>sh:
             ("version", esc(version)),
             ("ontology pin", f"<code>{esc(sha)}</code>"),
             ("patches", esc(len(patch_names))),
-            ("generated", esc(now_utc())),
+            *([] if stable else [("generated", esc(now_utc()))]),
         ],
         toc=[
             *([("overview", "Overview")] if narrative else []),
@@ -660,7 +679,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--narrative", type=Path, help="HTML fragment inserted as an Overview section")
+    parser.add_argument(
+        "--docs",
+        action="store_true",
+        help=f"write the published copy, {DOCS_OUT.relative_to(REPO_ROOT).as_posix()}",
+    )
+    parser.add_argument("--check", action="store_true", help="with --docs: compare instead of writing; exit 1 if stale")
     args = parser.parse_args(argv)
+    if args.check and not args.docs:
+        parser.error("--check needs --docs")
+    if args.docs and (args.narrative or args.out != DEFAULT_OUT):
+        parser.error("--docs writes the published copy: no --out or --narrative")
     if not ONTOLOGY_DIR.is_dir():
         print(
             "error: ontology submodule missing; run `git submodule update --init --recursive` "
@@ -668,11 +697,37 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.docs:
+        return _docs_copy(check=args.check)
     narrative = args.narrative.read_text(encoding="utf-8") if args.narrative else None
     html_text = build_page(narrative)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(html_text, encoding="utf-8")
     print(f"wrote {args.out} ({len(html_text) // 1024} KiB)")
+    return 0
+
+
+def _docs_copy(*, check: bool) -> int:
+    """Write, or with `check` compare, the copy the documentation publishes."""
+    problem = ontology_status()[2]
+    if problem:
+        print(
+            f"error: the ontology is not prepared; run scripts/v2/prepare_ontology.py\n{problem}",
+            file=sys.stderr,
+        )
+        return 2
+    html_text = build_page(stable=True)
+    target = DOCS_OUT.relative_to(REPO_ROOT).as_posix()
+    if check:
+        current = DOCS_OUT.read_text(encoding="utf-8") if DOCS_OUT.is_file() else None
+        if current != html_text:
+            print(f"{target} is out of date: run `just docs-ontology`", file=sys.stderr)
+            return 1
+        print(f"{target} is current")
+        return 0
+    DOCS_OUT.parent.mkdir(parents=True, exist_ok=True)
+    DOCS_OUT.write_text(html_text, encoding="utf-8", newline="\n")
+    print(f"wrote {target} ({len(html_text) // 1024} KiB)")
     return 0
 
 

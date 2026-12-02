@@ -6,6 +6,100 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.1] — 2026-12-02
+
+A documentation release; the service and its output are unchanged from 4.0.0.
+The 4.0.0 versioned docs never went live, because the docs deployment for a
+release ran on its tag and Pages ignored it. A release now publishes its docs
+with the push to `main`, and this one also publishes the 4.0.0 docs already
+in the archive. The documentation itself is shorter, and its Architecture
+section holds the interactive C4 explorer and a new interactive view of the
+ontology.
+
+### Added
+
+- **An interactive ontology page in the docs** (Architecture → Ontology
+  (interactive)). It shows the pinned Open Pulse Ontology layer by layer:
+  - a class diagram per layer (hover highlights a class's links; click opens
+    its shape);
+  - one card per SHACL shape, with cardinality, value type and meaning per
+    property;
+  - the unifier's merge rule per canonical property;
+  - every enumeration.
+
+  It is the explainer `scripts/explain/ontology_page.py` already rendered for
+  local use, now also published. `just docs-ontology` writes the committed
+  copy without a timestamp, and a test fails while that copy differs from the
+  prepared ontology, so the published view cannot drift from what the service
+  validates. The page now says when the unifier matches a class by `@id` only,
+  instead of an empty key list, and no longer clips the
+  `pulse:hasOrganizationProfile` label.
+
+### Changed
+
+- **Shorter documentation, with the architecture explorer as its own
+  section.** The docs navigation went from 29 pages in six sections to
+  twelve pages: Home, Getting started, Use the API, Architecture (overview,
+  the interactive C4 explorer, the interactive ontology, the extraction
+  pipeline, the sources contract), Operate and More. The pages that left the navigation (detailed references,
+  dated benchmark and fix reports, the roadmap, the archive) are listed on the
+  new More page; nothing was deleted. The pipeline, API reference,
+  architecture overview and RAG tools pages were condensed from 1,557 to 636
+  lines and checked against the code on the way. The API reference now lists
+  the cancel, crawl and cache-clear routes and the `source_mode`,
+  `include_internal_fields`, `model_override` and `refresh` fields. The stage
+  table uses the names the logs print, and the RAG tools page lists all
+  fourteen tool flags. Statements that described in-process index access, or
+  LLM resolvers in the hybrid runtime, are gone. Home no longer describes the
+  pre-4.0 sources library.
+- **The README is a short start guide.** It went from 279 lines to about 200,
+  in four parts:
+  - minimal configuration: which keys mock development, live development and
+    production each need;
+  - starting development, with or without the devcontainer;
+  - running in production from the release tag and the published images,
+    verified with a dry run on a clean checkout;
+  - using the API.
+
+  The repository layout, the per-feature configuration and the testing and
+  Docker sections moved to the docs, the architecture explorer and
+  `.env.example`.
+- **Lighter CI.**
+  - **One contract run per event.** The paired sources contract installs both
+    packages and builds both production images. It used to run twice for
+    every pull request and every push, once from `ci.yml` and once from the
+    image workflow. Now `ci.yml` runs it for pull requests, and the image
+    workflow runs it for pushes, where it still gates publishing.
+  - **No pull-request images.** The image workflow runs on pushes only. It no
+    longer builds and pushes a `pr-<number>` image for every pull request;
+    those images were never deleted, because the cleanup job listened for an
+    event the workflow never received.
+  - **Docs-only pull requests** (Markdown other than the CHANGELOG, `docs/`
+    except the generated ontology page, `mkdocs.yml`, `.claude/`) skip the
+    test and contract jobs.
+  - **Caching.** pip downloads are cached, and image layers are reused
+    between pushes.
+  - **Cancelled runs.** A newer push to a pull request cancels its running
+    checks.
+  - **Fewer steps.** Two test steps that the full suite already ran are gone,
+    and the models check no longer installs `just` to run one command.
+
+### Fixed
+
+- **`prod-preflight` accepts the published sources image.** With
+  `SOURCES_IMAGE` naming a published image, preflight checks the image tag
+  against `config/services/sources.lock.json`; it no longer fails for lack of a
+  `dev/open-pulse-sources` checkout, which only a local build needs.
+
+- **A release publishes its versioned docs.** The push to `main` that cuts a
+  release now also deploys that version's reference docs and moves `stable` to
+  it (final `X.Y.Z` versions only), in the same Pages deployment as `dev`.
+  Before, the docs were deployed by a separate run on the release tag, but
+  Pages keeps one deployment per commit and the tag names the commit `main`
+  had just deployed: the 4.0.0 run reported success while the site kept
+  serving the earlier artifact, so `/docs/4.0.0/` and `/docs/stable/` answered
+  404. `just docs-deploy-release` now only rebuilds a version in the archive.
+
 ## [4.0.0] — 2026-12-02
 
 The canonical-output release. `/v2/extract` returns the graph in the Open

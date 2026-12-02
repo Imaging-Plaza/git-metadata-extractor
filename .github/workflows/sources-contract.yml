@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          # Sources' own pyproject.toml arrives only after the checkout step,
+          # so the cache key follows the extractor's.
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - name: Test safe sources bootstrap
         run: python -m unittest discover -s tests/dev -v

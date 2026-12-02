@@ -59,7 +59,16 @@ alone does not publish the site. The change must reach `main` or a release tag.
 Tags that predate this workflow retain their older workflow definition; the new
 publisher applies to tags containing this configuration.
 
-Main updates `dev` and `latest`. Tags publish their version and update `stable`.
+Main updates `dev` and `latest` and publishes the `pyproject.toml` version,
+moving `stable` to it when the version is final (`X.Y.Z`). A push to `main` is
+the release: the image workflow tags that commit `v<version>`, so the release
+docs deploy with `main` rather than from the tag. Pages keeps one deployment per
+commit, and a run on the release tag deploys the same commit again: Pages
+reports success and keeps serving the earlier artifact (observed with `v4.0.0`).
+
+A run on a tag rebuilds that version in the archive and updates `stable`. When
+the tag's commit has already been deployed, which every release commit has, the
+site shows the rebuild from the next deployment of a different commit.
 Tagged builds use the landing-page source from `main`, so publishing an older
 reference release does not roll back the introduction. Concurrent publications
 are serialized to protect the version archive.
@@ -80,7 +89,7 @@ page. Use explicit version links when a release must be pinned.
 ```bash
 just docs-version-list
 just docs-deploy-dev                 # dispatch on main
-just docs-deploy-release 3.1.0        # dispatch on the existing v3.1.0 tag
+just docs-deploy-release 3.1.0        # rebuild v3.1.0 in the archive (see above)
 ```
 
 Publication recipes require an authenticated `gh` CLI and permission to run
