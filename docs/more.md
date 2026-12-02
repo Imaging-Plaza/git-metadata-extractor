@@ -7,7 +7,7 @@ and the project's history. The main pages link here when they need them.
 
 | Page | Scope |
 |---|---|
-| [Visual field guide](guide/index.html) | The landing page: C4 views, sources and animated sequences |
+| [Visual field guide](guide/index.html) | A visual tour: C4 views, sources and animated sequences |
 | [Mapping and ontology maintenance](architecture/maintenance.md) | Mapping YAML, semantic fixtures, contracts and run reports |
 | [Direct sources and snapshots](snapshot-sources.md) | `source_mode=direct\|snapshot` and snapshot provenance |
 | [Agent RAG tools](v2-rag-tools.md) | Retrieval tools the LLM agents call |

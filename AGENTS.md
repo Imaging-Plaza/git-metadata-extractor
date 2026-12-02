@@ -143,11 +143,13 @@ git_metadata_extractor/
   api/                           # the /v2 HTTP surface (URL prefix is /v2 — public contract)
     _router.py                   # the single APIRouter
     _helpers.py                  # env gates, stage constants, app-state resolution
-    extract.py                   # GET/POST /extract + _run_extract_job + assembly
+    extract.py                   # GET/POST /extract + _run_extract_job (job lifecycle)
     auto_ingest.py               # opt-in HTTP indexing-job submission to sources
     jobs.py                      # /jobs/{id}, cancel, /crawl
     system.py                    # /cache/clear, /health
   jobs.py                        # async job store backing POST /v2/extract
+  services/extraction.py         # execute_extraction: pipeline-cache lookup, agent
+                                 #   plan, the post-agent chains, response assembly
   config.py                      # config knobs
   dependencies.py                # provider wiring, cache resolver
   log_context.py                 # request-id logging context
@@ -251,7 +253,8 @@ because "add a stage" means different work in each:
    plan. Three plans, one per detected type; the orchestrator runs them with
    fan-out concurrency and retries. This is the only part that varies with the
    input kind.
-2. **`_run_extract_job`** (`api/extract.py`) — everything after the agents:
+2. **`execute_extraction`** (`services/extraction.py`, called from
+   `api/extract.py` and local runs) — everything after the agents:
    reconciliation, ROR resolvers, validation, inference, output. A flat
    sequence of stages, not a plan object: ordered chains of
    `Stage(name=...)` in `pipeline/run.py` (e.g. `RESOLVER_CHAIN`), whose
@@ -280,12 +283,19 @@ organization: context_gather -> org_agent    -> person_agents -> repo_agents
   with a warning — the pipeline continues without a compiled summary.
 - The root stage per type comes from `ROOT_STAGE_BY_DETECTED_TYPE`.
 
-**Phase 2 — post-agent sequence (`api/extract.py`, in execution order):**
+**Phase 2 — post-agent sequence (`services/extraction.py`, in execution order):**
+
+Names are the `Stage(name=...)` values of the chains in `pipeline/run.py`
+(`RECONCILE` → `RESOLVER` → `REFINEMENT` → `RECONCILED` → `OUTPUT` →
+`ASSEMBLED` → `PAYLOAD`), with the function where it differs. Bookkeeping
+stages (`assembled_warnings`, `link_veracity_start`, `link_veracity_seconds`)
+are omitted.
 
 ```
 permissive_validation          per-entity permissive schema pass
 llm_dedup           [LLM]      cross-bucket entity dedup + ID remap (fail-open)
-reconcile_entities             deterministic ID canonicalisation + linkage
+reconciliation                 reconcile_entities: deterministic ID
+                               canonicalisation + linkage
                                (also anonymises emails via stages/privacy.py)
 resolve_company_to_ror         _company -> ROR: Membership + Org stub
 resolve_bio_to_ror             bio/blog/email -> ROR: Membership + Org stub
@@ -294,37 +304,46 @@ resolve_placeholder_orgs_to_ror  upgrade placeholder Orgs to real ROR entities
 llm_critic          [LLM, gated] drop-suggestion stage (off by default)
 refine_with_llm     [hybrid]   whitelisted-field patches over rule-based output
 guarantee_repo_author          use an existing Person owner as author, otherwise warn
+validate_org_github_handles    stamp or drop @handle-named orgs using GitHub
 strict_validation              per-entity strict JSON Schema check
-assemble_output                split graph into root + related + excluded
+output_assembly                assemble_output: split graph into
+                               root + related + excluded
+critic_exclusions              fold critic-dropped entities into excluded
 link_veracity       [LLM, gated] verify every URL via Selenium fetch + LLM;
                                on failure promote_failed_id_entities +
                                apply_link_pruning_to_assembled_output
 validate_articles              drop placeholder/sentinel-DOI articles
-validate_author_classes        drop schema:author refs whose target is missing
-                               or not a schema:Person (SHACL class shape)
-validate_ownership             strip mismatched pulse:owns
-infer_owners                   stamp pulse:owns / pulse:ownedBy from handles;
-                               coerces bare-login strings (e.g. "luzpaz") to
-                               {"@id": "https://github.com/luzpaz"} so SHACL
-                               never sees a <file:///CWD/...> URI
-validate_ownership             SECOND pass — catches inverse edges that
-                               infer_owners just added
+author_class_validation        validate_author_classes: drop schema:author refs
+                               whose target is missing or not a schema:Person
+                               (SHACL class shape)
+ownership_check                validate_ownership: strip mismatched pulse:owns
+owner_inference                infer_owners: stamp pulse:owns / pulse:ownedBy
+                               from handles; coerces bare-login strings (e.g.
+                               "luzpaz") to {"@id": "https://github.com/luzpaz"}
+                               so SHACL never sees a <file:///CWD/...> URI
+inverse_consistency            validate_ownership again — catches inverse
+                               edges that owner_inference just added
 prune_dangling_refs            drop refs whose target left the graph
-infer_github_handle_parents    fuzzy-search ROR for each github org's parent;
-                               add ROR org entities, stamp unitOf
+github_handle_parents          infer_github_handle_parents: fuzzy-search ROR for
+                               each github org's parent; add ROR org entities,
+                               stamp unitOf
 org_relationships   [LLM]      whole-graph LLM call to refine unitOf edges
-infer_org_units                deterministic name-token fallback for unitOf
+org_unit_inference             infer_org_units: deterministic name-token
+                               fallback for unitOf
 demote_github_props_to_units   move github-only props off ROR-identified orgs
-emit_fork_parent_stubs         materialise the upstream repo of a fork
-infer_article_source_organization  attribute articles to a source org
+fork_parent_stubs              emit_fork_parent_stubs: materialise the
+                               upstream repo of a fork
+article_source_org_inference   attribute articles to a source org
+rule_based_disciplines         deterministic discipline selection from EPFL
+                               Graph source facts (repository root)
 concept_tagging     [gated]    EPFL Graph concepts/keywords/disciplines from
                                README + GitHub description onto the root repo
                                as internal _concepts/_keywords/_disciplines
                                (off by default: V2_CONCEPT_TAGGING_ENABLED)
-tag_rule_based_disciplines     deterministic discipline fallback
-build_jsonld_output            v2-shaped JSON-LD graph; strips redundant
-                               pulse:ror from any org:Organization whose @id is
-                               already the ROR (closed-shape violation fix)
+jsonld_build                   build_jsonld_output: v2-shaped JSON-LD graph;
+                               strips redundant pulse:ror from any
+                               org:Organization whose @id is already the ROR
+                               (closed-shape violation fix)
 substrate_projection [gated]   project the SAME intermediate into the v3 raw
                                shapes, grouped into one named graph per
                                pulse:ExtractionOutput (one platform's slice of
@@ -345,12 +364,13 @@ substrate_write     [gated]    fold the run descriptor into the substrate's
                                Last, because the run descriptor only exists
                                once extraction_run has run
                                (V2_SUBSTRATE_ENABLED + V2_SUBSTRATE_STORE_URL)
-compute_stats                  response counters/timings
+compute_stats                  response counters/timings (not a Stage: called
+                               by services/extraction.py after the chains)
 ```
 
 Verify this list against the code before trusting it — it was reconstructed
 from `PLAN_BY_TYPE` and the stage chains in `pipeline/run.py` on
-2026-07-29. A published, human-facing version lives in
+2026-12-02. A published, human-facing version lives in
 [`docs/v2-pipeline.md`](docs/v2-pipeline.md).
 
 **Gates:**
@@ -562,7 +582,7 @@ python scripts/v2/canonical_conformance.py <corpus dir> --layer substrate
 ```
 
 **A pipeline-cache hit writes nothing to the store.** The cache-hit branch in
-`api/extract.py` returns the stored response before the stage chain runs, so
+`services/extraction.py` returns the stored response before the stage chain runs, so
 `substrate_write` never executes — and the replayed `substrate` field carries
 the *original* run's graph IRIs. That is consistent with `extraction_run`
 (provenance records when the data was produced, and a cache hit produced
@@ -867,7 +887,8 @@ other route must run `verify_token`.
 | `RENKULAB_TOKEN` | unset | optional; without it the indexer can still ingest public projects/groups/data_connectors and harvest users via `/search/query?q=type:User`. With it, set on `https://renkulab.io/api/data` for richer user records. |
 | `V2_EPFL_GRAPH_RAG_ENABLED` | `true` | enables the EPFL Graph disciplines RAG search tool (`search_epfl_graph_disciplines`). Single Qdrant collection `epfl_graph_disciplines` over the curated EPFL Graph academic-discipline ontology (~2226 categories, depth 1..5, embeddings built from `name + canonical Wikipedia lead-section + top anchor concept names`). Wired into the repository, person, organization, and article LLM agents. Refresh with `just epfl-graph-{ingest,enrich-wikipedia,embed}`. See [`docs/epfl-graph-disciplines.md`](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/epfl-graph-disciplines.md). |
 | `EPFL_GRAPH_USERNAME`, `EPFL_GRAPH_PASSWORD` | unset | required by the `epfl-graph-ingest` recipe (the auth handshake against `graphai.epfl.ch`). Not needed at runtime once the index is hydrated — `search_epfl_graph_disciplines` only hits Qdrant + RCP. |
-| `INDEX_QDRANT_URL` | `http://qdrant:6333` (yaml default) | Qdrant endpoint for every RAG index. Inside the devcontainer use `http://gme-qdrant:6333`. |
+| `SOURCES_API_URL` | unset | root of the open-pulse-sources service, which answers the RAG retrieval tools, extractor source facts and snapshot queries. Unset means no retrieval tools and the ROR resolvers skip with a warning; never an in-process fallback. Qdrant and its `INDEX_QDRANT_URL` belong to sources. |
+| `SOURCES_API_TOKEN` | unset | bearer token for sources; required when `SOURCES_API_URL` is set and must match the sources service's `API_TOKEN` |
 | `V2_APPLY_CRITIC_PRUNING` | `false` | turn on to enable critic drop suggestions |
 | `V2_MAX_CONCURRENT_AGENTS` | `8` | per-stage fan-out concurrency |
 | `V2_PROVIDER_CACHE_PATH` | `.cache/v2/providers.db` | SQLite path for the provider+verdict+pipeline cache. Use a different path per run profile (e.g. LLM vs rule-based) for isolation. |

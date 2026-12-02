@@ -133,8 +133,12 @@ def test_published_ontology_page_is_current() -> None:
     """The docs publish a committed copy; it must match the prepared ontology."""
     import ontology_page  # noqa: PLC0415
 
-    if ontology_page.ontology_status()[2]:
+    pin, _, problem = ontology_page.ontology_status()
+    if problem:
         pytest.skip("ontology not prepared (scripts/v2/prepare_ontology.py)")
+    if pin == "unknown":
+        # The page names the pin, which needs Git metadata the test image lacks.
+        pytest.skip("no Git metadata to read the ontology pin")
     assert ontology_page.DOCS_OUT.is_file(), "run `just docs-ontology`"
     current = ontology_page.DOCS_OUT.read_text(encoding="utf-8")
     assert current == ontology_page.build_page(stable=True), (

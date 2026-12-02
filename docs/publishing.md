@@ -1,15 +1,17 @@
-# Landing page and documentation publishing
+# Documentation publishing
 
-The visual field guide is the site's landing page. Reference documentation
-lives under `/docs/` on the same GitHub Pages site:
+The documentation is this MkDocs site, served from GitHub Pages with one
+directory per version under `/docs/`. The site root opens the reference
+documentation:
 
 | URL, relative to the project site | Content |
 |---|---|
-| `/` | Visual introduction, C4 diagrams and interactive sequences |
+| `/` | Redirects to `/docs/latest/` |
 | `/docs/` | Documentation entry point |
 | `/docs/latest/` | Reference docs built from `main` |
 | `/docs/stable/` | Most recently published release reference |
 | `/docs/<version>/` | A preserved reference version |
+| `/docs/<version>/guide/` | The visual field guide of that version |
 
 The project site root is
 `https://imaging-plaza.github.io/git-metadata-extractor/`. The repository prefix
@@ -25,17 +27,16 @@ just docs-build
 just docs-serve
 ```
 
-Open `http://127.0.0.1:8000/` for the landing page and `/docs/` for the reference
-documentation. This preview is a single current build, so it has no release
-selector history. Rerun the recipe after edits. `mkdocs serve` remains useful
-for working on reference pages alone, with MkDocs live reload.
+Open `http://127.0.0.1:8000/`, which redirects to `/docs/`. This preview is a
+single current build, so it has no release selector history. Rerun the recipe
+after edits. `mkdocs serve` remains useful for working on reference pages alone,
+with MkDocs live reload.
 
 `scripts/docs/build_site.py` invokes the strict MkDocs build and assembles the
 site. Source Markdown stays in `docs/`; the build changes public routes without
-moving the source tree. The visual guide is authored once in `docs/guide/`.
-Its documentation links and assets are adjusted for the landing page during
-assembly. Existing reference links to `guide/index.html` redirect back to the
-landing page, preserving section fragments.
+moving the source tree. The visual guide (`docs/guide/`) is a static page that
+MkDocs copies into each version unchanged; the root and `/docs/` are redirects
+that keep the query and fragment.
 
 ## GitHub Pages configuration
 
@@ -69,9 +70,7 @@ reports success and keeps serving the earlier artifact (observed with `v4.0.0`).
 A run on a tag rebuilds that version in the archive and updates `stable`. When
 the tag's commit has already been deployed, which every release commit has, the
 site shows the rebuild from the next deployment of a different commit.
-Tagged builds use the landing-page source from `main`, so publishing an older
-reference release does not roll back the introduction. Concurrent publications
-are serialized to protect the version archive.
+Concurrent publications are serialized to protect the version archive.
 
 ## Versions and manual publication
 
@@ -82,9 +81,10 @@ directories. Unrelated files already on `gh-pages` are excluded. This also
 avoids symbolic links in the Pages artifact.
 
 The `/docs/` entry point chooses `latest`, then `stable`, then the first
-available version. The old `docs-set-default` recipe is retired: setting a
-redirect at the archive branch root does not control the artifact's landing
-page. Use explicit version links when a release must be pinned.
+available version, and the site root goes straight to the same version. The
+old `docs-set-default` recipe is retired: setting a redirect at the archive
+branch root does not control the published root. Use explicit version links
+when a release must be pinned.
 
 ```bash
 just docs-version-list

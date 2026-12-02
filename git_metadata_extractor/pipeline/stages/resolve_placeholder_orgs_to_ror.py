@@ -176,7 +176,7 @@ async def run_resolve_placeholder_orgs_to_ror_stage(
     if provider is None:
         logger.warning(
             "resolve_placeholder_orgs_to_ror: RorRagProvider unavailable "
-            "(check V2_ROR_RAG_ENABLED + INDEX_QDRANT_URL); stage skipped",
+            "(check V2_ROR_RAG_ENABLED + SOURCES_API_URL); stage skipped",
         )
         return PlaceholderResolutionResult(
             placeholders_examined=0,
