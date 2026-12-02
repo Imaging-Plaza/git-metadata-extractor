@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+    ],
+    "additionalDirectories": [
+      "/workspaces/project/.internal"
+    ]
+  },
+  "enabledPlugins": {
+    "rete-graph@rete": true
+  }
+}

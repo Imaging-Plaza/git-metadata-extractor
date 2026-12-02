@@ -9,7 +9,9 @@ logs/
 open-pulse-sources/
 .cursor/mcp.json
 .cursor/plans
-.claude/
+# Share project settings; keep local permissions and worktrees private.
+.claude/*
+!.claude/settings.json
 .opentix-worktree/
 .ruff_cache
 .uv-cache/
