@@ -4,7 +4,6 @@
 
 import asyncio
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -199,12 +198,21 @@ def test_parallel_event_loops_share_single_inflight_request(monkeypatch):
     release = threading.Event()
     counts = {"active": 0, "peak": 0}
     counts_lock = threading.Lock()
-    starts = []
+    slots = []
     monkeypatch.setattr(infoscience, "_cooldown_until", 0.0, raising=False)
+    wait_for_slot = infoscience._wait_for_request_slot
+
+    async def recording_wait(deadline):
+        # Still under the request gate: the slot just granted, as the provider
+        # itself recorded it.
+        remaining = await wait_for_slot(deadline)
+        slots.append(infoscience._next_request_at - infoscience._MIN_REQUEST_INTERVAL)
+        return remaining
+
+    monkeypatch.setattr(infoscience, "_wait_for_request_slot", recording_wait)
 
     async def handler(_request):
         with counts_lock:
-            starts.append(time.monotonic())
             counts["active"] += 1
             counts["peak"] = max(counts["peak"], counts["active"])
         entered.set()
@@ -223,10 +231,12 @@ def test_parallel_event_loops_share_single_inflight_request(monkeypatch):
         release.set()
         assert all(future.result() == {"ok": True} for future in [first, *rest])
     assert counts["peak"] == 1
-    # The provider reserves slots 1.0 s apart, but `starts` is stamped inside the
-    # handler, after each request's own dispatch latency; on a loaded CI runner
-    # those differ by more than 10 ms. Unpaced requests would be ~0 s apart.
-    assert all(second - first >= 0.9 for first, second in zip(starts, starts[1:], strict=False))
+    # The slots the provider granted, not arrival times at the handler: those
+    # add each request's own dispatch latency, which a loaded CI runner varies
+    # by more than 0.1 s. Unpaced requests would be ~0 s apart.
+    assert len(slots) == 3
+    interval = infoscience._MIN_REQUEST_INTERVAL
+    assert all(b - a >= interval - 1e-6 for a, b in zip(slots, slots[1:], strict=False))
 
 
 @pytest.mark.usefixtures("clock")
