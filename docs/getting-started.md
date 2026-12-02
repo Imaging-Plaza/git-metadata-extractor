@@ -8,14 +8,31 @@ This project uses [`uv`](https://docs.astral.sh/uv/) for dependency management.
 just install-dev          # uv pip install -e ".[dev]"
 ```
 
-That single command is enough. The RAG index layer
-([open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources)) is a
-declared dependency pinned to a release tag in `pyproject.toml`, so it comes
-in with the install — see
-[Cross-repo compatibility](https://github.com/Imaging-Plaza/git-metadata-extractor#cross-repo-compatibility)
-for the supported version pairs. Working on both repos at once? Clone the
-child at `./open-pulse-sources` or `../open-pulse-sources` and `just
-install-dev` re-installs it editable, overriding the pin.
+This installs only the extractor. Indexed retrieval runs in the separate
+sources service, whose local checkout belongs at `dev/open-pulse-sources`.
+Run `just sources-setup` to fetch/verify the commit recorded in
+`config/services/sources.lock.json`, then build it with `just sources-build`.
+The pinned sources commit is published. Existing checkouts are preserved and
+validated. You can
+also run the matching development branch on
+another host. See the [service contract](cross-repo-contract.md) for the
+required branch, Docker setup and connection settings.
+
+### Nix development shell
+
+Run `nix develop` for Python 3.12, uv, just, Git/GitHub tools and Docker clients.
+Supported systems are x86-64/ARM64 Linux and Apple Silicon macOS; the pinned
+nixpkgs no longer supports Intel macOS.
+The shell activates an existing Python 3.12 `.venv` when usable; it never
+deletes or recreates an environment. For a fresh checkout, follow the printed
+`uv venv --python ... .venv` command, then `source .venv/bin/activate` and
+`just install-dev`. Python packages remain managed by uv.
+
+Docker needs a separately running daemon. Sources, GIMIE and optional Oxigraph
+run as separate services; entering the shell does not start them. When running
+the extractor on the host, configure host-reachable service URLs in `.env`;
+Compose service names resolve inside their Docker network. Snapshot/index
+configuration belongs to sources. See the [service contract](cross-repo-contract.md).
 
 ## 2. Configure environment
 
@@ -32,17 +49,22 @@ Required to serve `/v2/extract`:
   every protected request returns `503` (no dev bypass). Generate with
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`. See
   [Authentication](v2-api-reference.md#authentication).
-- One LLM credential (validated at startup against the active model
-  profile in `git_metadata_extractor/agents/llm/model_config.py`):
-  - `RCP_TOKEN` (EPFL RCP), or
-  - `OPENAI_API_KEY`, or
-  - `OPENROUTER_API_KEY`.
 
 Optional integrations:
+
+- For explicitly selected `hybrid` or `llm` enrichment, configure a model
+  credential (`RCP_TOKEN`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`) matching
+  the active profile in `git_metadata_extractor/agents/llm/model_config.py`.
+  Default `rule_based` extraction requires no model credential.
 
 - `INFOSCIENCE_TOKEN` — protected Infoscience routes only.
 - `SELENIUM_REMOTE_URL` — enables the link-veracity pipeline stage and
   the `fetch_link_content_via_selenium` LLM tool.
+
+Public Infoscience searches do not send the configured token. For an explicit
+authenticated request, a valid token can still receive `403: No user agreement
+accepted`; the account owner must accept the service agreement through Infoscience
+before that account can use authenticated search.
 
 Per-indexer politeness (only needed when running the corresponding
 indexer):
@@ -57,7 +79,7 @@ indexer):
 V2 pipeline knobs (most-touched; full list in [README.md](https://github.com/Imaging-Plaza/git-metadata-extractor/blob/main/README.md)
 and `.env.example`):
 
-- `V2_AGENT_RUNTIME_DEFAULT` (default `llm`) — runtime selector when the
+- `V2_AGENT_RUNTIME_DEFAULT` (default `rule_based`) — runtime selector when the
   query omits `agent_runtime`.
 - `V2_USE_MOCK_PROVIDERS` (default `true`) — set `false` to hit real APIs.
 - `V2_LINK_VERACITY_ENABLED` (default `true`) — turn off in batch runs.
@@ -67,14 +89,15 @@ and `.env.example`):
 - `V2_<INDEX>_RAG_ENABLED` (default `true`) — toggle RAG tools per index
   (`INFOSCIENCE`, `ETHZ_RESEARCH_COLLECTION`, `HUGGINGFACE`, `OPENALEX`,
   `ZENODO`, `ORCID`, `ROR`).
-- `INDEX_QDRANT_URL` — Qdrant endpoint. **Inside the devcontainer use
-  `http://gme-qdrant:6333`**, not `localhost:6333`.
+- `SOURCES_API_URL` and `SOURCES_API_TOKEN` — authenticated retrieval service.
+  The devcontainer wires `http://gme-sources:8080`; Qdrant and index settings
+  belong to that service, not the extractor.
 - `GIMIE_API_URL` — **required for repository extraction.** GIMIE runs as the
   `gme-gimie-api` sidecar (the `gimie` package was removed from the image); the
   devcontainer compose sets this to `http://gme-gimie-api:15400` for you. Outside
   the devcontainer, either point it at a running sidecar or `pip install
   gimie==0.7.2` for in-process extraction. See
-  [operations runbook §8](OPERATIONS_RUNBOOK.md#8-gimie-now-runs-as-a-sidecar-gimie_api_url-is-required).
+  [GIMIE operations guide](OPERATIONS_RUNBOOK.md#gimie-sidecar).
 
 ## 3. Run the API locally
 
@@ -154,8 +177,8 @@ just gme-search "Swiss German LLM" --top-k 10
 just gme-entity 0000-0001-9534-3870              # by ORCID, ROR, DOI, HF slug, …
 ```
 
-This service only *reads* the resulting stores (Qdrant + DuckDB under
-`INDEX_DATA_DIR`) through the `open_pulse_sources` library.
+The extractor requests records over the sources HTTP API. Only sources opens
+the resulting Qdrant and DuckDB stores under its `INDEX_DATA_DIR`.
 
 See [RAG Indices Overview](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/rag-indices.md) for the full per-index
 inventory, scopes, and storage layout.
@@ -164,17 +187,20 @@ inventory, scopes, and storage layout.
 
 ```bash
 uv pip install -e ".[docs]"
-just docs-serve          # local preview
-just docs-build          # strict build
+just docs-serve          # landing page at /, reference docs at /docs/
+just docs-build          # strict build of the complete site
 ```
 
 Publish (CI handles `main` and tag pushes; manual commands available):
 
 ```bash
-just docs-deploy-dev                  # publish dev + latest
-just docs-deploy-release 2.0.1        # publish release + update stable
-just docs-set-default stable
+just docs-deploy-dev                  # dispatch the main publishing workflow
+just docs-deploy-release 3.1.0         # dispatch for an existing v3.1.0 tag
 ```
+
+See [Documentation publishing](publishing.md) for GitHub Pages configuration,
+version routes and preview behavior. Local preview is at
+`http://127.0.0.1:8000/`; rerun `docs-serve` after edits.
 
 ## Local workflow
 

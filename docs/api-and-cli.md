@@ -46,7 +46,7 @@ Common query parameters on `GET /v2/extract`:
 
 - `output_format` — `jsonld` (default) or `json`.
 - `agent_runtime` — `rule_based` or `llm` (defaults to
-  `V2_AGENT_RUNTIME_DEFAULT`, which itself defaults to `llm`).
+  `V2_AGENT_RUNTIME_DEFAULT`, which itself defaults to `rule_based`).
 - `include_context_summary` — `true|false` (default `false`).
 
 Example requests (export `API_TOKEN` first so the snippets work as-is):

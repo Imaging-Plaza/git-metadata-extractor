@@ -13,6 +13,18 @@ WORKERS := env_var_or_default("WORKERS", "4")
 default:
     @just --list
 
+# List local experiment components (collectors and agent implementations).
+pipeline-list:
+    python -m git_metadata_extractor.experiments list
+
+# Validate a YAML pipeline profile without making model/provider calls.
+pipeline-validate profile:
+    python -m git_metadata_extractor.experiments validate {{quote(profile)}}
+
+# Run a local benchmark matrix; pass --profile, --corpus and a new --output path.
+pipeline-benchmark *args:
+    python -m git_metadata_extractor.experiments benchmark {{args}}
+
 # ============================================================================
 # Installation & Setup
 # ============================================================================
@@ -21,31 +33,31 @@ default:
 install:
     uv pip install .
 
-# Install in development mode with all dependencies.
-# The RAG-index layer lives in the open-pulse-sources repo; the v2 read-side
-# providers import it as a library. It is a declared dependency of this
-# project (pinned to an immutable tag in pyproject.toml), so the install
-# below already brings it in — no separate pin to keep in sync.
-# For cross-repo development, a checkout found either nested
-# (./open-pulse-sources) or beside this repo (../open-pulse-sources) is then
-# re-installed editable so local child edits take effect immediately.
+# Install extractor dependencies. Sources runs in its own environment/container.
 install-dev:
     uv pip install -e ".[dev]"
-    @if [ -d open-pulse-sources ]; then \
-        echo "open-pulse-sources: nested checkout -> editable install"; \
-        uv pip install -e ./open-pulse-sources; \
-    elif [ -d ../open-pulse-sources ]; then \
-        echo "open-pulse-sources: sibling checkout -> editable install"; \
-        uv pip install -e ../open-pulse-sources; \
-    else \
-        echo "open-pulse-sources: using the pinned release from pyproject.toml"; \
-    fi
+
+# Fetch the tested sources commit; preserve existing checkouts and local work.
+sources-setup:
+    python scripts/dev/sources_checkout.py
+
+# Validate the local pairing without fetching or changing either checkout.
+sources-check:
+    python scripts/dev/sources_checkout.py --check
+
+# Build the independent sources image after checking its compatibility lock.
+sources-build: sources-check
+    docker compose -f tools/deploy/docker-compose.yml build gme-sources
+
+# Exercise both built images over HTTP with temporary stores and no upstream access.
+sources-smoke:
+    python scripts/dev/smoke_sources.py
 
 # Set up development environment (install + create .env if needed)
 setup:
     @echo "Setting up Git Metadata Extractor development environment..."
     pip install -e .
-    @if [ ! -f .env ]; then cp .env.example .env; echo ".env created from .env.example — fill in API_TOKEN, GME_GITHUB_TOKEN and one LLM credential."; else echo ".env file already exists."; fi
+    @if [ ! -f .env ]; then cp .env.example .env; echo ".env created from .env.example — fill in API_TOKEN and GME_GITHUB_TOKEN; an LLM credential is optional for hybrid/llm."; else echo ".env file already exists."; fi
     @echo "Setup complete!"
 
 # ============================================================================
@@ -97,6 +109,59 @@ serve-stop:
     fi
     echo "port :{{PORT}} free"
 
+# Start a background dev instance (mock providers; `just dev-up --mode live` for real APIs)
+dev-up *args:
+    python scripts/dev/instance.py up {{args}}
+
+# Show the dev instance and its health
+dev-status:
+    python scripts/dev/instance.py status
+
+# Run one extraction job against the dev instance and save the response
+dev-smoke *args:
+    python scripts/dev/instance.py smoke {{args}}
+
+# Stop the dev instance and the GIMIE sidecar it started
+dev-down:
+    python scripts/dev/instance.py down
+
+# Check prerequisites for the Compose stack (names and statuses only)
+prod-preflight:
+    python scripts/dev/instance.py preflight --profile prod
+
+# Prepare a commit: hooks, ruff and the gates the changed paths need, plus a secret scan.
+# `just prepare-commit PATH... [--full]`; nothing is staged or committed.
+prepare-commit *args:
+    python scripts/dev/prepare_commit.py run {{args}}
+
+# Release status, or readiness for VERSION (tags, CHANGELOG, CI notes, sources pairing)
+release-check *args:
+    python scripts/dev/prepare_release.py check {{args}}
+
+# Set VERSION in pyproject.toml/uv.lock and date its CHANGELOG section; no commit or tag
+release-bump version *args:
+    python scripts/dev/prepare_release.py bump {{version}} {{args}}
+
+# Print the GitHub Release body CI will extract from CHANGELOG.md
+release-notes *args:
+    python scripts/dev/prepare_release.py notes {{args}}
+
+# ============================================================================
+# Explainer pages (self-contained HTML under data/explain/)
+# ============================================================================
+
+# Explain the prepared Open Pulse Ontology as an HTML page
+explain-ontology *args:
+    python scripts/explain/ontology_page.py {{args}}
+
+# Explain one /v2/extract response as an HTML page
+explain-data file *args:
+    python scripts/explain/data_page.py {{quote(file)}} --ontology-href ontology.html {{args}}
+
+# Architecture explorer (docs/architecture/explorer/): status | relink [--write] | build [--accept] | verify
+architecture *args:
+    python scripts/docs/architecture_explorer.py {{args}}
+
 # ============================================================================
 # CLI Commands
 # ============================================================================
@@ -105,8 +170,9 @@ serve-stop:
 # Docker Commands
 # ============================================================================
 
-# Build the Docker image
+# Build the Docker image (it ships the v3 shapes from the ontology submodule)
 docker-build:
+    git submodule update --init vendor/open-pulse-ontology
     docker build -t git-metadata-extractor -f tools/image/Dockerfile .
 
 # Run the Docker container in production mode
@@ -144,6 +210,11 @@ test:
 test-full:
     .venv/bin/python -m pytest tests/v2/ -q -n auto --dist=loadfile -m 'not live_provider and not llm_integration'
 
+# Run the full V2 suite in Linux with locked dependencies and no upstream access.
+test-docker:
+    docker build -f tools/image/Dockerfile.test -t gme-test:local .
+    docker run --rm --network none gme-test:local
+
 # Run tests with coverage
 test-coverage:
     .venv/bin/python -m pytest tests/v2/ --cov=git_metadata_extractor --cov-report=html --cov-report=term -m 'not live_provider and not llm_integration'
@@ -172,11 +243,26 @@ capture-live:
 test-live:
     .venv/bin/python -m pytest tests/v2/test_live_provider_connectivity.py -m live_provider -v
 
-# Run offline Phase 8 fixture/sanitizer checks
-test-offline:
-    .venv/bin/python -m pytest tests/v2/test_provider_connectivity_preflight.py tests/v2/test_provider_snapshot_sanitizer.py tests/v2/test_live_snapshot_fixture_contract.py -v
-
 # Generate committed v2 Pydantic models from strict schemas
+# Generate Pydantic models from the SHACL shapes (needs ontology-prepare)
+ontology-models-generate:
+    python scripts/v2/prepare_ontology.py
+    python scripts/v2/generate_from_ontology.py
+
+# Fail if the generated models have drifted from the shapes (for CI)
+ontology-models-check:
+    python scripts/v2/prepare_ontology.py --check
+    python scripts/v2/generate_from_ontology.py --check
+
+# Check out the pinned ontology submodule and apply ontology/patches/
+ontology-prepare:
+    git submodule update --init --recursive vendor/open-pulse-ontology
+    python scripts/v2/prepare_ontology.py
+
+# Verify the ontology is prepared without modifying it (for CI)
+ontology-check:
+    python scripts/v2/prepare_ontology.py --check
+
 v2-models-generate:
     PYTHONPATH=. .venv/bin/python scripts/v2/generate_v2_models.py
 
@@ -250,29 +336,26 @@ docs:
 # Project Documentation Site (MkDocs + Mike)
 # ============================================================================
 
-# Serve project documentation locally with live reload
+# Build and preview the landing page plus /docs/ locally; rerun after edits
 docs-serve:
-    mkdocs serve
+    python scripts/docs/build_site.py
+    python -m http.server 8000 --bind 127.0.0.1 --directory site
 
 # Build project documentation and fail on warnings
 docs-build:
-    mkdocs build --strict
+    python scripts/docs/build_site.py
 
 # List published documentation versions and aliases
 docs-version-list:
     mike list
 
-# Deploy docs from current branch as dev + latest aliases
+# Publish main through the complete GitHub Pages workflow
 docs-deploy-dev:
-    mike deploy --push --branch gh-pages --update-aliases dev latest
+    gh workflow run docs_pages.yml --ref main
 
 # Deploy docs for a specific release version and update stable alias
 docs-deploy-release VERSION:
-    mike deploy --push --branch gh-pages --update-aliases {{VERSION}} stable
-
-# Set the default docs version/alias
-docs-set-default VERSION:
-    mike set-default --push --branch gh-pages {{VERSION}}
+    gh workflow run docs_pages.yml --ref v{{VERSION}}
 
 # ============================================================================
 # Cleanup
@@ -291,7 +374,7 @@ clean-test:
 
 # Clean up all cache and temporary files
 clean-all: clean-py clean-test
-    rm -f api_cache.db test_output.json
+    rm -f data/api_cache.db test_output.json
     @echo "Cleaned up all cache and temporary files"
 
 # ============================================================================
@@ -365,5 +448,5 @@ pre-commit-clean:
 # All index build/refresh tooling (ingest / embed / search / serve / reset,
 # the federated CLI, and the /v2/indices/* management API) lives in
 # https://github.com/sdsc-ordes/open-pulse-sources — see its justfile.
-# The extraction service only *reads* the indices (Qdrant + DuckDB via the
-# open_pulse_sources library).
+# The extraction service requests records over HTTP; only sources opens
+# Qdrant and DuckDB stores.

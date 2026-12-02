@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+    ],
+    "additionalDirectories": [
+      "/workspaces/project/.internal"
+    ]
+  },
+  "enabledPlugins": {
+    "rete-graph@rete": true
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false
+}

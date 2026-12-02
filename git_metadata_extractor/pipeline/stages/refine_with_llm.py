@@ -20,14 +20,19 @@ import logging
 import os
 import re
 from copy import deepcopy
-from dataclasses import dataclass, field
 from time import perf_counter
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import requests
+from pydantic import Field
 
-from git_metadata_extractor.agents.llm.agent_tools.graph_neighbors import make_get_entity_neighbors_tool
+from git_metadata_extractor.agents.llm.agent_tools.graph_neighbors import (
+    make_get_entity_neighbors_tool,
+)
+from git_metadata_extractor.agents.llm.agent_tools.scholar_snapshots import (
+    make_scholar_snapshot_tools,
+)
 from git_metadata_extractor.agents.llm.refiners import (
     MembershipRefinerAgent,
     MembershipRefinerInput,
@@ -61,12 +66,27 @@ from git_metadata_extractor.agents.llm.refiners.rescue import (
     RescueRefinerInput,
 )
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError
-from git_metadata_extractor.agents.rule_based._repo_signals import extract_doc_candidate_urls
+from git_metadata_extractor.agents.rule_based._repo_signals import (
+    extract_doc_candidate_urls,
+)
 from git_metadata_extractor.api_models.enums import OrganizationTypeV2
-from git_metadata_extractor.providers.epfl_graph_rag import EpflGraphRagProvider
+from git_metadata_extractor.canonicalization.github import (
+    github_org_iri,
+    github_user_iri,
+)
+from git_metadata_extractor.config import HybridRefinementConfig
+from git_metadata_extractor.models import InternalModel
+from git_metadata_extractor.observation.evidence import activity, get_trace
 from git_metadata_extractor.parsers.citation_cff import parse_citation_cff
 from git_metadata_extractor.parsers.publiccode import parse_publiccode
 from git_metadata_extractor.pipeline.stages.models import ReconciledEntities
+from git_metadata_extractor.pipeline.stages.reconciliation import (
+    normalize_organization_identifiers,
+)
+from git_metadata_extractor.providers import sources_service
+
+if TYPE_CHECKING:
+    from git_metadata_extractor.providers.epfl_graph_rag import EpflGraphRagProvider
 
 logger = logging.getLogger(__name__)
 
@@ -130,25 +150,21 @@ def _epfl_graph_min_score() -> float:
         return EPFL_GRAPH_MIN_SCORE_DEFAULT
 
 
-@dataclass(slots=True)
-class RefineWithLLMResult:
+class RefineWithLLMResult(InternalModel):
     """Outcome of the refinement stage across all entity types."""
 
     reconciled: ReconciledEntities
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
     refined_count: int = 0
     skipped_count: int = 0
     failed_count: int = 0
-    by_type: dict[str, dict[str, int]] = field(default_factory=dict)
+    by_type: dict[str, dict[str, int]] = Field(default_factory=dict)
 
 
 def is_enabled() -> bool:
     """Return True when the hybrid refiner stage is enabled (default true)."""
 
-    raw = os.getenv("V2_HYBRID_REFINER_ENABLED")
-    if raw is None:
-        return True
-    return raw.strip().lower() not in {"0", "false", "f", "no", "n", "off"}
+    return HybridRefinementConfig.from_env().refiner_enabled
 
 
 def _build_repo_context_summary(
@@ -321,7 +337,12 @@ async def _run_refiner_safely(
 
     name = entity.get("schema:name") or entity.get("id", "?")
     try:
-        patch = await coro
+        entity_id = str(entity.get("@id") or entity.get("id") or "")
+        with activity(f"{type_label}_refiner", kind="refiner", entity_id=entity_id):
+            patch = await coro
+            trace = get_trace()
+            if trace is not None:
+                trace.observe(patch, entity_id=entity_id)
         return entity, patch, []
     except LLMRuntimeError as exc:
         warning = f"refine_with_llm: {type_label} refiner failed for {name!r}: {exc}"
@@ -336,89 +357,13 @@ async def _run_refiner_safely(
         return entity, {}, [warning]
 
 
-async def _refine_org(
-    *,
-    organization: dict[str, Any],
-    refiner: OrganizationRefinerAgent,
-    repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
-    semaphore: asyncio.Semaphore,
-) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+async def _refine_entity(
+    *, entity, run_refiner, type_label, semaphore, **kwargs,
+):
+    """One concurrency/error boundary shared by all typed entity refiners."""
     async with semaphore:
         return await _run_refiner_safely(
-            coro=refiner.run(
-                refiner_input=OrganizationRefinerInput(
-                    entity=deepcopy(organization),
-                    repo_context_summary=repo_context_summary,
-                ),
-                tools=[neighbors_tool],
-            ),
-            entity=organization,
-            type_label="organization",
-        )
-
-
-async def _refine_repo(
-    *,
-    repository: dict[str, Any],
-    refiner: RepositoryRefinerAgent,
-    repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
-    semaphore: asyncio.Semaphore,
-) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
-    async with semaphore:
-        return await _run_refiner_safely(
-            coro=refiner.run(
-                refiner_input=RepositoryRefinerInput(
-                    entity=deepcopy(repository),
-                    repo_context_summary=repo_context_summary,
-                ),
-                tools=[neighbors_tool],
-            ),
-            entity=repository,
-            type_label="repository",
-        )
-
-
-async def _refine_person(
-    *,
-    person: dict[str, Any],
-    refiner: PersonRefinerAgent,
-    repo_context_summary: dict[str, Any],
-    neighbors_tool: Any,
-    semaphore: asyncio.Semaphore,
-) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
-    async with semaphore:
-        return await _run_refiner_safely(
-            coro=refiner.run(
-                refiner_input=PersonRefinerInput(
-                    entity=deepcopy(person),
-                    repo_context_summary=repo_context_summary,
-                ),
-                tools=[neighbors_tool],
-            ),
-            entity=person,
-            type_label="person",
-        )
-
-
-async def _refine_membership(
-    *,
-    membership: dict[str, Any],
-    refiner: MembershipRefinerAgent,
-    organization_name: str | None,
-    semaphore: asyncio.Semaphore,
-) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
-    async with semaphore:
-        return await _run_refiner_safely(
-            coro=refiner.run(
-                refiner_input=MembershipRefinerInput(
-                    entity=deepcopy(membership),
-                    organization_name=organization_name,
-                ),
-            ),
-            entity=membership,
-            type_label="membership",
+            coro=run_refiner(**kwargs), entity=entity, type_label=type_label,
         )
 
 
@@ -473,16 +418,8 @@ def _normalize_orcid(value: str | None) -> str | None:
 
 
 def _normalize_github_handle(value: str | None) -> str | None:
-    if not isinstance(value, str):
-        return None
-    handle = value.strip().lstrip("@")
-    # Accept full URL form too.
-    if handle.startswith("https://github.com/"):
-        handle = handle[len("https://github.com/"):].strip("/")
-    handle = handle.split("/", maxsplit=1)[0]
-    if not handle or " " in handle:
-        return None
-    return handle
+    iri = github_user_iri(value)
+    return iri.rsplit("/", 1)[-1] if iri else None
 
 
 def _normalize_ror(value: str | None) -> str | None:
@@ -548,6 +485,9 @@ def _openalex_lookup_doi(bare_doi: str) -> dict[str, Any] | None:
     Or None on any failure (network, 404, malformed). The article
     materialiser drops the proposal when this is None.
     """
+    if sources_service.current_source_mode() == "snapshot":
+        sources_service.record_source_gap("snapshot: OpenAlex DOI enrichment is unavailable")
+        return None
     mailto = os.environ.get("OPENALEX_MAILTO", "").strip()
     url = f"{_OPENALEX_BASE_URL}/works/doi:{bare_doi}"
     params = {"mailto": mailto} if mailto else None
@@ -735,7 +675,7 @@ def _materialize_person(
             "(no github handle nor ORCID identifier)"
         )
     if orcid:
-        person_id = f"https://orcid.org/{orcid}"
+        person_id = orcid
         id_source = "pulse:orcid"
     else:
         person_id = f"https://github.com/{github_handle}"
@@ -780,13 +720,13 @@ def _materialize_person(
                 # reconciliation.py around line 137); discovery-materialised
                 # persons never went through that stage so we mint one here.
                 "uuid": str(uuid4()),
-                "pulse:orcid": f"https://orcid.org/{orcid}" if orcid else None,
-                "pulse:githubUsername": github_handle,
+                "pulse:orcid": orcid,
+                "pulse:githubUsername": github_user_iri(github_handle),
             },
             "idSource": id_source,
             "schema:name": proposal.schema_name,
-            "pulse:githubUsername": github_handle,
-            "pulse:orcidIdentifier": f"https://orcid.org/{orcid}" if orcid else None,
+            "pulse:githubUsername": github_user_iri(github_handle),
+            "pulse:orcidIdentifier": orcid,
             "schema:email": proposal.schema_email or None,
             "_source": "hybrid_refiner",
             "_discovery_reason": proposal.reason[:240] if proposal.reason else "",
@@ -806,7 +746,7 @@ def _materialize_org(
             f"(confidence={proposal.confidence:.2f} < {DISCOVERY_CONFIDENCE_FLOOR})"
         )
     ror = _normalize_ror(proposal.pulse_ror)
-    gh_handle = _normalize_github_handle(proposal.pulse_githubOrganizationHandle)
+    gh_handle = github_org_iri(proposal.pulse_githubOrganizationHandle)
     if not ror and not gh_handle:
         return None, (
             f"discovery_refiner: dropped Org proposal {proposal.schema_name!r} "
@@ -821,7 +761,7 @@ def _materialize_org(
         org_id = ror
         id_source = "pulse:ror"
     else:
-        org_id = f"https://github.com/{gh_handle}"
+        org_id = gh_handle
         id_source = "pulse:githubOrganizationHandle"
     if org_id in existing_ids:
         return None, (
@@ -998,13 +938,13 @@ def _materialize_lab_org(
     under review with the ontology owner.
     """
 
-    handle = _normalize_github_handle(proposal.pulse_githubUsername)
+    handle = github_org_iri(proposal.pulse_githubUsername)
     if not handle:
         return None, (
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "
             "(no github handle)"
         )
-    org_id = f"https://github.com/{handle}"
+    org_id = handle
     if org_id in existing_org_ids:
         return None, (
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "
@@ -1082,103 +1022,24 @@ def _flatten_handle_concat(query: str) -> list[str]:
     return candidates
 
 
-def _query_communities_index(query: str) -> list[dict[str, Any]]:
-    """SQL lookup against the local `communities` DuckDB.
-
-    Matches an org name against `source_slug`, `title`, and
-    `description` (case-insensitive), preferring exact-slug hits.
-    Also strips a leading `@` so GitHub-handle-shaped queries work.
-    """
-
-    if not isinstance(query, str) or not query.strip():
+async def _query_source_records(
+    client: Any, operation: str, payload: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Read bounded source evidence without opening the source index locally."""
+    if client is None:
+        logger.warning(
+            "org_resolver: %s unavailable: sources service is not configured", operation,
+        )
         return []
-    try:
-        import duckdb  # noqa: PLC0415
-
-        from open_pulse_sources.index.zenodo_communities.paths import duckdb_path  # noqa: PLC0415
-    except Exception:  # noqa: BLE001
+    result = await client.operation(operation, payload)
+    if result.status != "ok":
+        logger.warning("org_resolver: %s unavailable: %s", operation, result.status)
         return []
-    db_path = duckdb_path()
-    if not db_path.exists():
+    records = result.data.get("records")
+    if not isinstance(records, list):
+        logger.warning("org_resolver: %s returned invalid records", operation)
         return []
-    q = query.strip().lstrip("@").strip()
-    try:
-        con = duckdb.connect(str(db_path), read_only=True)
-    except Exception:  # noqa: BLE001
-        return []
-    rows: list[dict[str, Any]] = []
-    try:
-        result = con.execute(
-            """
-            SELECT community_id, source_slug, parent_org, title, description, url
-            FROM communities
-            WHERE source_slug = ?
-               OR LOWER(source_slug) = LOWER(?)
-               OR title ILIKE ?
-               OR description ILIKE ?
-            ORDER BY
-                CASE WHEN source_slug = ? THEN 0 ELSE 1 END,
-                LENGTH(COALESCE(title, '')) ASC
-            LIMIT 5
-            """,
-            [q, q, f"%{q}%", f"%{q}%", q],
-        ).fetchall()
-        columns = [d[0] for d in con.description]
-        for row in result:
-            rows.append(dict(zip(columns, row, strict=False)))
-    except Exception:  # noqa: BLE001
-        return []
-    finally:
-        try:
-            con.close()
-        except Exception:  # noqa: BLE001
-            pass
-    return rows
-
-
-def _query_infoscience_acronym(db_path: str, query: str) -> list[dict[str, Any]]:
-    """Look up an Infoscience orgunit by acronym (exact match, then prefix).
-
-    Returns a list of `{org_uuid, name, acronym, parent_org_uuid, url}`
-    dicts. The lookup is intentionally narrow — only hits when the
-    query has the code-shape (uppercase / alphanumeric / no whitespace);
-    free-text names go through the live-API and federated branches.
-    """
-
-    import duckdb  # noqa: PLC0415
-
-    if not _looks_like_infoscience_code(query):
-        return []
-    rows: list[dict[str, Any]] = []
-    try:
-        con = duckdb.connect(db_path, read_only=True)
-    except Exception:  # noqa: BLE001
-        return []
-    try:
-        result = con.execute(
-            """
-            SELECT org_uuid, name, acronym, parent_org_uuid
-            FROM organizations
-            WHERE acronym = ?
-            LIMIT 5
-            """,
-            [query],
-        ).fetchall()
-        columns = [d[0] for d in con.description] if result else []
-        for row in result:
-            record = dict(zip(columns, row, strict=False))
-            record["url"] = (
-                f"https://infoscience.epfl.ch/entities/orgunit/{record['org_uuid']}"
-            )
-            rows.append(record)
-    except Exception:  # noqa: BLE001
-        return []
-    finally:
-        try:
-            con.close()
-        except Exception:  # noqa: BLE001
-            pass
-    return rows
+    return [record for record in records if isinstance(record, dict)]
 
 
 async def _gather_federated_evidence(
@@ -1223,53 +1084,34 @@ async def _gather_federated_evidence(
         return out
     normalized_query = query.strip()
 
-    # --- DuckDB direct (FAST + AUTHORITATIVE for codes) ----------------
+    # Source-owned exact lookups complement semantic search for opaque codes.
     async def _safe_duckdb_infoscience() -> None:
-        """SQL `WHERE acronym = ?` against the local Infoscience DuckDB.
-
-        After the ingest fix (parsers.py extracts `oairecerif.acronym`
-        into the `acronym` column) and the one-shot backfill, this
-        returns the exact orgunit for codes like `UPMWMATHIS` /
-        `UPAMATHIS` / `U13781` in ~1ms with zero noise — bypassing the
-        semantic-vector search's confusion on opaque acronyms.
-        Best signal in the whole aggregator for code-shaped queries.
-        """
-        try:
-
-            from open_pulse_sources.index.infoscience.paths import duckdb_path  # noqa: PLC0415
-        except Exception:  # noqa: BLE001
-            return
-        db_path = duckdb_path()
-        if not db_path.exists():
+        if not _looks_like_infoscience_code(normalized_query):
             return
         try:
             rows = await asyncio.wait_for(
-                asyncio.to_thread(
-                    _query_infoscience_acronym, str(db_path), normalized_query,
+                _query_source_records(
+                    getattr(providers, "sources", None), "infoscience-acronym",
+                    {"acronym": normalized_query, "limit": min(max_per_source, 5)},
                 ),
                 timeout=4.0,
             )
-        except Exception:  # noqa: BLE001
-            return
-        out["infoscience_duckdb_hits"] = rows[:max_per_source]
+            out["infoscience_duckdb_hits"] = rows[:max_per_source]
+        except Exception:  # noqa: BLE001 - optional evidence branch fails open
+            logger.warning("org_resolver: source acronym lookup unavailable")
 
-    # --- Communities DuckDB (lab / group registry) ---------------------
     async def _safe_communities() -> None:
-        """Search the local `communities` DuckDB.
-
-        Best signal when the dropped org is a GitHub-shaped lab handle
-        (`@AdaptiveMotorControlLab`) or a free-text lab name — the
-        index merges curated EPFL/ETHZ/CERN/CERN-openlab slugs plus
-        ~700 auto-discovered communities, all keyed by parent org.
-        """
         try:
             rows = await asyncio.wait_for(
-                asyncio.to_thread(_query_communities_index, normalized_query),
+                _query_source_records(
+                    getattr(providers, "sources", None), "zenodo-community",
+                    {"query": normalized_query.lstrip("@").strip(), "limit": min(max_per_source, 5)},
+                ),
                 timeout=4.0,
             )
-        except Exception:  # noqa: BLE001
-            return
-        out["communities_hits"] = rows[:max_per_source]
+            out["communities_hits"] = rows[:max_per_source]
+        except Exception:  # noqa: BLE001 - optional evidence branch fails open
+            logger.warning("org_resolver: source community lookup unavailable")
 
     # --- Direct calls (sync providers, run in threadpool) -------------
     async def _safe_infoscience() -> None:
@@ -1491,7 +1333,8 @@ def _apply_org_resolver_patch(
     # Pattern constraints:
     #   - schema:identifier  ⇒ must match `^https://ror\.org/[0-9a-z]{9}$`
     #     (NOT a github URL, NOT an infoscience URL).
-    #   - identifiers.pulse:infoscienceOrganizationIdentifier ⇒ bare UUID4.
+    #   - identifiers.pulse:infoscienceOrganizationIdentifier ⇒ orgunit URL.
+    # Accepted identifiers are normalized below, without renaming the entity.
     changed = False
     ror_pattern = re.compile(r"^https://ror\.org/[0-9a-z]{9}$")
     infoscience_uuid_pattern = re.compile(
@@ -1521,14 +1364,13 @@ def _apply_org_resolver_patch(
         raw = raw.split("/", maxsplit=1)[0].split("?", maxsplit=1)[0]
         if infoscience_uuid_pattern.match(raw):
             identifiers["pulse:infoscienceOrganizationIdentifier"] = raw
-            # Top-level mirror only if the schema has the property — it
-            # doesn't, so leave it off. `sh:or` is satisfied by the
-            # identifiers-block entry.
+            # The shared normalizer below supplies the orgunit URL and
+            # its top-level mirror required by the strict identity contract.
             changed = True
 
     if patch.pulse_githubOrganizationHandle:
-        handle = patch.pulse_githubOrganizationHandle.strip().lstrip("@")
-        if handle and " " not in handle:
+        handle = github_org_iri(patch.pulse_githubOrganizationHandle)
+        if handle:
             identifiers["pulse:githubOrganizationHandle"] = handle
             org["pulse:githubOrganizationHandle"] = handle
             changed = True
@@ -1552,6 +1394,7 @@ def _apply_org_resolver_patch(
         changed = True
 
     if changed:
+        normalize_organization_identifiers(org)
         org["_source"] = org.get("_source") or "org_resolver"
         org["_org_resolver_reason"] = (patch.reason or "")[:240]
         org["_org_resolver_confidence"] = patch.confidence
@@ -1612,7 +1455,9 @@ async def _run_org_resolver_pass(
     from git_metadata_extractor.agents.llm.agent_tools.snsf_grants import (  # noqa: PLC0415
         make_search_snsf_grants_tool,
     )
-    from git_metadata_extractor.providers.snsf_grants import SnsfGrantsProvider  # noqa: PLC0415
+    from git_metadata_extractor.providers.snsf_grants import (
+        SnsfGrantsProvider,  # noqa: PLC0415
+    )
 
     tools: list[Any] = []
     if getattr(providers, "ror_rag", None) is not None:
@@ -1623,7 +1468,9 @@ async def _run_org_resolver_pass(
         tools.append(make_epfl_graph_rag_search_tool(providers.epfl_graph_rag))
     if getattr(providers, "github", None) is not None:
         tools.append(make_github_organization_metadata_tool(providers.github))
-    tools.append(make_search_snsf_grants_tool(SnsfGrantsProvider()))
+    if getattr(providers, "sources", None) is not None:
+        tools.append(make_search_snsf_grants_tool(SnsfGrantsProvider(client=providers.sources)))
+        tools.extend(make_scholar_snapshot_tools(providers.sources))
 
     if not tools:
         return (
@@ -1816,12 +1663,10 @@ async def _run_rescue_pass(
     warnings: list[str] = []
     try:
         output = await refiner.run(refiner_input=refiner_input)
-    except LLMRuntimeError as exc:
-        warnings.append(f"rescue_refiner: skipped — {exc}")
-        return (warnings, stats)
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("rescue_refiner crashed")
-        warnings.append(f"rescue_refiner: skipped (unexpected error) — {exc}")
+    except Exception as exc:  # noqa: BLE001 -- optional enrichment boundary
+        stats["failed"] = 1
+        logger.exception("rescue_refiner failed")
+        warnings.append(f"rescue_refiner: failed ? {exc}")
         return (warnings, stats)
 
     DISCOVERY_FLOOR = 0.7  # noqa: N806 — local constant
@@ -1907,6 +1752,7 @@ async def _run_rescue_pass(
                 "_rescue_reason": decision.reason[:240] if decision.reason else "",
                 "_rescue_confidence": decision.confidence,
             }
+            normalize_organization_identifiers(org_stub)
             new_orgs.append(org_stub)
             org_ids.add(org_id)
 
@@ -2040,12 +1886,10 @@ async def _run_discovery_pass(
     warnings: list[str] = []
     try:
         proposal = await refiner.run(refiner_input=refiner_input)
-    except LLMRuntimeError as exc:
-        warnings.append(f"discovery_refiner: skipped — {exc}")
-        return (warnings, stats)
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("discovery_refiner crashed")
-        warnings.append(f"discovery_refiner: skipped (unexpected error) — {exc}")
+    except Exception as exc:  # noqa: BLE001 -- optional enrichment boundary
+        stats["failed"] = 1
+        logger.exception("discovery_refiner failed")
+        warnings.append(f"discovery_refiner: failed ? {exc}")
         return (warnings, stats)
 
     stats["proposed"] = (
@@ -2198,7 +2042,7 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
     *,
     repositories: list[dict[str, Any]],
     gathered_context: dict[str, Any] | None,
-) -> list[str]:
+) -> tuple[list[str], dict[str, int]]:
     """Run the LLM repo-signals refiner over every repository entity.
 
     Mutates each repository entity **in place** when mode is ``apply``:
@@ -2212,11 +2056,12 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
 
     In ``off`` mode the agent is never called.
 
-    Returns a list of human-readable warning/log strings.
+    Returns warning strings and completion/failure counters.
     """
+    stats = {"refined": 0, "skipped": 0, "failed": 0}
     mode = _repo_signals_agent_mode()
     if mode == "off" or not repositories:
-        return []
+        return [], stats
 
     # Extract the README from gathered_context (same path as _build_repo_context_summary).
     readme: str | None = None
@@ -2228,7 +2073,7 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
                 readme = readme_raw
 
     if not readme:
-        return []
+        return [], stats
 
     readme_excerpt = readme[:README_CONTEXT_MAX_CHARS]
     candidate_urls = extract_doc_candidate_urls(readme)
@@ -2253,16 +2098,19 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
         try:
             patch = await run_repo_signals(refiner_input)
         except Exception as exc:  # noqa: BLE001
+            stats["failed"] += 1
             warnings.append(
                 f"repo_signals: unexpected error for {handle!r} — {exc}; skipping",
             )
             continue
 
         if patch is None:
+            stats["failed"] += 1
             warnings.append(f"repo_signals: no patch returned for {handle!r}")
             continue
 
         if mode == "shadow":
+            stats["skipped"] += 1
             warnings.append(
                 f"repo_signals [shadow] {handle!r}: would set "
                 f"_documentation_urls={patch.documentation_urls!r} "
@@ -2270,6 +2118,7 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
             )
             continue
 
+        stats["refined"] += 1
         # apply mode — mutate the entity
         if patch.documentation_urls:
             # De-duped union: the agent's list is authoritative (it may have
@@ -2292,10 +2141,80 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
                 f"(LLM fallback) for {handle!r}",
             )
 
-    return warnings
+    return warnings, stats
 
 
-async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
+def _apply_refinement_results(routing, results, limits):
+    """Accept only permitted patches and preserve failures separately."""
+    warnings: list[str] = []
+    by_type: dict[str, dict[str, int]] = {
+        "organization": {"refined": 0, "skipped": 0, "failed": 0},
+        "repository": {"refined": 0, "skipped": 0, "failed": 0},
+        "person": {"refined": 0, "skipped": 0, "failed": 0},
+        "membership": {"refined": 0, "skipped": 0, "failed": 0},
+    }
+    for (type_label, whitelist), (entity, proposed_patch, run_warnings) in zip(
+        routing,
+        results,
+        strict=True,
+    ):
+        patch = proposed_patch
+        warnings.extend(run_warnings)
+        if run_warnings and not patch:
+            by_type[type_label]["failed"] += 1
+            continue
+        if type_label == "repository":
+            patch, gate_warnings = _gate_repo_type_patch(repository=entity, patch=patch)
+            warnings.extend(gate_warnings)
+        if not patch:
+            by_type[type_label]["skipped"] += 1
+            continue
+        if not limits.extended_enabled and type_label != "person":
+            patch = {key: value for key, value in patch.items() if not entity.get(key)}
+        changed, merge_warnings = _apply_patch(
+            entity=entity,
+            patch=patch,
+            whitelist=whitelist,
+            type_label=type_label,
+        )
+        warnings.extend(merge_warnings)
+        if changed:
+            by_type[type_label]["refined"] += 1
+        else:
+            by_type[type_label]["skipped"] += 1
+
+    return warnings, by_type
+
+
+def _select_refinement_entities(groups, limits):
+    selected = []
+    eligible_count = 0
+    remaining = limits.max_entities
+    for entities, fields in groups:
+        candidates = [entity for entity in entities if limits.extended_enabled or _needs_refinement(entity, fields)]
+        eligible_count += len(candidates)
+        selected.append(candidates[:remaining])
+        remaining -= len(selected[-1])
+    selection_warnings = []
+    if eligible_count > limits.max_entities:
+        selection_warnings.append(
+            f"refine_with_llm: entity limit {limits.max_entities}; "
+            f"{eligible_count - limits.max_entities} candidates retained without refinement",
+        )
+
+    return selected, selection_warnings
+
+
+def _needs_refinement(entity: dict[str, Any], fields: frozenset[str]) -> bool:
+    """Spend model calls on missing fields or a name still equal to its handle."""
+    if fields == PERSON_PATCHABLE_FIELDS:
+        name = str(entity.get("schema:name") or "").strip()
+        handle = _normalize_github_handle(entity.get("pulse:githubUsername") or entity.get("id"))
+        return not name or bool(handle and name.casefold() == handle.casefold())
+    return any(not entity.get(field) for field in fields)
+
+
+async def run_refine_with_llm_stage(  # noqa: PLR0913
     *,
     reconciled: ReconciledEntities,
     gathered_context: dict[str, Any] | None,
@@ -2307,17 +2226,61 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
     providers: Any | None = None,
     max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
 ) -> RefineWithLLMResult:
-    """Run the hybrid LLM refinement stage over reconciled entities.
+    """Apply bounded refinement atomically; a deadline retains the base graph."""
+    limits = HybridRefinementConfig.from_env()
+    working = reconciled.model_copy(deep=True)
+    try:
+        result = await asyncio.wait_for(
+            _run_refinement(
+                reconciled=working, gathered_context=gathered_context,
+                org_refiner=org_refiner, repo_refiner=repo_refiner,
+                person_refiner=person_refiner, membership_refiner=membership_refiner,
+                epfl_graph_provider=epfl_graph_provider, providers=providers,
+                max_concurrency=max_concurrency, limits=limits,
+            ),
+            timeout=limits.timeout_seconds,
+        )
+    except TimeoutError:
+        return RefineWithLLMResult(
+            reconciled=reconciled, failed_count=1,
+            warnings=[f"refine_with_llm: deadline exceeded ({limits.timeout_seconds:g}s); deterministic graph retained"],
+        )
+    for name in type(reconciled).model_fields:
+        setattr(reconciled, name, getattr(result.reconciled, name))
+    result.reconciled = reconciled
+    return result
 
-    Mutates ``reconciled`` in place — the caller receives the same instance back.
-    """
 
+async def _run_refinement(  # noqa: PLR0913
+    *,
+    reconciled: ReconciledEntities,
+    limits: HybridRefinementConfig,
+    gathered_context: dict[str, Any] | None,
+    org_refiner: OrganizationRefinerAgent | None = None,
+    repo_refiner: RepositoryRefinerAgent | None = None,
+    person_refiner: PersonRefinerAgent | None = None,
+    membership_refiner: MembershipRefinerAgent | None = None,
+    epfl_graph_provider: EpflGraphRagProvider | None = None,
+    providers: Any | None = None,
+    max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+) -> RefineWithLLMResult:
     organizations = reconciled.entities.get("organizations") or []
     repositories = reconciled.entities.get("repositories") or []
     persons = reconciled.entities.get("persons") or []
     memberships_with_role = [m for m in reconciled.memberships if m.get("org:role")]
 
     if not (organizations or repositories or persons or memberships_with_role):
+        return RefineWithLLMResult(reconciled=reconciled)
+
+    groups = [
+        (repositories, REPO_PATCHABLE_FIELDS),
+        (organizations, ORG_PATCHABLE_FIELDS),
+        (persons, PERSON_PATCHABLE_FIELDS),
+        (memberships_with_role, MEMBERSHIP_PATCHABLE_FIELDS),
+    ]
+    selected, selection_warnings = _select_refinement_entities(groups, limits)
+    repositories, organizations, persons, memberships_with_role = selected
+    if not any(selected) and not limits.extended_enabled:
         return RefineWithLLMResult(reconciled=reconciled)
 
     org_refiner = org_refiner or OrganizationRefinerAgent()
@@ -2327,7 +2290,7 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
 
     repo_context_summary = _build_repo_context_summary(gathered_context=gathered_context)
     raw_epfl_graph_hits = await _fetch_epfl_graph_hits(
-        provider=epfl_graph_provider,
+        provider=epfl_graph_provider if repositories else None,
         repo_context_summary=repo_context_summary,
     )
     min_score = _epfl_graph_min_score()
@@ -2352,10 +2315,11 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
         contributions=reconciled.contributions,
     )
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
+    refiner_tools = [neighbors_tool, *make_scholar_snapshot_tools(getattr(providers, "sources", None))]
 
     org_name_index = {
         org["id"]: org.get("schema:name", "")
-        for org in organizations
+        for org in reconciled.entities.get("organizations", [])
         if isinstance(org.get("id"), str)
     }
 
@@ -2363,138 +2327,50 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913, PLR0915
     tasks: list[Any] = []
     routing: list[tuple[str, frozenset[str]]] = []
 
-    for organization in organizations:
-        tasks.append(
-            _refine_org(
-                organization=organization,
-                refiner=org_refiner,
-                repo_context_summary=repo_context_summary,
-                neighbors_tool=neighbors_tool,
-                semaphore=semaphore,
-            ),
-        )
-        routing.append(("organization", ORG_PATCHABLE_FIELDS))
-
-    for repository in repositories:
-        tasks.append(
-            _refine_repo(
-                repository=repository,
-                refiner=repo_refiner,
-                repo_context_summary=repo_context_summary_for_repo,
-                neighbors_tool=neighbors_tool,
-                semaphore=semaphore,
-            ),
-        )
-        routing.append(("repository", REPO_PATCHABLE_FIELDS))
-
-    for person in persons:
-        tasks.append(
-            _refine_person(
-                person=person,
-                refiner=person_refiner,
-                repo_context_summary=repo_context_summary,
-                neighbors_tool=neighbors_tool,
-                semaphore=semaphore,
-            ),
-        )
-        routing.append(("person", PERSON_PATCHABLE_FIELDS))
-
+    for label, entities, refiner, input_type, fields, context in (
+        ("organization", organizations, org_refiner, OrganizationRefinerInput, ORG_PATCHABLE_FIELDS, repo_context_summary),
+        ("repository", repositories, repo_refiner, RepositoryRefinerInput, REPO_PATCHABLE_FIELDS, repo_context_summary_for_repo),
+        ("person", persons, person_refiner, PersonRefinerInput, PERSON_PATCHABLE_FIELDS, repo_context_summary),
+    ):
+        for entity in entities:
+            tasks.append(_refine_entity(
+                entity=entity, run_refiner=refiner.run, type_label=label,
+                refiner_input=input_type(entity=deepcopy(entity), repo_context_summary=context),
+                tools=refiner_tools, semaphore=semaphore,
+            ))
+            routing.append((label, fields))
     for membership in memberships_with_role:
-        tasks.append(
-            _refine_membership(
-                membership=membership,
-                refiner=membership_refiner,
-                organization_name=_resolve_org_name_for_membership(
-                    membership=membership,
-                    org_index=org_name_index,
+        tasks.append(_refine_entity(
+            entity=membership, run_refiner=membership_refiner.run, type_label="membership",
+            refiner_input=MembershipRefinerInput(
+                entity=deepcopy(membership), organization_name=_resolve_org_name_for_membership(
+                    membership=membership, org_index=org_name_index,
                 ),
-                semaphore=semaphore,
             ),
-        )
+            semaphore=semaphore,
+        ))
         routing.append(("membership", MEMBERSHIP_PATCHABLE_FIELDS))
 
     results = await asyncio.gather(*tasks, return_exceptions=False)
 
-    warnings: list[str] = []
-    by_type: dict[str, dict[str, int]] = {
-        "organization": {"refined": 0, "skipped": 0, "failed": 0},
-        "repository": {"refined": 0, "skipped": 0, "failed": 0},
-        "person": {"refined": 0, "skipped": 0, "failed": 0},
-        "membership": {"refined": 0, "skipped": 0, "failed": 0},
-    }
-    for (type_label, whitelist), (entity, patch, run_warnings) in zip(
-        routing,
-        results,
-        strict=True,
-    ):
-        warnings.extend(run_warnings)
-        if run_warnings and not patch:
-            by_type[type_label]["failed"] += 1
-            continue
-        if type_label == "repository":
-            patch, gate_warnings = _gate_repo_type_patch(repository=entity, patch=patch)
-            warnings.extend(gate_warnings)
-        if not patch:
-            by_type[type_label]["skipped"] += 1
-            continue
-        changed, merge_warnings = _apply_patch(
-            entity=entity,
-            patch=patch,
-            whitelist=whitelist,
-            type_label=type_label,
+    warnings, by_type = _apply_refinement_results(routing, results, limits)
+    warnings.extend(selection_warnings)
+
+    if limits.extended_enabled:
+        # Resolve before rescue so rescued memberships can reuse accepted orgs.
+        for name, run_pass, extra in (
+            ("org_resolver", _run_org_resolver_pass, {"providers": providers}),
+            ("rescue", _run_rescue_pass, {}),
+            ("discovery", _run_discovery_pass, {"repo_context_summary": repo_context_summary}),
+        ):
+            pass_warnings, by_type[name] = await run_pass(
+                reconciled=reconciled, gathered_context=gathered_context, **extra,
+            )
+            warnings.extend(pass_warnings)
+        pass_warnings, by_type["repo_signals"] = await _run_repo_signals_pass(
+            repositories=repositories, gathered_context=gathered_context,
         )
-        warnings.extend(merge_warnings)
-        if changed:
-            by_type[type_label]["refined"] += 1
-        else:
-            by_type[type_label]["skipped"] += 1
-
-    # Org resolver pass: anchor un-identified orgs by routing the LLM
-    # through ROR / Infoscience / EPFL Graph / GitHub. Runs BEFORE
-    # rescue so any newly anchored orgs (e.g. UPMWMATHIS → Infoscience
-    # id, @AdaptiveMotorControlLab → GitHub org metadata) can serve as
-    # valid Membership targets when rescue re-evaluates dropped pairs.
-    resolver_warnings, resolver_stats = await _run_org_resolver_pass(
-        reconciled=reconciled,
-        gathered_context=gathered_context,
-        providers=providers,
-    )
-    warnings.extend(resolver_warnings)
-    by_type["org_resolver"] = resolver_stats
-
-    # Rescue pass: ask the LLM to re-instate Memberships the
-    # deterministic filter dropped, when the README / CITATION.cff
-    # explicitly supports the person→org link. This is the "additive
-    # but targeted" counterpart to the open-ended discovery pass.
-    rescue_warnings, rescue_stats = await _run_rescue_pass(
-        reconciled=reconciled,
-        gathered_context=gathered_context,
-    )
-    warnings.extend(rescue_warnings)
-    by_type["rescue"] = rescue_stats
-
-    # Additive pass: ask the LLM what's MISSING from the graph relative
-    # to the README / CITATION.cff. Each proposal must clear the
-    # `DISCOVERY_CONFIDENCE_FLOOR`, carry a verifiable identifier, and
-    # avoid duplicating existing @ids. Materialised entities flow into
-    # the same `reconciled` container the per-entity refiners returned.
-    discovery_warnings, discovery_stats = await _run_discovery_pass(
-        reconciled=reconciled,
-        repo_context_summary=repo_context_summary,
-        gathered_context=gathered_context,
-    )
-    warnings.extend(discovery_warnings)
-    by_type["discovery"] = discovery_stats
-
-    # Repo-signals pass (Phase 2): LLM confirms/extends documentation URLs
-    # and provides a test-coverage fallback when the deterministic regex
-    # found nothing.  Env-gated by V2_REPO_SIGNALS_AGENT_MODE
-    # (apply / shadow / off); default is apply.
-    repo_signals_warnings = await _run_repo_signals_pass(
-        repositories=repositories,
-        gathered_context=gathered_context,
-    )
-    warnings.extend(repo_signals_warnings)
+        warnings.extend(pass_warnings)
 
     refined_count = sum(stats.get("refined", 0) for stats in by_type.values())
     skipped_count = sum(stats.get("skipped", 0) for stats in by_type.values())

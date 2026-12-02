@@ -23,6 +23,7 @@ import logging
 from pydantic import BaseModel, ConfigDict, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
+from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,8 @@ class RescueRefinerAgent:
         )
         try:
             llm_result = await asyncio.wait_for(
-                self._llm_runtime.run_json_prompt(
+                run_refiner_prompt(
+                    self._llm_runtime,
                     system_prompt=_SYSTEM_PROMPT,
                     user_prompt=user_prompt,
                     output_type=RescueRefinerOutput,

@@ -2,9 +2,61 @@
 
 All notable changes to this project will be documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output is aligned with **Open Pulse Ontology v2.1.2** (see `src/v2/schema/json/context/v2.0.jsonld`).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output follows the canonical shapes of the **Open Pulse Ontology** pinned in `vendor/open-pulse-ontology`, and its JSON-LD context is generated from them (`git_metadata_extractor/schema/generated/context.jsonld`).
 
 ## [Unreleased]
+
+## [4.0.0] — 2026-12-02
+
+The canonical-output release. `/v2/extract` returns the graph in the Open
+Pulse v3 canonical shapes, a request without `agent_runtime` runs the LLM-free
+`rule_based` runtime, and index retrieval runs in the
+[open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources) service
+over HTTP (requires `0.2.0`). The raw substrate layer, store-side unification
+with provenance and the `/v2/graph/*` endpoints are new and off by default.
+Consumers of `output` and operators: see
+[`docs/migration-v3-to-v4.md`](docs/migration-v3-to-v4.md).
+
+### Changed (breaking — output graph, default runtime, sources deployment)
+
+- **`/v2/extract` returns the graph in the Open Pulse v3 canonical shapes.**
+  A person's or organization's platform identity is now a profile node:
+  `pulse:hasProfile` → `pulse:PlatformProfile` (`pulse:platform` +
+  `pulse:platformUsername`) and `pulse:hasOrganizationProfile` →
+  `pulse:OrganizationProfile`, replacing the flat `pulse:githubUsername`.
+  Repositories carry `pulse:platform` and `pulse:repositoryHandle`
+  (`owner/name`), and `pulse:githubRepoStars` / `Forks` became
+  `pulse:repositoryStars` / `repositoryForks`. Identifiers are bare
+  (`pulse:orcidIdentifier` `0000-…`, `pulse:doi` `10.x/y`; `pulse:ror` stays a
+  URL), and an article's `schema:datePublished` moved to its `pulse:Deposit`.
+  Follower counts, biographies, locations, avatars and a person's homepage are
+  no longer in `output`; they belong to the raw layer (see the substrate under
+  Added). The `@context` is generated from the SHACL shapes of the ontology now
+  vendored in `vendor/open-pulse-ontology`. `V2_CANONICAL_OUTPUT_ENABLED=false`
+  restores the v2-shaped graph without a redeploy. Consumers: see
+  [`docs/migration-v3-to-v4.md`](docs/migration-v3-to-v4.md).
+  (`ec2b9ad`, `37df668`, `df89725`)
+- **The default runtime is `rule_based`, not `llm`.** A request without
+  `agent_runtime` no longer calls a model; set `V2_AGENT_RUNTIME_DEFAULT=llm`
+  for the old behaviour. `hybrid` is bounded: at most
+  `V2_HYBRID_MAX_ENTITIES=12` entities under a `V2_HYBRID_TIMEOUT_SECONDS=60`
+  stage deadline, extended passes off (`V2_HYBRID_EXTENDED_ENABLED=false`), and
+  refiner evidence capped by the `V2_REFINER_*` limits. A timeout returns the
+  unrefined graph and is not cached. (`45b982b`, `c8af28f`)
+- **Index retrieval runs in the open-pulse-sources service, over HTTP.** The
+  extractor no longer installs `open-pulse-sources`, nor faiss, numpy, pyalex,
+  duckdb, qdrant-client, huggingface_hub or graphai-client. Set
+  `SOURCES_API_URL` and `SOURCES_API_TOKEN` (`SOURCES_API_TIMEOUT_SECONDS`
+  optional). Missing or unreachable sources makes retrieval explicitly
+  unavailable; there is no in-process fallback. Deploy open-pulse-sources
+  `0.2.0`: `0.1.2` lacks the routes the extractor calls. The tested sources
+  commit is pinned in `config/services/sources.lock.json`, and in Compose the
+  extractor has its own `gme-api-data` volume while only sources mounts the
+  index volume.
+  (`5bd9ea6`, `c788f06`, `a5302ca`)
+- **No catch-all discipline.** A repository with no domain signal now carries
+  no `pulse:discipline` instead of `wd:Q428691` (computer engineering), which
+  77% of a 441-repository batch carried as their only discipline. (`83e7c0e`)
 
 ### Added
 
@@ -16,6 +68,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   what, the single-source version pin and its rules, the shared-volume writer
   problem, required deployment settings). Both were previously documented only
   in `AGENTS.md` — i.e. for agents, not for people.
+- **The substrate layer (opt-in, `V2_SUBSTRATE_ENABLED`).** `/v2/extract`
+  also returns `substrate`: the same extraction in the v3 raw shapes, one named
+  graph per platform slice of a run plus a meta graph. An entity two sources
+  described is split so each source's properties sit in its own slice, and each
+  slice names the source version it read (`prov:used` →
+  `pulse:SourceSnapshot`). `V2_SUBSTRATE_STORE_URL` posts each run's quads to
+  Oxigraph (new `gme-oxigraph` Compose service, not port-published);
+  `V2_SUBSTRATE_VALIDATE` reports raw-shape violations without refusing a
+  slice. (`585398e`, `5187d15`, `303628d`, `543f5c6`, `b83dc46`)
+- **Store-side unification and provenance.** `scripts/v2/unify.py <store>`
+  collapses the substrate into `urn:pulse:graph:canonical`. The new graph is
+  validated against the canonical shapes before the old one is replaced (exit
+  code 3 on refusal). Contested selections are recorded as RDF-star in
+  `urn:pulse:graph:prov`. Merge dispositions are declared in
+  `mapping/config/policies/merge.yaml`. (`b2e8596`, `0e65e71`)
+- **Read endpoints for the accumulated graph:** `GET /v2/graph/status`,
+  `/v2/graph/entity?iri=…` and `/v2/graph/provenance?subject=…`. They need the
+  bearer token, answer 503 without a store, and accept no SPARQL. `/v2/health`
+  reports the store. (`80f1183`, `53633ac`)
+- **`extraction_run` beside `output`:** each response describes its run as a
+  `pulse:ExtractionRun` with its `prov:SoftwareAgent`. (`ec2b9ad`)
+- **Optional run report.** `include_run_report=true` adds `run_report`: the
+  observed execution of both sequencers, retrieval links, field-change
+  summaries, validation results and model usage. A pipeline-cache hit gets a
+  fresh reuse report. (`b681c3a`)
+- **Scholarly snapshot mode.** `source_mode=direct|snapshot` per request
+  (`V2_SOURCE_MODE`, default `direct`) reads scholarly records from the
+  versioned Rete snapshots served by sources instead of live APIs. It never
+  falls back to live APIs, and the dataset identities it used go into the run
+  report and the substrate's provenance. LLM agents and hybrid refiners get
+  snapshot catalog tools. (`8c73a43`, `169b052`)
+- **Source-to-ontology mappings in YAML** under
+  `git_metadata_extractor/mapping/config/`, with typed policy files and
+  `python -m git_metadata_extractor.mapping --check`. (`55461aa`, `1aa07e1`)
+- **A sources-backed benchmark:** 20- and 100-repository corpora,
+  `python -m git_metadata_extractor.experiments benchmark` and
+  `scripts/v2/review_benchmark.py`. (`a6d3e89`, `74ff267`, `4ad6ad8`)
+- **Documentation and developer tooling:** a visual landing page with a
+  versioned reference site and field guide (`2aa17fd`, `6e3bf60`); an
+  interactive C4 architecture explorer in the docs, kept current by
+  `scripts/docs/architecture_explorer.py` (`947547b`, `ade5d83`); shared Claude
+  Code skills for dev and production instances, explainer pages, and commit
+  and release preparation (`6fab196`, `5572e87`, `4edab74`); a Nix devShell
+  (`00a634d`, `b5897cf`); LF line endings on every platform (`e03d5b4`).
 
 ### Changed
 
@@ -50,8 +146,62 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and removed the pipeline doc's pointer to `.internal/v2-pipeline-reference.md`
   — that directory is untracked, so the file is absent from a fresh clone.
 
+- **CI now runs the ontology-backed tests.** The `v2-ci-gates` job checked out
+  the repository without the `vendor/open-pulse-ontology` submodule and never
+  applied `ontology/patches/`, so 51 tests that read the vendored TTL — the
+  unifier's policy table, the validation-layer pairing, the raw projection, the
+  ontology reader — skipped silently in CI. The job now checks out submodules,
+  runs `scripts/v2/prepare_ontology.py` before any test, and checks the
+  committed `schema/generated/*` models against the TTL
+  (`generate_from_ontology.py --check`), which nothing checked before.
+- **Test-suite audit.** Tests that could not fail, duplicated another test, or
+  only kept dead code alive were removed or rewritten at the boundary that owns
+  the behaviour, and each rewrite was shown to fail under a targeted mutation.
+  The SPARQL route guard now walks the whole route table, including body and
+  sub-dependency parameters; a new test requires every route outside the open
+  list to run `verify_token`; the JSON-LD roundtrip gate pushes the strict
+  fixtures through the production `build_jsonld_output` instead of comparing
+  static files with each other. The `__` composite-id rule in the unifier,
+  `unify/runner.read_substrate`, and the documented post-LLM guards
+  (`force_server_uuid`, contribution author/target stamping, the membership date
+  swap, the placeholder-DOI drop) are tested for the first time.
+- **Tests no longer touch the developer's environment.** `tests/v2/conftest.py`
+  points `V2_PROVIDER_CACHE_PATH` at a per-test temporary file — tests used to
+  open, and prune expired rows from, the real `.cache/v2/providers.db` — and
+  drops a stale `GME_GITHUB_TOKEN` / `API_TOKEN` bootstrap and two env vars
+  nothing read. The health tests stub the GitHub rate-limit probe instead of
+  calling `api.github.com`. `tests/utils/test_github_token_pool.py`, which no
+  test command ran, moved to `tests/v2/`.
+- **The ontology submodule now pins `develop` with no local patches.** The
+  nine patches in `ontology/patches/` were upstreamed
+  (sdsc-ordes/open-pulse-ontology#27, merged with #25), so the submodule moved
+  from the unmerged PR head `290579d` to the merge commit `83074e9` on `develop`
+  and the patch files were deleted. The ontology content is byte-identical, so
+  the generated models did not change. `.gitmodules` records `branch = develop`
+  for `git submodule update --remote`.
+
 ### Fixed
 
+- **The image ships the v3 ontology shapes.** `tools/image/Dockerfile` copied
+  no part of `vendor/open-pulse-ontology`, so in a container
+  `canonical_shapes_available()` was false and the `shacl_gate` validated the
+  v3 canonical output against the v2.1.2 bundle: a rule-based extraction of
+  `octocat/Hello-World` reported 7 SHACL violations, 5 of them spurious
+  "Node … is closed", where it now reports none. Substrate validation was
+  unavailable for the same reason. The image now carries the pinned shapes with
+  `ontology/patches/` applied, normalised to LF so a Windows build matches CI;
+  the build fails without the submodule, both image workflows check it out,
+  and the paired-image smoke asserts the shapes are present.
+- **The image build no longer downloads `just`.** Nothing in the image runs it,
+  and its install script (just.systems) answered CI with HTTP 403, failing the
+  build. `curl` and `jq` stay for operators.
+- **A GitHub Release now carries its own version's notes.** The release
+  workflow passed `[VERSION]` to awk as a regular expression, where the brackets
+  make a character class. So a version without a CHANGELOG section silently
+  published an older version's notes, and a candidate such as `3.1.0rc1`
+  published the Unreleased section ("Unreleased" holds an `r`). The `## [VERSION]`
+  heading is now matched literally; a version without a section gets the
+  "No changelog entry found" placeholder, which now renders its line breaks.
 - **`test_promoted_strict_schemas` could not pass on a Windows checkout.** It
   byte-compares the three copies of each JSON Schema; without a line-ending
   rule, one copy checks out CRLF and another LF, so identical content compared
@@ -59,6 +209,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **The app version no longer drifts from `/v2/health`.** `app.py` hardcoded
   the version string while `/v2/health` reads installed package metadata; both
   now read the metadata, so a bump in `pyproject.toml` propagates to one place.
+- **The LLM repository agent never received the GitHub RAG search tool.**
+  `get_provider_set` resolved the GitHub RAG provider but left `github_rag` out
+  of the `ProviderSet` it returned, so `providers.github_rag` was always `None`
+  and `search_github_rag` was never attached. It is passed through now, and a
+  table-driven test covers every provider field so the next omission fails.
+- **An explicitly disabled auto-ingest flag can no longer be overridden by its
+  deprecated alias.** `V2_GITHUB_REPOS_RAG_AUTO_INGEST=false` together with the
+  old `V2_GITHUB_RAG_AUTO_INGEST=true` used to enable auto-ingest; the canonical
+  name now decides whenever it is set.
+- **Enrichment keeps what it observed and invents nothing.** Explicit
+  primary-paper references in CFF, BibTeX or README files survive as
+  `schema:citation` IRIs. Memberships survive reconciliation. A partial or
+  unavailable contributor lookup is reported as such, not as an empty list.
+  Software authors come only from explicit `aut` roles with valid ORCIDs in a
+  DESCRIPTION file. Infoscience requests are paced, their failures propagate
+  instead of caching empty results, and an AWS WAF challenge fails with a
+  diagnostic and a cooldown. (`f6d8df7`, `1d2a0bd`, `8560d2f`, `10f7f2d`)
+- **A local Firefox no longer opens** when `SELENIUM_REMOTE_URL` is unset.
+  (`e92bdbd`)
+- **Synthesized Person stubs carry canonical GitHub profile URLs.** (`dc26707`)
+- **CI is green again.** The route-table guards (auth on every route, no SPARQL
+  parameter, no `/v1`) now resolve the lazily included routers of FastAPI 0.141,
+  which they had silently stopped seeing. The cross-repository contract job
+  installs again now that sources accepts the extractor's `rdflib==6.3.2`.
+
+### Removed
+
+- **Dead code whose only callers were tests:** `V2Config.validate_preflight`
+  and `MISSING_GME_GITHUB_TOKEN_ERROR`; `OxigraphStore.graph_triple_count`
+  (which also put an IRI into SPARQL without `iri_term`) and `summarise`;
+  `pipeline.runner.timing_summary` and `total_seconds`;
+  `unify.records_from_nodes`; `providers.get_provider`; the `to_dict` methods
+  of the execution-plan and context-bundle models and
+  `AgentGroup.parallelizable`; the never-registered `generate_uuid_v4` agent
+  tools; the `agents.rule_based` package re-exports; the unwired SNSF
+  `fetch` / `facets` provider methods and tool factories (recoverable from
+  `39e559a`); `canonicalization/ethz.py`, `gitlab.py` and `snsf.py` — copies of
+  `open_pulse_sources` helpers left behind by the repo split — and Infoscience's
+  `parse_infoscience_iri` / `infoscience_iri_sql`; six unreferenced `STAGE_*`
+  constants; the `DisciplineV2.COMPUTER_SCIENCE` alias;
+  `RateLimiter.get_remaining`.
+- **The HuggingFace-papers auto-ingest hook and `V2_HF_PAPERS_RAG_AUTO_INGEST`.**
+  The hook could never fire: `classify_github_url` rejects every huggingface.co
+  URL before it runs.
+- **The `just test-offline` recipe**, which ran three test files that no longer
+  exist.
 
 ## [3.0.0] — 2026-07-29
 

@@ -1,0 +1,2104 @@
+{
+  "cases": [
+    {
+      "id": "sdsc-ordes--gimie",
+      "source_url": "https://github.com/sdsc-ordes/gimie",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/sdsc-ordes/gimie",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/sdsc-ordes/gimie",
+          "predicate": "schema:name",
+          "value": "gimie"
+        },
+        {
+          "subject": "https://github.com/sdsc-ordes/gimie",
+          "predicate": "pulse:repositoryHandle",
+          "value": "sdsc-ordes/gimie"
+        }
+      ]
+    },
+    {
+      "id": "imaging-plaza--git-metadata-extractor",
+      "source_url": "https://github.com/Imaging-Plaza/git-metadata-extractor",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/Imaging-Plaza/git-metadata-extractor",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/Imaging-Plaza/git-metadata-extractor",
+          "predicate": "schema:name",
+          "value": "git-metadata-extractor"
+        },
+        {
+          "subject": "https://github.com/Imaging-Plaza/git-metadata-extractor",
+          "predicate": "pulse:repositoryHandle",
+          "value": "Imaging-Plaza/git-metadata-extractor"
+        }
+      ]
+    },
+    {
+      "id": "epfl-lcsb--etfl",
+      "source_url": "https://github.com/EPFL-LCSB/etfl",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/EPFL-LCSB/etfl",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/EPFL-LCSB/etfl",
+          "predicate": "schema:name",
+          "value": "etfl"
+        },
+        {
+          "subject": "https://github.com/EPFL-LCSB/etfl",
+          "predicate": "pulse:repositoryHandle",
+          "value": "EPFL-LCSB/etfl"
+        }
+      ]
+    },
+    {
+      "id": "bluebrain--snap",
+      "source_url": "https://github.com/BlueBrain/snap",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/BlueBrain/snap",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/BlueBrain/snap",
+          "predicate": "schema:name",
+          "value": "snap"
+        },
+        {
+          "subject": "https://github.com/BlueBrain/snap",
+          "predicate": "pulse:repositoryHandle",
+          "value": "BlueBrain/snap"
+        }
+      ]
+    },
+    {
+      "id": "ethz-asl--kalibr",
+      "source_url": "https://github.com/ethz-asl/kalibr",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/ethz-asl/kalibr",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/ethz-asl/kalibr",
+          "predicate": "schema:name",
+          "value": "kalibr"
+        },
+        {
+          "subject": "https://github.com/ethz-asl/kalibr",
+          "predicate": "pulse:repositoryHandle",
+          "value": "ethz-asl/kalibr"
+        }
+      ]
+    },
+    {
+      "id": "ethz-adrl--control-toolbox",
+      "source_url": "https://github.com/ethz-adrl/control-toolbox",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/ethz-adrl/control-toolbox",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/ethz-adrl/control-toolbox",
+          "predicate": "schema:name",
+          "value": "control-toolbox"
+        },
+        {
+          "subject": "https://github.com/ethz-adrl/control-toolbox",
+          "predicate": "pulse:repositoryHandle",
+          "value": "ethz-adrl/control-toolbox"
+        }
+      ]
+    },
+    {
+      "id": "swissdatasciencecenter--renku",
+      "source_url": "https://github.com/SwissDataScienceCenter/renku",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/SwissDataScienceCenter/renku",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/SwissDataScienceCenter/renku",
+          "predicate": "schema:name",
+          "value": "renku"
+        },
+        {
+          "subject": "https://github.com/SwissDataScienceCenter/renku",
+          "predicate": "pulse:repositoryHandle",
+          "value": "SwissDataScienceCenter/renku"
+        }
+      ]
+    },
+    {
+      "id": "martibosch--lausanne-heat-islands",
+      "source_url": "https://github.com/martibosch/lausanne-heat-islands",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/martibosch/lausanne-heat-islands",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/martibosch/lausanne-heat-islands",
+          "predicate": "schema:name",
+          "value": "lausanne-heat-islands"
+        },
+        {
+          "subject": "https://github.com/martibosch/lausanne-heat-islands",
+          "predicate": "pulse:repositoryHandle",
+          "value": "martibosch/lausanne-heat-islands"
+        }
+      ]
+    },
+    {
+      "id": "epfl-lara--inox",
+      "source_url": "https://github.com/epfl-lara/inox",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/epfl-lara/inox",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/epfl-lara/inox",
+          "predicate": "schema:name",
+          "value": "inox"
+        },
+        {
+          "subject": "https://github.com/epfl-lara/inox",
+          "predicate": "pulse:repositoryHandle",
+          "value": "epfl-lara/inox"
+        }
+      ]
+    },
+    {
+      "id": "lab-cosmo--pet-mad",
+      "source_url": "https://github.com/lab-cosmo/pet-mad",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/lab-cosmo/pet-mad",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/lab-cosmo/pet-mad",
+          "predicate": "schema:name",
+          "value": "pet-mad"
+        },
+        {
+          "subject": "https://github.com/lab-cosmo/pet-mad",
+          "predicate": "pulse:repositoryHandle",
+          "value": "lab-cosmo/pet-mad"
+        }
+      ]
+    },
+    {
+      "id": "astropy--astropy",
+      "source_url": "https://github.com/astropy/astropy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/astropy/astropy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/astropy/astropy",
+          "predicate": "schema:name",
+          "value": "astropy"
+        },
+        {
+          "subject": "https://github.com/astropy/astropy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "astropy/astropy"
+        }
+      ]
+    },
+    {
+      "id": "scipy--scipy",
+      "source_url": "https://github.com/scipy/scipy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/scipy/scipy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/scipy/scipy",
+          "predicate": "schema:name",
+          "value": "scipy"
+        },
+        {
+          "subject": "https://github.com/scipy/scipy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "scipy/scipy"
+        }
+      ]
+    },
+    {
+      "id": "antsx--ants",
+      "source_url": "https://github.com/ANTsX/ANTs",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/ANTsX/ANTs",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/ANTsX/ANTs",
+          "predicate": "schema:name",
+          "value": "ANTs"
+        },
+        {
+          "subject": "https://github.com/ANTsX/ANTs",
+          "predicate": "pulse:repositoryHandle",
+          "value": "ANTsX/ANTs"
+        }
+      ]
+    },
+    {
+      "id": "cbfinn--maml",
+      "source_url": "https://github.com/cbfinn/maml",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cbfinn/maml",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cbfinn/maml",
+          "predicate": "schema:name",
+          "value": "maml"
+        },
+        {
+          "subject": "https://github.com/cbfinn/maml",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cbfinn/maml"
+        }
+      ]
+    },
+    {
+      "id": "cheng-zhao--fcfc",
+      "source_url": "https://github.com/cheng-zhao/FCFC",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cheng-zhao/FCFC",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cheng-zhao/FCFC",
+          "predicate": "schema:name",
+          "value": "FCFC"
+        },
+        {
+          "subject": "https://github.com/cheng-zhao/FCFC",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cheng-zhao/FCFC"
+        }
+      ]
+    },
+    {
+      "id": "madler--zlib",
+      "source_url": "https://github.com/madler/zlib",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/madler/zlib",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/madler/zlib",
+          "predicate": "schema:name",
+          "value": "zlib"
+        },
+        {
+          "subject": "https://github.com/madler/zlib",
+          "predicate": "pulse:repositoryHandle",
+          "value": "madler/zlib"
+        }
+      ]
+    },
+    {
+      "id": "jqlang--jq",
+      "source_url": "https://github.com/jqlang/jq",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/jqlang/jq",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/jqlang/jq",
+          "predicate": "schema:name",
+          "value": "jq"
+        },
+        {
+          "subject": "https://github.com/jqlang/jq",
+          "predicate": "pulse:repositoryHandle",
+          "value": "jqlang/jq"
+        }
+      ]
+    },
+    {
+      "id": "torvalds--linux",
+      "source_url": "https://github.com/torvalds/linux",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/torvalds/linux",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/torvalds/linux",
+          "predicate": "schema:name",
+          "value": "linux"
+        },
+        {
+          "subject": "https://github.com/torvalds/linux",
+          "predicate": "pulse:repositoryHandle",
+          "value": "torvalds/linux"
+        }
+      ]
+    },
+    {
+      "id": "octocat--hello-world",
+      "source_url": "https://github.com/octocat/Hello-World",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/octocat/Hello-World",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/octocat/Hello-World",
+          "predicate": "schema:name",
+          "value": "Hello-World"
+        },
+        {
+          "subject": "https://github.com/octocat/Hello-World",
+          "predicate": "pulse:repositoryHandle",
+          "value": "octocat/Hello-World"
+        }
+      ]
+    },
+    {
+      "id": "google--brotli",
+      "source_url": "https://github.com/google/brotli",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/google/brotli",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/google/brotli",
+          "predicate": "schema:name",
+          "value": "brotli"
+        },
+        {
+          "subject": "https://github.com/google/brotli",
+          "predicate": "pulse:repositoryHandle",
+          "value": "google/brotli"
+        }
+      ]
+    },
+    {
+      "id": "numpy--numpy",
+      "source_url": "https://github.com/numpy/numpy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/numpy/numpy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/numpy/numpy",
+          "predicate": "schema:name",
+          "value": "numpy"
+        },
+        {
+          "subject": "https://github.com/numpy/numpy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "numpy/numpy"
+        }
+      ]
+    },
+    {
+      "id": "pandas-dev--pandas",
+      "source_url": "https://github.com/pandas-dev/pandas",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/pandas-dev/pandas",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/pandas-dev/pandas",
+          "predicate": "schema:name",
+          "value": "pandas"
+        },
+        {
+          "subject": "https://github.com/pandas-dev/pandas",
+          "predicate": "pulse:repositoryHandle",
+          "value": "pandas-dev/pandas"
+        }
+      ]
+    },
+    {
+      "id": "sympy--sympy",
+      "source_url": "https://github.com/sympy/sympy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/sympy/sympy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/sympy/sympy",
+          "predicate": "schema:name",
+          "value": "sympy"
+        },
+        {
+          "subject": "https://github.com/sympy/sympy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "sympy/sympy"
+        }
+      ]
+    },
+    {
+      "id": "scikit-learn--scikit-learn",
+      "source_url": "https://github.com/scikit-learn/scikit-learn",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/scikit-learn/scikit-learn",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/scikit-learn/scikit-learn",
+          "predicate": "schema:name",
+          "value": "scikit-learn"
+        },
+        {
+          "subject": "https://github.com/scikit-learn/scikit-learn",
+          "predicate": "pulse:repositoryHandle",
+          "value": "scikit-learn/scikit-learn"
+        }
+      ]
+    },
+    {
+      "id": "statsmodels--statsmodels",
+      "source_url": "https://github.com/statsmodels/statsmodels",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/statsmodels/statsmodels",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/statsmodels/statsmodels",
+          "predicate": "schema:name",
+          "value": "statsmodels"
+        },
+        {
+          "subject": "https://github.com/statsmodels/statsmodels",
+          "predicate": "pulse:repositoryHandle",
+          "value": "statsmodels/statsmodels"
+        }
+      ]
+    },
+    {
+      "id": "julialang--julia",
+      "source_url": "https://github.com/JuliaLang/julia",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/JuliaLang/julia",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/JuliaLang/julia",
+          "predicate": "schema:name",
+          "value": "julia"
+        },
+        {
+          "subject": "https://github.com/JuliaLang/julia",
+          "predicate": "pulse:repositoryHandle",
+          "value": "JuliaLang/julia"
+        }
+      ]
+    },
+    {
+      "id": "juliastats--distributions.jl",
+      "source_url": "https://github.com/JuliaStats/Distributions.jl",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/JuliaStats/Distributions.jl",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/JuliaStats/Distributions.jl",
+          "predicate": "schema:name",
+          "value": "Distributions.jl"
+        },
+        {
+          "subject": "https://github.com/JuliaStats/Distributions.jl",
+          "predicate": "pulse:repositoryHandle",
+          "value": "JuliaStats/Distributions.jl"
+        }
+      ]
+    },
+    {
+      "id": "sciml--differentialequations.jl",
+      "source_url": "https://github.com/SciML/DifferentialEquations.jl",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/SciML/DifferentialEquations.jl",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/SciML/DifferentialEquations.jl",
+          "predicate": "schema:name",
+          "value": "DifferentialEquations.jl"
+        },
+        {
+          "subject": "https://github.com/SciML/DifferentialEquations.jl",
+          "predicate": "pulse:repositoryHandle",
+          "value": "SciML/DifferentialEquations.jl"
+        }
+      ]
+    },
+    {
+      "id": "stan-dev--stan",
+      "source_url": "https://github.com/stan-dev/stan",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/stan-dev/stan",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/stan-dev/stan",
+          "predicate": "schema:name",
+          "value": "stan"
+        },
+        {
+          "subject": "https://github.com/stan-dev/stan",
+          "predicate": "pulse:repositoryHandle",
+          "value": "stan-dev/stan"
+        }
+      ]
+    },
+    {
+      "id": "cran--lme4",
+      "source_url": "https://github.com/cran/lme4",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cran/lme4",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cran/lme4",
+          "predicate": "schema:name",
+          "value": "lme4"
+        },
+        {
+          "subject": "https://github.com/cran/lme4",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cran/lme4"
+        }
+      ]
+    },
+    {
+      "id": "astropy--photutils",
+      "source_url": "https://github.com/astropy/photutils",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/astropy/photutils",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/astropy/photutils",
+          "predicate": "schema:name",
+          "value": "photutils"
+        },
+        {
+          "subject": "https://github.com/astropy/photutils",
+          "predicate": "pulse:repositoryHandle",
+          "value": "astropy/photutils"
+        }
+      ]
+    },
+    {
+      "id": "sunpy--sunpy",
+      "source_url": "https://github.com/sunpy/sunpy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/sunpy/sunpy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/sunpy/sunpy",
+          "predicate": "schema:name",
+          "value": "sunpy"
+        },
+        {
+          "subject": "https://github.com/sunpy/sunpy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "sunpy/sunpy"
+        }
+      ]
+    },
+    {
+      "id": "yt-project--yt",
+      "source_url": "https://github.com/yt-project/yt",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/yt-project/yt",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/yt-project/yt",
+          "predicate": "schema:name",
+          "value": "yt"
+        },
+        {
+          "subject": "https://github.com/yt-project/yt",
+          "predicate": "pulse:repositoryHandle",
+          "value": "yt-project/yt"
+        }
+      ]
+    },
+    {
+      "id": "gammapy--gammapy",
+      "source_url": "https://github.com/gammapy/gammapy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/gammapy/gammapy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/gammapy/gammapy",
+          "predicate": "schema:name",
+          "value": "gammapy"
+        },
+        {
+          "subject": "https://github.com/gammapy/gammapy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "gammapy/gammapy"
+        }
+      ]
+    },
+    {
+      "id": "cmbant--camb",
+      "source_url": "https://github.com/cmbant/CAMB",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cmbant/CAMB",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cmbant/CAMB",
+          "predicate": "schema:name",
+          "value": "CAMB"
+        },
+        {
+          "subject": "https://github.com/cmbant/CAMB",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cmbant/CAMB"
+        }
+      ]
+    },
+    {
+      "id": "cmbant--cosmomc",
+      "source_url": "https://github.com/cmbant/CosmoMC",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cmbant/CosmoMC",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cmbant/CosmoMC",
+          "predicate": "schema:name",
+          "value": "CosmoMC"
+        },
+        {
+          "subject": "https://github.com/cmbant/CosmoMC",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cmbant/CosmoMC"
+        }
+      ]
+    },
+    {
+      "id": "healpy--healpy",
+      "source_url": "https://github.com/healpy/healpy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/healpy/healpy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/healpy/healpy",
+          "predicate": "schema:name",
+          "value": "healpy"
+        },
+        {
+          "subject": "https://github.com/healpy/healpy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "healpy/healpy"
+        }
+      ]
+    },
+    {
+      "id": "dfm--emcee",
+      "source_url": "https://github.com/dfm/emcee",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/dfm/emcee",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/dfm/emcee",
+          "predicate": "schema:name",
+          "value": "emcee"
+        },
+        {
+          "subject": "https://github.com/dfm/emcee",
+          "predicate": "pulse:repositoryHandle",
+          "value": "dfm/emcee"
+        }
+      ]
+    },
+    {
+      "id": "dfm--corner.py",
+      "source_url": "https://github.com/dfm/corner.py",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/dfm/corner.py",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/dfm/corner.py",
+          "predicate": "schema:name",
+          "value": "corner.py"
+        },
+        {
+          "subject": "https://github.com/dfm/corner.py",
+          "predicate": "pulse:repositoryHandle",
+          "value": "dfm/corner.py"
+        }
+      ]
+    },
+    {
+      "id": "gwastro--pycbc",
+      "source_url": "https://github.com/gwastro/pycbc",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/gwastro/pycbc",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/gwastro/pycbc",
+          "predicate": "schema:name",
+          "value": "pycbc"
+        },
+        {
+          "subject": "https://github.com/gwastro/pycbc",
+          "predicate": "pulse:repositoryHandle",
+          "value": "gwastro/pycbc"
+        }
+      ]
+    },
+    {
+      "id": "biopython--biopython",
+      "source_url": "https://github.com/biopython/biopython",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/biopython/biopython",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/biopython/biopython",
+          "predicate": "schema:name",
+          "value": "biopython"
+        },
+        {
+          "subject": "https://github.com/biopython/biopython",
+          "predicate": "pulse:repositoryHandle",
+          "value": "biopython/biopython"
+        }
+      ]
+    },
+    {
+      "id": "scverse--scanpy",
+      "source_url": "https://github.com/scverse/scanpy",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/scverse/scanpy",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/scverse/scanpy",
+          "predicate": "schema:name",
+          "value": "scanpy"
+        },
+        {
+          "subject": "https://github.com/scverse/scanpy",
+          "predicate": "pulse:repositoryHandle",
+          "value": "scverse/scanpy"
+        }
+      ]
+    },
+    {
+      "id": "satijalab--seurat",
+      "source_url": "https://github.com/satijalab/seurat",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/satijalab/seurat",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/satijalab/seurat",
+          "predicate": "schema:name",
+          "value": "seurat"
+        },
+        {
+          "subject": "https://github.com/satijalab/seurat",
+          "predicate": "pulse:repositoryHandle",
+          "value": "satijalab/seurat"
+        }
+      ]
+    },
+    {
+      "id": "theislab--scvelo",
+      "source_url": "https://github.com/theislab/scvelo",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/theislab/scvelo",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/theislab/scvelo",
+          "predicate": "schema:name",
+          "value": "scvelo"
+        },
+        {
+          "subject": "https://github.com/theislab/scvelo",
+          "predicate": "pulse:repositoryHandle",
+          "value": "theislab/scvelo"
+        }
+      ]
+    },
+    {
+      "id": "lh3--bwa",
+      "source_url": "https://github.com/lh3/bwa",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/lh3/bwa",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/lh3/bwa",
+          "predicate": "schema:name",
+          "value": "bwa"
+        },
+        {
+          "subject": "https://github.com/lh3/bwa",
+          "predicate": "pulse:repositoryHandle",
+          "value": "lh3/bwa"
+        }
+      ]
+    },
+    {
+      "id": "lh3--minimap2",
+      "source_url": "https://github.com/lh3/minimap2",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/lh3/minimap2",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/lh3/minimap2",
+          "predicate": "schema:name",
+          "value": "minimap2"
+        },
+        {
+          "subject": "https://github.com/lh3/minimap2",
+          "predicate": "pulse:repositoryHandle",
+          "value": "lh3/minimap2"
+        }
+      ]
+    },
+    {
+      "id": "samtools--samtools",
+      "source_url": "https://github.com/samtools/samtools",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/samtools/samtools",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/samtools/samtools",
+          "predicate": "schema:name",
+          "value": "samtools"
+        },
+        {
+          "subject": "https://github.com/samtools/samtools",
+          "predicate": "pulse:repositoryHandle",
+          "value": "samtools/samtools"
+        }
+      ]
+    },
+    {
+      "id": "broadinstitute--gatk",
+      "source_url": "https://github.com/broadinstitute/gatk",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/broadinstitute/gatk",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/broadinstitute/gatk",
+          "predicate": "schema:name",
+          "value": "gatk"
+        },
+        {
+          "subject": "https://github.com/broadinstitute/gatk",
+          "predicate": "pulse:repositoryHandle",
+          "value": "broadinstitute/gatk"
+        }
+      ]
+    },
+    {
+      "id": "nextflow-io--nextflow",
+      "source_url": "https://github.com/nextflow-io/nextflow",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/nextflow-io/nextflow",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/nextflow-io/nextflow",
+          "predicate": "schema:name",
+          "value": "nextflow"
+        },
+        {
+          "subject": "https://github.com/nextflow-io/nextflow",
+          "predicate": "pulse:repositoryHandle",
+          "value": "nextflow-io/nextflow"
+        }
+      ]
+    },
+    {
+      "id": "snakemake--snakemake",
+      "source_url": "https://github.com/snakemake/snakemake",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/snakemake/snakemake",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/snakemake/snakemake",
+          "predicate": "schema:name",
+          "value": "snakemake"
+        },
+        {
+          "subject": "https://github.com/snakemake/snakemake",
+          "predicate": "pulse:repositoryHandle",
+          "value": "snakemake/snakemake"
+        }
+      ]
+    },
+    {
+      "id": "pydata--xarray",
+      "source_url": "https://github.com/pydata/xarray",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/pydata/xarray",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/pydata/xarray",
+          "predicate": "schema:name",
+          "value": "xarray"
+        },
+        {
+          "subject": "https://github.com/pydata/xarray",
+          "predicate": "pulse:repositoryHandle",
+          "value": "pydata/xarray"
+        }
+      ]
+    },
+    {
+      "id": "geopandas--geopandas",
+      "source_url": "https://github.com/geopandas/geopandas",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/geopandas/geopandas",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/geopandas/geopandas",
+          "predicate": "schema:name",
+          "value": "geopandas"
+        },
+        {
+          "subject": "https://github.com/geopandas/geopandas",
+          "predicate": "pulse:repositoryHandle",
+          "value": "geopandas/geopandas"
+        }
+      ]
+    },
+    {
+      "id": "osgeo--gdal",
+      "source_url": "https://github.com/OSGeo/gdal",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/OSGeo/gdal",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/OSGeo/gdal",
+          "predicate": "schema:name",
+          "value": "gdal"
+        },
+        {
+          "subject": "https://github.com/OSGeo/gdal",
+          "predicate": "pulse:repositoryHandle",
+          "value": "OSGeo/gdal"
+        }
+      ]
+    },
+    {
+      "id": "qgis--qgis",
+      "source_url": "https://github.com/qgis/QGIS",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/qgis/QGIS",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/qgis/QGIS",
+          "predicate": "schema:name",
+          "value": "QGIS"
+        },
+        {
+          "subject": "https://github.com/qgis/QGIS",
+          "predicate": "pulse:repositoryHandle",
+          "value": "qgis/QGIS"
+        }
+      ]
+    },
+    {
+      "id": "wrf-model--wrf",
+      "source_url": "https://github.com/wrf-model/WRF",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/wrf-model/WRF",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/wrf-model/WRF",
+          "predicate": "schema:name",
+          "value": "WRF"
+        },
+        {
+          "subject": "https://github.com/wrf-model/WRF",
+          "predicate": "pulse:repositoryHandle",
+          "value": "wrf-model/WRF"
+        }
+      ]
+    },
+    {
+      "id": "unidata--netcdf-c",
+      "source_url": "https://github.com/Unidata/netcdf-c",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/Unidata/netcdf-c",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/Unidata/netcdf-c",
+          "predicate": "schema:name",
+          "value": "netcdf-c"
+        },
+        {
+          "subject": "https://github.com/Unidata/netcdf-c",
+          "predicate": "pulse:repositoryHandle",
+          "value": "Unidata/netcdf-c"
+        }
+      ]
+    },
+    {
+      "id": "ncar--cesm",
+      "source_url": "https://github.com/NCAR/CESM",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/NCAR/CESM",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/NCAR/CESM",
+          "predicate": "schema:name",
+          "value": "CESM"
+        },
+        {
+          "subject": "https://github.com/NCAR/CESM",
+          "predicate": "pulse:repositoryHandle",
+          "value": "NCAR/CESM"
+        }
+      ]
+    },
+    {
+      "id": "esmvalgroup--esmvaltool",
+      "source_url": "https://github.com/ESMValGroup/ESMValTool",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/ESMValGroup/ESMValTool",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/ESMValGroup/ESMValTool",
+          "predicate": "schema:name",
+          "value": "ESMValTool"
+        },
+        {
+          "subject": "https://github.com/ESMValGroup/ESMValTool",
+          "predicate": "pulse:repositoryHandle",
+          "value": "ESMValGroup/ESMValTool"
+        }
+      ]
+    },
+    {
+      "id": "pyproj4--pyproj",
+      "source_url": "https://github.com/pyproj4/pyproj",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/pyproj4/pyproj",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/pyproj4/pyproj",
+          "predicate": "schema:name",
+          "value": "pyproj"
+        },
+        {
+          "subject": "https://github.com/pyproj4/pyproj",
+          "predicate": "pulse:repositoryHandle",
+          "value": "pyproj4/pyproj"
+        }
+      ]
+    },
+    {
+      "id": "clima--oceananigans.jl",
+      "source_url": "https://github.com/CliMA/Oceananigans.jl",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/CliMA/Oceananigans.jl",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/CliMA/Oceananigans.jl",
+          "predicate": "schema:name",
+          "value": "Oceananigans.jl"
+        },
+        {
+          "subject": "https://github.com/CliMA/Oceananigans.jl",
+          "predicate": "pulse:repositoryHandle",
+          "value": "CliMA/Oceananigans.jl"
+        }
+      ]
+    },
+    {
+      "id": "lammps--lammps",
+      "source_url": "https://github.com/lammps/lammps",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/lammps/lammps",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/lammps/lammps",
+          "predicate": "schema:name",
+          "value": "lammps"
+        },
+        {
+          "subject": "https://github.com/lammps/lammps",
+          "predicate": "pulse:repositoryHandle",
+          "value": "lammps/lammps"
+        }
+      ]
+    },
+    {
+      "id": "gromacs--gromacs",
+      "source_url": "https://github.com/gromacs/gromacs",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/gromacs/gromacs",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/gromacs/gromacs",
+          "predicate": "schema:name",
+          "value": "gromacs"
+        },
+        {
+          "subject": "https://github.com/gromacs/gromacs",
+          "predicate": "pulse:repositoryHandle",
+          "value": "gromacs/gromacs"
+        }
+      ]
+    },
+    {
+      "id": "cp2k--cp2k",
+      "source_url": "https://github.com/cp2k/cp2k",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cp2k/cp2k",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cp2k/cp2k",
+          "predicate": "schema:name",
+          "value": "cp2k"
+        },
+        {
+          "subject": "https://github.com/cp2k/cp2k",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cp2k/cp2k"
+        }
+      ]
+    },
+    {
+      "id": "qef--q-e",
+      "source_url": "https://github.com/QEF/q-e",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/QEF/q-e",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/QEF/q-e",
+          "predicate": "schema:name",
+          "value": "q-e"
+        },
+        {
+          "subject": "https://github.com/QEF/q-e",
+          "predicate": "pulse:repositoryHandle",
+          "value": "QEF/q-e"
+        }
+      ]
+    },
+    {
+      "id": "deepmodeling--deepmd-kit",
+      "source_url": "https://github.com/deepmodeling/deepmd-kit",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/deepmodeling/deepmd-kit",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/deepmodeling/deepmd-kit",
+          "predicate": "schema:name",
+          "value": "deepmd-kit"
+        },
+        {
+          "subject": "https://github.com/deepmodeling/deepmd-kit",
+          "predicate": "pulse:repositoryHandle",
+          "value": "deepmodeling/deepmd-kit"
+        }
+      ]
+    },
+    {
+      "id": "materialsproject--pymatgen",
+      "source_url": "https://github.com/materialsproject/pymatgen",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/materialsproject/pymatgen",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/materialsproject/pymatgen",
+          "predicate": "schema:name",
+          "value": "pymatgen"
+        },
+        {
+          "subject": "https://github.com/materialsproject/pymatgen",
+          "predicate": "pulse:repositoryHandle",
+          "value": "materialsproject/pymatgen"
+        }
+      ]
+    },
+    {
+      "id": "rdkit--rdkit",
+      "source_url": "https://github.com/rdkit/rdkit",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/rdkit/rdkit",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/rdkit/rdkit",
+          "predicate": "schema:name",
+          "value": "rdkit"
+        },
+        {
+          "subject": "https://github.com/rdkit/rdkit",
+          "predicate": "pulse:repositoryHandle",
+          "value": "rdkit/rdkit"
+        }
+      ]
+    },
+    {
+      "id": "psi4--psi4",
+      "source_url": "https://github.com/psi4/psi4",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/psi4/psi4",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/psi4/psi4",
+          "predicate": "schema:name",
+          "value": "psi4"
+        },
+        {
+          "subject": "https://github.com/psi4/psi4",
+          "predicate": "pulse:repositoryHandle",
+          "value": "psi4/psi4"
+        }
+      ]
+    },
+    {
+      "id": "openmm--openmm",
+      "source_url": "https://github.com/openmm/openmm",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/openmm/openmm",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/openmm/openmm",
+          "predicate": "schema:name",
+          "value": "openmm"
+        },
+        {
+          "subject": "https://github.com/openmm/openmm",
+          "predicate": "pulse:repositoryHandle",
+          "value": "openmm/openmm"
+        }
+      ]
+    },
+    {
+      "id": "dealii--dealii",
+      "source_url": "https://github.com/dealii/dealii",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/dealii/dealii",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/dealii/dealii",
+          "predicate": "schema:name",
+          "value": "dealii"
+        },
+        {
+          "subject": "https://github.com/dealii/dealii",
+          "predicate": "pulse:repositoryHandle",
+          "value": "dealii/dealii"
+        }
+      ]
+    },
+    {
+      "id": "nipy--nibabel",
+      "source_url": "https://github.com/nipy/nibabel",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/nipy/nibabel",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/nipy/nibabel",
+          "predicate": "schema:name",
+          "value": "nibabel"
+        },
+        {
+          "subject": "https://github.com/nipy/nibabel",
+          "predicate": "pulse:repositoryHandle",
+          "value": "nipy/nibabel"
+        }
+      ]
+    },
+    {
+      "id": "mne-tools--mne-python",
+      "source_url": "https://github.com/mne-tools/mne-python",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/mne-tools/mne-python",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/mne-tools/mne-python",
+          "predicate": "schema:name",
+          "value": "mne-python"
+        },
+        {
+          "subject": "https://github.com/mne-tools/mne-python",
+          "predicate": "pulse:repositoryHandle",
+          "value": "mne-tools/mne-python"
+        }
+      ]
+    },
+    {
+      "id": "nilearn--nilearn",
+      "source_url": "https://github.com/nilearn/nilearn",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/nilearn/nilearn",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/nilearn/nilearn",
+          "predicate": "schema:name",
+          "value": "nilearn"
+        },
+        {
+          "subject": "https://github.com/nilearn/nilearn",
+          "predicate": "pulse:repositoryHandle",
+          "value": "nilearn/nilearn"
+        }
+      ]
+    },
+    {
+      "id": "bids-standard--bids-specification",
+      "source_url": "https://github.com/bids-standard/bids-specification",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/bids-standard/bids-specification",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/bids-standard/bids-specification",
+          "predicate": "schema:name",
+          "value": "bids-specification"
+        },
+        {
+          "subject": "https://github.com/bids-standard/bids-specification",
+          "predicate": "pulse:repositoryHandle",
+          "value": "bids-standard/bids-specification"
+        }
+      ]
+    },
+    {
+      "id": "mic-dkfz--nnunet",
+      "source_url": "https://github.com/MIC-DKFZ/nnUNet",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/MIC-DKFZ/nnUNet",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/MIC-DKFZ/nnUNet",
+          "predicate": "schema:name",
+          "value": "nnUNet"
+        },
+        {
+          "subject": "https://github.com/MIC-DKFZ/nnUNet",
+          "predicate": "pulse:repositoryHandle",
+          "value": "MIC-DKFZ/nnUNet"
+        }
+      ]
+    },
+    {
+      "id": "deeplabcut--deeplabcut",
+      "source_url": "https://github.com/DeepLabCut/DeepLabCut",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/DeepLabCut/DeepLabCut",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/DeepLabCut/DeepLabCut",
+          "predicate": "schema:name",
+          "value": "DeepLabCut"
+        },
+        {
+          "subject": "https://github.com/DeepLabCut/DeepLabCut",
+          "predicate": "pulse:repositoryHandle",
+          "value": "DeepLabCut/DeepLabCut"
+        }
+      ]
+    },
+    {
+      "id": "scikit-image--scikit-image",
+      "source_url": "https://github.com/scikit-image/scikit-image",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/scikit-image/scikit-image",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/scikit-image/scikit-image",
+          "predicate": "schema:name",
+          "value": "scikit-image"
+        },
+        {
+          "subject": "https://github.com/scikit-image/scikit-image",
+          "predicate": "pulse:repositoryHandle",
+          "value": "scikit-image/scikit-image"
+        }
+      ]
+    },
+    {
+      "id": "napari--napari",
+      "source_url": "https://github.com/napari/napari",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/napari/napari",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/napari/napari",
+          "predicate": "schema:name",
+          "value": "napari"
+        },
+        {
+          "subject": "https://github.com/napari/napari",
+          "predicate": "pulse:repositoryHandle",
+          "value": "napari/napari"
+        }
+      ]
+    },
+    {
+      "id": "facebookresearch--detectron2",
+      "source_url": "https://github.com/facebookresearch/detectron2",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/facebookresearch/detectron2",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/facebookresearch/detectron2",
+          "predicate": "schema:name",
+          "value": "detectron2"
+        },
+        {
+          "subject": "https://github.com/facebookresearch/detectron2",
+          "predicate": "pulse:repositoryHandle",
+          "value": "facebookresearch/detectron2"
+        }
+      ]
+    },
+    {
+      "id": "bvlc--caffe",
+      "source_url": "https://github.com/BVLC/caffe",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/BVLC/caffe",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/BVLC/caffe",
+          "predicate": "schema:name",
+          "value": "caffe"
+        },
+        {
+          "subject": "https://github.com/BVLC/caffe",
+          "predicate": "pulse:repositoryHandle",
+          "value": "BVLC/caffe"
+        }
+      ]
+    },
+    {
+      "id": "burntsushi--ripgrep",
+      "source_url": "https://github.com/BurntSushi/ripgrep",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/BurntSushi/ripgrep",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/BurntSushi/ripgrep",
+          "predicate": "schema:name",
+          "value": "ripgrep"
+        },
+        {
+          "subject": "https://github.com/BurntSushi/ripgrep",
+          "predicate": "pulse:repositoryHandle",
+          "value": "BurntSushi/ripgrep"
+        }
+      ]
+    },
+    {
+      "id": "sharkdp--fd",
+      "source_url": "https://github.com/sharkdp/fd",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/sharkdp/fd",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/sharkdp/fd",
+          "predicate": "schema:name",
+          "value": "fd"
+        },
+        {
+          "subject": "https://github.com/sharkdp/fd",
+          "predicate": "pulse:repositoryHandle",
+          "value": "sharkdp/fd"
+        }
+      ]
+    },
+    {
+      "id": "junegunn--fzf",
+      "source_url": "https://github.com/junegunn/fzf",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/junegunn/fzf",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/junegunn/fzf",
+          "predicate": "schema:name",
+          "value": "fzf"
+        },
+        {
+          "subject": "https://github.com/junegunn/fzf",
+          "predicate": "pulse:repositoryHandle",
+          "value": "junegunn/fzf"
+        }
+      ]
+    },
+    {
+      "id": "jgm--pandoc",
+      "source_url": "https://github.com/jgm/pandoc",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/jgm/pandoc",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/jgm/pandoc",
+          "predicate": "schema:name",
+          "value": "pandoc"
+        },
+        {
+          "subject": "https://github.com/jgm/pandoc",
+          "predicate": "pulse:repositoryHandle",
+          "value": "jgm/pandoc"
+        }
+      ]
+    },
+    {
+      "id": "neovim--neovim",
+      "source_url": "https://github.com/neovim/neovim",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/neovim/neovim",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/neovim/neovim",
+          "predicate": "schema:name",
+          "value": "neovim"
+        },
+        {
+          "subject": "https://github.com/neovim/neovim",
+          "predicate": "pulse:repositoryHandle",
+          "value": "neovim/neovim"
+        }
+      ]
+    },
+    {
+      "id": "nushell--nushell",
+      "source_url": "https://github.com/nushell/nushell",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/nushell/nushell",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/nushell/nushell",
+          "predicate": "schema:name",
+          "value": "nushell"
+        },
+        {
+          "subject": "https://github.com/nushell/nushell",
+          "predicate": "pulse:repositoryHandle",
+          "value": "nushell/nushell"
+        }
+      ]
+    },
+    {
+      "id": "vim--vim",
+      "source_url": "https://github.com/vim/vim",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/vim/vim",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/vim/vim",
+          "predicate": "schema:name",
+          "value": "vim"
+        },
+        {
+          "subject": "https://github.com/vim/vim",
+          "predicate": "pulse:repositoryHandle",
+          "value": "vim/vim"
+        }
+      ]
+    },
+    {
+      "id": "cli--cli",
+      "source_url": "https://github.com/cli/cli",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/cli/cli",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/cli/cli",
+          "predicate": "schema:name",
+          "value": "cli"
+        },
+        {
+          "subject": "https://github.com/cli/cli",
+          "predicate": "pulse:repositoryHandle",
+          "value": "cli/cli"
+        }
+      ]
+    },
+    {
+      "id": "hashicorp--terraform",
+      "source_url": "https://github.com/hashicorp/terraform",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/hashicorp/terraform",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/hashicorp/terraform",
+          "predicate": "schema:name",
+          "value": "terraform"
+        },
+        {
+          "subject": "https://github.com/hashicorp/terraform",
+          "predicate": "pulse:repositoryHandle",
+          "value": "hashicorp/terraform"
+        }
+      ]
+    },
+    {
+      "id": "apache--arrow",
+      "source_url": "https://github.com/apache/arrow",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/apache/arrow",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/apache/arrow",
+          "predicate": "schema:name",
+          "value": "arrow"
+        },
+        {
+          "subject": "https://github.com/apache/arrow",
+          "predicate": "pulse:repositoryHandle",
+          "value": "apache/arrow"
+        }
+      ]
+    },
+    {
+      "id": "tensorflow--tensorflow",
+      "source_url": "https://github.com/tensorflow/tensorflow",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/tensorflow/tensorflow",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/tensorflow/tensorflow",
+          "predicate": "schema:name",
+          "value": "tensorflow"
+        },
+        {
+          "subject": "https://github.com/tensorflow/tensorflow",
+          "predicate": "pulse:repositoryHandle",
+          "value": "tensorflow/tensorflow"
+        }
+      ]
+    },
+    {
+      "id": "pytorch--pytorch",
+      "source_url": "https://github.com/pytorch/pytorch",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/pytorch/pytorch",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/pytorch/pytorch",
+          "predicate": "schema:name",
+          "value": "pytorch"
+        },
+        {
+          "subject": "https://github.com/pytorch/pytorch",
+          "predicate": "pulse:repositoryHandle",
+          "value": "pytorch/pytorch"
+        }
+      ]
+    },
+    {
+      "id": "huggingface--transformers",
+      "source_url": "https://github.com/huggingface/transformers",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/huggingface/transformers",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/huggingface/transformers",
+          "predicate": "schema:name",
+          "value": "transformers"
+        },
+        {
+          "subject": "https://github.com/huggingface/transformers",
+          "predicate": "pulse:repositoryHandle",
+          "value": "huggingface/transformers"
+        }
+      ]
+    },
+    {
+      "id": "react--react",
+      "source_url": "https://github.com/react/react",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/react/react",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/react/react",
+          "predicate": "schema:name",
+          "value": "react"
+        },
+        {
+          "subject": "https://github.com/react/react",
+          "predicate": "pulse:repositoryHandle",
+          "value": "react/react"
+        }
+      ]
+    },
+    {
+      "id": "microsoft--vscode",
+      "source_url": "https://github.com/microsoft/vscode",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/microsoft/vscode",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/microsoft/vscode",
+          "predicate": "schema:name",
+          "value": "vscode"
+        },
+        {
+          "subject": "https://github.com/microsoft/vscode",
+          "predicate": "pulse:repositoryHandle",
+          "value": "microsoft/vscode"
+        }
+      ]
+    },
+    {
+      "id": "rust-lang--rust",
+      "source_url": "https://github.com/rust-lang/rust",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/rust-lang/rust",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/rust-lang/rust",
+          "predicate": "schema:name",
+          "value": "rust"
+        },
+        {
+          "subject": "https://github.com/rust-lang/rust",
+          "predicate": "pulse:repositoryHandle",
+          "value": "rust-lang/rust"
+        }
+      ]
+    },
+    {
+      "id": "golang--go",
+      "source_url": "https://github.com/golang/go",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/golang/go",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/golang/go",
+          "predicate": "schema:name",
+          "value": "go"
+        },
+        {
+          "subject": "https://github.com/golang/go",
+          "predicate": "pulse:repositoryHandle",
+          "value": "golang/go"
+        }
+      ]
+    },
+    {
+      "id": "ghc--ghc",
+      "source_url": "https://github.com/ghc/ghc",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/ghc/ghc",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/ghc/ghc",
+          "predicate": "schema:name",
+          "value": "ghc"
+        },
+        {
+          "subject": "https://github.com/ghc/ghc",
+          "predicate": "pulse:repositoryHandle",
+          "value": "ghc/ghc"
+        }
+      ]
+    },
+    {
+      "id": "elixir-lang--elixir",
+      "source_url": "https://github.com/elixir-lang/elixir",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/elixir-lang/elixir",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/elixir-lang/elixir",
+          "predicate": "schema:name",
+          "value": "elixir"
+        },
+        {
+          "subject": "https://github.com/elixir-lang/elixir",
+          "predicate": "pulse:repositoryHandle",
+          "value": "elixir-lang/elixir"
+        }
+      ]
+    },
+    {
+      "id": "juliadiff--forwarddiff.jl",
+      "source_url": "https://github.com/JuliaDiff/ForwardDiff.jl",
+      "expected_facts": [
+        {
+          "subject": "https://github.com/JuliaDiff/ForwardDiff.jl",
+          "predicate": "@type",
+          "value": "schema:SoftwareSourceCode"
+        },
+        {
+          "subject": "https://github.com/JuliaDiff/ForwardDiff.jl",
+          "predicate": "schema:name",
+          "value": "ForwardDiff.jl"
+        },
+        {
+          "subject": "https://github.com/JuliaDiff/ForwardDiff.jl",
+          "predicate": "pulse:repositoryHandle",
+          "value": "JuliaDiff/ForwardDiff.jl"
+        }
+      ]
+    }
+  ]
+}

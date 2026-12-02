@@ -74,6 +74,17 @@ def orcid_iri(value: str | None) -> str | None:
     return _ORCID_BASE_URI + bare
 
 
+def valid_orcid_checksum(bare: str) -> bool:
+    """Validate the ISO 7064 MOD 11-2 check digit on a bare ORCID."""
+    if not ORCID_BARE_RE.fullmatch(bare):
+        return False
+    digits = bare.replace("-", "")
+    total = 0
+    for digit in digits[:-1]:
+        total = (total + int(digit)) * 2
+    return "0123456789X"[(12 - total % 11) % 11] == digits[-1]
+
+
 def parse_orcid(value: str | None) -> str | None:
     """Inverse of ``orcid_iri`` — returns the bare ``0000-…`` form, or
     ``None`` on unparseable input. Useful for catalog backends whose
@@ -85,4 +96,4 @@ def parse_orcid(value: str | None) -> str | None:
     return iri[len(_ORCID_BASE_URI):]
 
 
-__all__ = ["ORCID_BARE_RE", "orcid_iri", "parse_orcid"]
+__all__ = ["ORCID_BARE_RE", "orcid_iri", "parse_orcid", "valid_orcid_checksum"]
