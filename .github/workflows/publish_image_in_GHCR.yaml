@@ -52,13 +52,17 @@ jobs:
         run: |
           VERSION="${{ steps.project_version.outputs.version }}"
 
-          # Extract the section for this version from CHANGELOG.md
-          # This awk script finds the section between [VERSION] and the next [VERSION] or end of file
-          CHANGELOG_SECTION=$(awk -v version="[$VERSION]" '
+          # Extract the section for this version from CHANGELOG.md: from the line
+          # starting "## [VERSION]" to the next "## [" heading or the end of the file.
+          # The heading is matched literally. As a regex, "[VERSION]" is a character
+          # class, so any heading holding one of its characters would match.
+          # scripts/dev/prepare_release.py previews the result, and
+          # tests/dev/test_prepare_release.py runs this program against that preview.
+          CHANGELOG_SECTION=$(awk -v heading="## [$VERSION]" '
             BEGIN { found=0; content="" }
             $0 ~ "^## \\[" {
               if (found) exit
-              if ($0 ~ version) {
+              if (index($0, heading) == 1) {
                 found=1
                 content = $0 "\n"
                 next
@@ -70,7 +74,7 @@ jobs:
 
           # If no section found, use a default message
           if [ -z "$CHANGELOG_SECTION" ]; then
-            CHANGELOG_SECTION="## Release v${VERSION}\n\nNo changelog entry found for this version."
+            CHANGELOG_SECTION=$(printf '## Release v%s\n\nNo changelog entry found for this version.' "$VERSION")
           fi
 
           # Save to file and output

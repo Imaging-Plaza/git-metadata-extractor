@@ -86,6 +86,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **A GitHub Release now carries its own version's notes.** The release
+  workflow passed `[VERSION]` to awk as a regular expression, where the brackets
+  make a character class. So a version without a CHANGELOG section silently
+  published an older version's notes, and a candidate such as `3.1.0rc1`
+  published the Unreleased section ("Unreleased" holds an `r`). The `## [VERSION]`
+  heading is now matched literally; a version without a section gets the
+  "No changelog entry found" placeholder, which now renders its line breaks.
 - **`test_promoted_strict_schemas` could not pass on a Windows checkout.** It
   byte-compares the three copies of each JSON Schema; without a line-ending
   rule, one copy checks out CRLF and another LF, so identical content compared

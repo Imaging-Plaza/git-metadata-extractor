@@ -72,8 +72,9 @@ work without Claude.
   images and creates the `v<version>` release and tag from that version's
   CHANGELOG section. A merge to `main` without a bump overwrites the published
   version's image. The workflow-created tag starts no docs build: run
-  `just docs-deploy-release <version>`. `prepare_release.py` emulates the
-  workflow's notes extraction, which matches headings by character class.
+  `just docs-deploy-release <version>`. The notes are the literal
+  `## [<version>]` section; `prepare_release.py notes` previews them, and a
+  `tests/dev` test runs the workflow's awk program against that preview.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.
   Data pages contain personal data from public sources: never commit or
   publish them without the owner's agreement.

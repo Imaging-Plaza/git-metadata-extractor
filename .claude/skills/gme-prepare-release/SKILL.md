@@ -35,12 +35,12 @@ section 7.
     `just docs-deploy-release <version>` afterwards.
   - Don't push `v*` tags by hand. Releases are tagged on the `develop` → `main`
     merge commit, which is what the workflow tags.
-- **CI reads the notes with an awk regex.** The bracketed version becomes a
-  character class, so the first `## [` heading containing any of the version's
-  characters wins. A missing section silently reuses an older one, and a
-  pre-release (`r`/`c` are in "Unreleased") gets the Unreleased section. The
-  helper's `check` and `notes` emulate this exactly and block when the
-  published body would be wrong.
+- **CI takes the notes from the `## [VERSION]` section.** The workflow's awk
+  program matches that heading literally, up to the next `## [` heading. With
+  no such section it publishes a "No changelog entry found" placeholder. The
+  helper's `notes` prints exactly that body, and a test in
+  `tests/dev/test_prepare_release.py` runs the workflow's own awk program
+  against it.
 
 ## 1. Status
 
@@ -61,7 +61,8 @@ do.
   `/v2/extract` graph-shape change (the graph is the contract).
 - **minor**: new capability, nothing broken.
 - **patch**: fixes and documentation only.
-- **`X.Y.ZrcN`**: a candidate. See *Known issues* before choosing one.
+- **`X.Y.ZrcN`**: a candidate. It gets its own CHANGELOG section, but see
+  *Known issues*: CI publishes it like a final release.
 
 ## 3. Complete the CHANGELOG
 
@@ -91,7 +92,6 @@ PY scripts/dev/prepare_release.py check VERSION
 |---|---|
 | uncommitted paths | The release commit holds `pyproject.toml`, `uv.lock`, `CHANGELOG.md` and docs only. Commit other work separately (`gme-prepare-commit`) or leave it out. |
 | tag exists / not after | Pick another version. Never reuse or move a tag. |
-| CI would publish a different section | The GitHub Release body would be wrong. See *Known issues*; don't "fix" it by reordering released sections. |
 | sources lock not stable | A stable release pairs with a stable sources version (`docs/cross-repo-contract.md`, release order). The sources release comes first, in its own repository. Then update `config/services/sources.lock.json` deliberately and run `just sources-check`. Never edit the lock just to pass. |
 | locked sources commit on no remote branch | Publish it first; CI fetches that exact commit. |
 
@@ -139,8 +139,8 @@ Unreleased section. Then:
   then update only mentions of the GME release, not ontology or sources
   versions or historical notes.
 - **Preview.** Run `PY scripts/dev/prepare_release.py notes`. It prints
-  exactly what the GitHub Release will say, and exits non-zero if CI would
-  pick a different section.
+  exactly what the GitHub Release will say, and exits non-zero when the
+  version has no section, which would publish the placeholder.
 
 ## 6. Commit
 
@@ -180,11 +180,11 @@ BLOCK the user hasn't accepted.
 
 ## Known issues (as of 2026-12-02)
 
-- **The release-notes extraction.** In `publish_image_in_GHCR.yaml`, a
-  pre-release can't get its own notes, and a version without a section
-  silently gets an older one. A literal match fixes both:
-  `awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 …'` in place of the
-  `$0 ~ version` test. It's a CI change, so propose it rather than making it
-  unasked. Until then, correct a pre-release's body by hand after publication.
+- **Candidates are published as final releases.** `publish_image_in_GHCR.yaml`
+  tags every version's image `latest` as well, and creates the GitHub Release
+  without marking it as a pre-release, so an `rc` becomes the latest release.
+  Say so before the user picks a candidate. The fix is a CI change (skip
+  `latest` and set `prerelease` when the version is a pre-release), so propose
+  it rather than making it unasked.
 - **The CHANGELOG header (line 5) is stale.** It still names "Open Pulse
   Ontology v2.1.2" and `src/v2/...`. Offer the fix during step 3.

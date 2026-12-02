@@ -206,28 +206,15 @@ def rotate(changelog: str, version: str, date: str) -> str:
 
 
 def ci_release_notes(changelog: str, version: str) -> str | None:
-    """The GitHub Release body publish_image_in_GHCR.yaml extracts, emulated.
+    """The GitHub Release body publish_image_in_GHCR.yaml extracts, or None.
 
-    Its awk passes `[VERSION]` as a regular expression, and the brackets make a
-    character class: the first `## [` heading holding any of the version's
-    characters wins. A version without a section therefore gets an older
-    version's notes instead of the "No changelog entry found" fallback, and a
-    pre-release (`r` and `c` occur in "Unreleased") gets the Unreleased section.
+    Its awk program takes the first line starting with `## [VERSION]`, matched
+    literally, up to the next `## [` heading: the section `section` returns.
+    With no such line CI publishes a "No changelog entry found" fallback, None
+    here. `tests/dev/test_prepare_release.py` runs the workflow's own program
+    against this function, so the two cannot drift apart unnoticed.
     """
-    pattern = re.compile("[" + version + "]")
-    content: list[str] = []
-    found = False
-    for line in changelog.replace("\r\n", "\n").split("\n"):
-        if line.startswith("## ["):
-            if found:
-                break
-            if pattern.search(line):
-                found = True
-                content.append(line)
-                continue
-        if found:
-            content.append(line)
-    return "\n".join(content).strip() or None
+    return section(changelog, f"## [{version}]")
 
 
 def changelog_findings(
@@ -235,13 +222,11 @@ def changelog_findings(
     version: str,
     *,
     bumped: bool,
-    date: str,
 ) -> list[tuple[str, str]]:
     """Whether the CHANGELOG can carry VERSION, before or after `bump`."""
     findings: list[tuple[str, str]] = []
     unreleased = entries(section(changelog, UNRELEASED))
     if bumped:
-        planned = changelog
         released = entries(section(changelog, f"## [{version}]"))
         if not released:
             findings.append(("BLOCK", f"no entries under `## [{version}]`"))
@@ -249,8 +234,10 @@ def changelog_findings(
             findings.append(
                 (
                     "WARN",
-                    f"{sum(unreleased.values())} entries still under Unreleased "
-                    "are not part of this release",
+                    (
+                        f"{sum(unreleased.values())} entries still under Unreleased "
+                        "are not part of this release"
+                    ),
                 ),
             )
     else:
@@ -261,18 +248,6 @@ def changelog_findings(
             )
         if not unreleased:
             findings.append(("BLOCK", "nothing under `## [Unreleased]` to release"))
-        planned = rotate(changelog, version, date)
-    intended = section(planned, f"## [{version}]")
-    published = ci_release_notes(planned, version)
-    if intended and published != intended:
-        first = (published or "the fallback text").split("\n", 1)[0]
-        findings.append(
-            (
-                "BLOCK",
-                f"CI would publish a different section as the release notes ({first!r}); "
-                "see ci_release_notes in scripts/dev/prepare_release.py",
-            ),
-        )
     if not findings:
         counts = ", ".join(f"{n} {name}" for name, n in released.items())
         findings.append(("PASS", f"CHANGELOG carries {version}: {counts}"))
@@ -288,8 +263,10 @@ def sources_findings(version: str, sources_version: str) -> list[tuple[str, str]
         return [
             (
                 "BLOCK",
-                f"sources lock is at {sources_version}: a stable release pairs with a "
-                "stable sources version (cross-repo-contract.md, release order step 2)",
+                (
+                    f"sources lock is at {sources_version}: a stable release pairs with a "
+                    "stable sources version (cross-repo-contract.md, release order step 2)"
+                ),
             ),
         ]
     return [("PASS", f"sources lock at {sources_version}")]
@@ -328,8 +305,10 @@ def sources_checks() -> list[tuple[str, str]]:
         findings.append(
             (
                 "WARN",
-                "locked sources commit is on no remote branch as last fetched: publish it "
-                "before CI must fetch it (cross-repo-contract.md, step 1)",
+                (
+                    "locked sources commit is on no remote branch as last fetched: publish it "
+                    "before CI must fetch it (cross-repo-contract.md, step 1)"
+                ),
             ),
         )
     return findings
@@ -382,8 +361,10 @@ def state_findings(version: str, current: str) -> list[tuple[str, str]]:
         findings.append(
             (
                 "WARN",
-                f"{len(stray)} uncommitted paths outside the release files "
-                f"(e.g. {', '.join(stray[:3])}); commit or leave them out of the release commit",
+                (
+                    f"{len(stray)} uncommitted paths outside the release files "
+                    f"(e.g. {', '.join(stray[:3])}); commit or leave them out of the release commit"
+                ),
             ),
         )
     return findings
@@ -431,7 +412,6 @@ def cmd_check(args: argparse.Namespace) -> int:
         read(CHANGELOG),
         version,
         bumped=version == current,
-        date=today(),
     )
     findings += sources_findings(version, json.loads(read(SOURCES_LOCK))["version"])
     findings += sources_checks()
@@ -456,7 +436,7 @@ def cmd_bump(args: argparse.Namespace) -> int:
         message
         for severity, message in (
             *state_findings(version, current),
-            *changelog_findings(changelog, version, bumped=False, date=args.date),
+            *changelog_findings(changelog, version, bumped=False),
         )
         if severity == "BLOCK"
     ]
@@ -475,10 +455,13 @@ def cmd_notes(args: argparse.Namespace) -> int:
     changelog = read(CHANGELOG)
     version = args.version or project_version(read(PYPROJECT))
     published = ci_release_notes(changelog, version)
-    print(published or f"(none: CI would publish the fallback for v{version})")
-    if published != section(changelog, f"## [{version}]"):
-        print(f"\nWARNING: this is not the `## [{version}]` section.", file=sys.stderr)
+    if published is None:
+        print(
+            f"(none: CHANGELOG.md has no `## [{version}]` section, so CI would "
+            'publish its "No changelog entry found" fallback)',
+        )
         return 1
+    print(published)
     return 0
 
 

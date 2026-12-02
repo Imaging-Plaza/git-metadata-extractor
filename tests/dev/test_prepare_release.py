@@ -3,9 +3,21 @@
 # Runs under `python -m unittest discover -s tests/dev` before any dependency is installed.
 # ruff: noqa: INP001, PT009, PT027
 
+import re
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.dev import prepare_release as pr
+
+WORKFLOW = pr.REPO_ROOT / ".github" / "workflows" / "publish_image_in_GHCR.yaml"
+# The notes step's awk invocation: the variable it sets, then the single-quoted program.
+AWK_STEP = re.compile(
+    r"awk -v (\w+)=\"## \[\$VERSION\]\" '(.*?)' CHANGELOG\.md\)",
+    re.DOTALL,
+)
 
 CHANGELOG = """# Changelog
 
@@ -113,46 +125,43 @@ class ChangelogTests(unittest.TestCase):
             pr.section(rotated, "## [3.1.0]"),
         )
 
-    def test_ci_extraction_falls_back_to_an_older_section(self):
-        # The awk pattern is a character class, so 3.1.0 "matches" the 3.0.0 heading.
-        notes = pr.ci_release_notes(CHANGELOG, "3.1.0")
-        self.assertTrue(notes.startswith("## [3.0.0] — 2026-07-29"))
+    def test_a_version_without_a_section_gets_no_notes(self):
+        # CI then publishes its fallback; it must not borrow the 3.0.0 section.
+        self.assertIsNone(pr.ci_release_notes(CHANGELOG, "3.1.0"))
+
+    def test_a_version_is_not_confused_with_its_candidate(self):
+        notes = pr.ci_release_notes(CHANGELOG, "3.0.0rc1")
+        self.assertTrue(notes.startswith("## [3.0.0rc1] — candidate"))
+        self.assertTrue(pr.ci_release_notes(CHANGELOG, "3.0.0").endswith("Old API."))
 
     def test_findings_before_bump(self):
         findings = pr.changelog_findings(
             CHANGELOG,
             "3.1.0",
             bumped=False,
-            date="2026-12-02",
         )
         self.assertEqual(
             findings,
             [("PASS", "CHANGELOG carries 3.1.0: 1 Added, 2 Fixed")],
         )
 
-    def test_a_prerelease_would_publish_the_unreleased_section(self):
-        # "Unreleased" contains an "r", one of the characters of 3.1.0rc1.
+    def test_a_prerelease_gets_its_own_section(self):
         rotated = pr.rotate(CHANGELOG, "3.1.0rc1", "2026-12-02")
         self.assertTrue(
-            pr.ci_release_notes(rotated, "3.1.0rc1").startswith("## [Unreleased]"),
+            pr.ci_release_notes(rotated, "3.1.0rc1").startswith(
+                "## [3.1.0rc1] — 2026-12-02",
+            ),
         )
-        findings = pr.changelog_findings(
-            CHANGELOG,
-            "3.1.0rc1",
-            bumped=False,
-            date="2026-12-02",
-        )
-        self.assertEqual(findings[0][0], "BLOCK")
-        self.assertIn("## [Unreleased]", findings[0][1])
+        findings = pr.changelog_findings(CHANGELOG, "3.1.0rc1", bumped=False)
+        self.assertEqual(findings[0][0], "PASS")
 
     def test_empty_unreleased_and_existing_section_block(self):
         rotated = pr.rotate(CHANGELOG, "3.1.0", "2026-12-02")
         severities = [
-            s
-            for s, _ in pr.changelog_findings(rotated, "3.2.0", bumped=False, date="x")
+            s for s, _ in pr.changelog_findings(rotated, "3.2.0", bumped=False)
         ]
         self.assertIn("BLOCK", severities)
-        existing = pr.changelog_findings(CHANGELOG, "3.0.0", bumped=False, date="x")
+        existing = pr.changelog_findings(CHANGELOG, "3.0.0", bumped=False)
         self.assertTrue(any("already has" in message for _, message in existing))
 
     def test_findings_after_bump(self):
@@ -161,9 +170,59 @@ class ChangelogTests(unittest.TestCase):
             rotated,
             "3.1.0",
             bumped=True,
-            date="2026-12-02",
         )
         self.assertEqual(findings[0][0], "PASS")
+
+
+class WorkflowTests(unittest.TestCase):
+    """The preview must be what publish_image_in_GHCR.yaml really publishes."""
+
+    def program(self):
+        found = AWK_STEP.search(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertIsNotNone(found, "the notes step's awk call changed shape")
+        return found[1], found[2]
+
+    def test_the_heading_is_matched_literally(self):
+        variable, program = self.program()
+        # As a regex, "[VERSION]" is a character class matching unrelated headings.
+        self.assertIn(f"index($0, {variable}) == 1", program)
+        self.assertNotIn(f"~ {variable}", program)
+
+    @unittest.skipUnless(shutil.which("awk"), "awk is not installed")
+    def test_the_workflow_program_agrees_with_the_preview(self):
+        variable, program = self.program()
+        changelogs = [
+            CHANGELOG,
+            pr.rotate(CHANGELOG, "3.1.0", "2026-12-02"),
+            pr.rotate(CHANGELOG, "3.1.0rc1", "2026-12-02"),
+        ]
+        versions = ("3.1.0", "3.1.0rc1", "3.0.0", "3.0.0rc1", "3.0")
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch) / "CHANGELOG.md"
+            # From a file, not argv: Git for Windows' awk brace-expands its arguments.
+            script = Path(scratch) / "notes.awk"
+            script.write_bytes(program.encode("utf-8"))
+            for changelog in changelogs:
+                path.write_bytes(changelog.encode("utf-8"))
+                for version in versions:
+                    with self.subTest(version=version):
+                        run = subprocess.run(  # noqa: S603
+                            [
+                                shutil.which("awk"),
+                                "-v",
+                                f"{variable}=## [{version}]",
+                                "-f",
+                                str(script),
+                                str(path),
+                            ],
+                            capture_output=True,
+                            check=True,
+                        )
+                        published = run.stdout.decode("utf-8").replace("\r\n", "\n")
+                        self.assertEqual(
+                            published.strip() or None,
+                            pr.ci_release_notes(changelog, version),
+                        )
 
 
 class SourcesPairingTests(unittest.TestCase):
