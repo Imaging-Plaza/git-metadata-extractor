@@ -56,7 +56,15 @@ PY scripts/explain/ontology_page.py [--out data/explain/ontology.html] [--narrat
 ```
 
 The default output, `data/explain/ontology.html`, is git-ignored. Generated
-pages are artefacts: don't commit them. Report the path. If the user wants a
+pages are artefacts: don't commit them. Report the path.
+
+The one committed copy is the page the docs publish,
+`docs/architecture/ontology/index.html` (nav: *Architecture → Ontology
+(interactive)*). `just docs-ontology` (`ontology_page.py --docs`) writes it
+without a narrative or a timestamp; `--docs --check` compares, and
+`tests/v2/test_explain_pages.py` fails while it is stale. Regenerate and commit
+it with any change to the ontology pin, `ontology/patches/`, `merge.yaml` or
+the script. If the user wants a
 link to share, offer to publish it as an Artifact (it holds no personal data),
 but ask first.
 

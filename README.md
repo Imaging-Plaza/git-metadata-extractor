@@ -131,6 +131,7 @@ Swagger UI: <http://localhost:1234/docs>
 | **[docs/migration-v3-to-v4.md](docs/migration-v3-to-v4.md)** | Upgrading to 4.0: output graph, default runtime, sources deployment |
 | [docs/migration-v1-to-v2.md](docs/migration-v1-to-v2.md) | `/v1` → `/v2` endpoint mapping |
 | [Architecture explorer](docs/architecture/explorer/index.html) | Interactive C4 model: containers, components, flows and data, with RDF export |
+| [Ontology explorer](docs/architecture/ontology/index.html) | The pinned Open Pulse Ontology per layer: class diagrams, shapes, merge rules, enumerations |
 | [Mapping and ontology maintenance](docs/architecture/maintenance.md) | Update source mappings, schemas and the pinned ontology |
 | [Design notes](docs/architecture/design-notes.md) | Current components, data flow and service boundaries |
 | [.env.example](.env.example) | Every env var with defaults and notes |

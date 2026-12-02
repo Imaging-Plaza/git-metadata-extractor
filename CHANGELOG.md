@@ -12,16 +12,36 @@ A documentation release; the service and its output are unchanged from 4.0.0.
 The 4.0.0 versioned docs never went live, because the docs deployment for a
 release ran on its tag and Pages ignored it. A release now publishes its docs
 with the push to `main`, and this one also publishes the 4.0.0 docs already
-in the archive. The documentation itself is shorter, with the interactive C4
-architecture explorer as its own section.
+in the archive. The documentation itself is shorter, and its Architecture
+section holds the interactive C4 explorer and a new interactive view of the
+ontology.
+
+### Added
+
+- **An interactive ontology page in the docs** (Architecture → Ontology
+  (interactive)). It shows the pinned Open Pulse Ontology layer by layer:
+  - a class diagram per layer (hover highlights a class's links; click opens
+    its shape);
+  - one card per SHACL shape, with cardinality, value type and meaning per
+    property;
+  - the unifier's merge rule per canonical property;
+  - every enumeration.
+
+  It is the explainer `scripts/explain/ontology_page.py` already rendered for
+  local use, now also published. `just docs-ontology` writes the committed
+  copy without a timestamp, and a test fails while that copy differs from the
+  prepared ontology, so the published view cannot drift from what the service
+  validates. The page now says when the unifier matches a class by `@id` only,
+  instead of an empty key list, and no longer clips the
+  `pulse:hasOrganizationProfile` label.
 
 ### Changed
 
 - **Shorter documentation, with the architecture explorer as its own
   section.** The docs navigation went from 29 pages in six sections to
-  eleven pages: Home, Getting started, Use the API, Architecture (overview,
-  the interactive C4 explorer, the extraction pipeline, the sources
-  contract), Operate and More. The pages that left the navigation (detailed references,
+  twelve pages: Home, Getting started, Use the API, Architecture (overview,
+  the interactive C4 explorer, the interactive ontology, the extraction
+  pipeline, the sources contract), Operate and More. The pages that left the navigation (detailed references,
   dated benchmark and fix reports, the roadmap, the archive) are listed on the
   new More page; nothing was deleted. The pipeline, API reference,
   architecture overview and RAG tools pages were condensed from 1,557 to 636

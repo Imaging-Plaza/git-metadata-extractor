@@ -9,6 +9,7 @@ over HTTP.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 [Explore the architecture](architecture/explorer/index.html){ .md-button }
+[Browse the ontology](architecture/ontology/index.html){ .md-button }
 
 ## Where to go
 
@@ -19,6 +20,7 @@ over HTTP.
 | [Migration 3.x to 4.0](migration-v3-to-v4.md) | What changed in the output and the deployment |
 | [Architecture overview](architecture/overview.md) | The parts and how they fit, on one page |
 | [Interactive explorer](architecture/explorer/index.html) | C4 views from context to code, flows step by step, the data model |
+| [Interactive ontology](architecture/ontology/index.html) | Classes and shapes per layer as diagrams, merge rules, enumerations |
 | [Extraction pipeline](v2-pipeline.md) | Agent plans, stage order, runtime gates |
 | [Sources contract](cross-repo-contract.md) | Pairing with open-pulse-sources |
 | [Operations runbook](OPERATIONS_RUNBOOK.md) | Running the service |

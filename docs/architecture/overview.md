@@ -54,6 +54,11 @@ sources means explicitly unavailable retrieval, never a local fallback.
 The substrate records what each source said and is never rewritten. Canonical
 is a pure function of it, validated before the previous graph is dropped.
 
+**[Open the interactive ontology](ontology/index.html)**: every
+class each layer validates, drawn as a diagram, with each shape's properties,
+cardinalities and value types, the unifier's merge rule per property, and the
+enumerations. It is generated from the pinned ontology and its patches.
+
 ---
 
 ## Source-to-ontology mappings

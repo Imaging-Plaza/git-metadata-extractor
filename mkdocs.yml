@@ -49,6 +49,7 @@ nav:
   - Architecture:
       - Overview: architecture/overview.md
       - Interactive explorer (C4): architecture/explorer/index.html
+      - Ontology (interactive): architecture/ontology/index.html
       - Extraction pipeline: v2-pipeline.md
       - Sources contract: cross-repo-contract.md
   - Operate:

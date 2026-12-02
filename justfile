@@ -154,6 +154,12 @@ release-notes *args:
 explain-ontology *args:
     python scripts/explain/ontology_page.py {{args}}
 
+# Regenerate the ontology page the docs publish (docs/architecture/ontology/).
+# Run after changing the ontology pin, ontology/patches/ or merge.yaml;
+# tests/v2/test_explain_pages.py fails while it is stale.
+docs-ontology:
+    python scripts/explain/ontology_page.py --docs
+
 # Explain one /v2/extract response as an HTML page
 explain-data file *args:
     python scripts/explain/data_page.py {{quote(file)}} --ontology-href ontology.html {{args}}
