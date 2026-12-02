@@ -4,12 +4,13 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm
 ENV LC_ALL=C.UTF-8
 ENV LANG=C.UTF-8
 
-# Install just and other system dependencies
+# System tools for operators. No `just`: nothing in the image runs it, and its
+# install script (just.systems) answered CI with HTTP 403 twice on 2026-12-02,
+# failing the image build.
 RUN apt-get update && apt-get install -y \
     sudo \
     curl \
     jq \
-    && curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -26,6 +27,28 @@ COPY git_metadata_extractor ./git_metadata_extractor
 COPY scripts ./scripts
 COPY pyproject.toml .
 COPY tools/config/gunicorn_conf.py ./gunicorn_conf.py
+
+# The v3 SHACL shapes: the pinned ontology submodule plus ontology/patches/,
+# applied idempotently as scripts/v2/prepare_ontology.py does. Without them
+# `canonical_shapes_available()` is false and the shacl_gate validates v3 output
+# against the v2.1.2 bundle. A build from a checkout without the submodule
+# (CI: actions/checkout with `submodules: true`) fails here instead. A Windows
+# checkout has CRLF files and executable modes; normalising to the LF bytes Git
+# stores lets the patches apply and makes the image match a CI build.
+COPY vendor/open-pulse-ontology/src/ontology ./vendor/open-pulse-ontology/src/ontology
+COPY ontology/patches ./ontology/patches
+RUN cd vendor/open-pulse-ontology \
+    && find src/ontology -type f -exec sed -i 's/\r$//' {} + -exec chmod 0644 {} + \
+    && for patch in ../../ontology/patches/*.patch; do \
+         [ -e "$patch" ] || continue; \
+         git apply --check -R "$patch" 2>/dev/null || git apply "$patch" || exit 1; \
+       done \
+    && for layer in shapes-canonical shapes-raw shapes-provenance \
+         definitions-canonical definitions-raw definitions-provenance \
+         enumerations-canonical enumerations-raw; do \
+         test -s "src/ontology/ontology-$layer.ttl" \
+           || { echo "missing ontology-$layer.ttl: check out vendor/open-pulse-ontology" >&2; exit 1; }; \
+       done
 
 # The extractor talks to sources over HTTP; its image contains no index library.
 RUN uv pip install --system .

@@ -92,15 +92,14 @@ model capacity or particular indices work, so read the smoke summary's warnings
 and validation rows too. With the substrate on, an authenticated
 `GET /v2/graph/status` shows what the store accumulated.
 
-**Known issue (as of 2026-12-02):** `tools/image/Dockerfile` doesn't copy
-`vendor/open-pulse-ontology/src/ontology/`, so inside `gme-api`
-`canonical_shapes_available()` is false. The in-request `shacl_gate` then
-validates the v3 canonical output against the v2.1.2 bundle and reports dozens
-of spurious "Node ... is closed" violations on `pulse:hasProfile`, `pulse:ror`
-and `pulse:hasOrganizationProfile`. Substrate validation is unavailable for the
-same reason. Don't report those as data problems; the same extraction on a dev
-instance validates clean. Remove this note once the image ships the prepared
-shapes.
+The image ships the v3 ontology shapes (the pinned submodule plus
+`ontology/patches/`), so `shacl_gate` validates against the canonical shapes
+as a dev instance does. Building it needs the submodule checked out
+(`git submodule update --init vendor/open-pulse-ontology`); without it the
+build fails. An image built before 2026-12-02 lacks them and reports spurious
+"Node ... is closed" violations on `pulse:hasProfile`, `pulse:ror` and
+`pulse:hasOrganizationProfile`: rebuild it rather than reading those as data
+problems.
 
 ## 4. Inspect and stop
 

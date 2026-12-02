@@ -98,12 +98,12 @@ window.MODEL = {
       desc: 'One-shot job: reads every substrate graph from Oxigraph, clusters records describing the same entity, merges them by policy, validates, and replaces urn:pulse:graph:canonical; records contested choices in urn:pulse:graph:prov.',
       notes: ['--dry-run reports without writing; --no-enforce publishes a failing graph; --no-provenance skips graph:prov.', 'Exit 1 store unreachable, 2 stale references, 3 canonical refused.'] },
     { id: 'toolchain', parent: 'gme', type: 'container', name: 'Ontology toolchain', icon: 'terminal', tag: 'CONTAINER · CLI · JUST',
-      sub: 'prepare · generate · check', tech: ['just', 'Python', 'pytest', 'ruff'], path: 'justfile', line: 247,
+      sub: 'prepare · generate · check', tech: ['just', 'Python', 'pytest', 'ruff'], path: 'justfile', line: 248,
       desc: 'Developer commands that move the pinned ontology and prove the code still agrees with it: prepare and patch the submodule, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.' },
     { id: 'ontology', parent: 'gme', type: 'store', name: 'Pinned ontology', icon: 'tabler:file-code', tag: 'FILES · TURTLE · SHACL',
       sub: 'vendor submodule + patches', tech: ['Turtle', 'SHACL', 'git submodule'], path: 'vendor/open-pulse-ontology/src/ontology/',
       desc: 'The open-pulse-ontology submodule at its gitlink pin (v3.0.0-develop), with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time.',
-      notes: ['Shape graphs are cached per process (lru_cache): restart to pick up new TTL.', 'Inferred: the production image does not copy vendor/, so shacl_gate falls back to the packaged v2.1.2 bundle there.', 'Patches that landed upstream must be deleted in the same commit as the re-pin.'] },
+      notes: ['Shape graphs are cached per process (lru_cache): restart to pick up new TTL.', 'The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.', 'Patches that landed upstream must be deleted in the same commit as the re-pin.'] },
 
     // ── gme-api components ──────────────────────────────────────────────────
     { id: 'http-api', parent: 'api', type: 'component', name: 'api/', tag: 'COMPONENT · FASTAPI ROUTER', sub: 'routes · auth · async jobs',

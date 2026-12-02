@@ -28,6 +28,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # The image ships the v3 shapes from the vendor/open-pulse-ontology
+          # submodule; the Dockerfile fails without it.
+          submodules: true
 
       - name: Extract version from pyproject.toml
         id: project_version
