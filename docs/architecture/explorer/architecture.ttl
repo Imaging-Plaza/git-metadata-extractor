@@ -226,7 +226,7 @@
     c4v:noteList ( "Port 8080, one worker (single index writer)." "Tested revision pinned in config/services/sources.lock.json." "Missing or unreachable sources never falls back to an in-process index." ) ;
     c4:technology "Python", "FastAPI", "open-pulse-sources 0.2.0.dev2" ;
     c4v:technologyList ( "Python" "FastAPI" "open-pulse-sources 0.2.0.dev2" ) ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/app.py#L56> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/app.py#L56> ;
     dcterms:isPartOf :gme ;
     c4v:order 13 ;
     c4v:icon "si:fastapi" ;
@@ -311,7 +311,7 @@
     c4:technology "just", "Python", "pytest", "ruff" ;
     c4v:technologyList ( "just" "Python" "pytest" "ruff" ) ;
     c4:path "justfile" ;
-    c4:line 243 ;
+    c4:line 247 ;
     dcterms:isPartOf :gme ;
     c4v:order 18 ;
     c4v:icon "terminal" ;
@@ -1178,7 +1178,7 @@
     c4:summary "search · hydrate · lineage" ;
     c4:tag "POST /v2/retrieval/*" ;
     c4:level 3 ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/retrieval.py#L32> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/retrieval.py#L32> ;
     dcterms:isPartOf :sources ;
     c4v:order 83 ;
     c4:uses :indices, :rcp .
@@ -1190,7 +1190,7 @@
     c4:summary "lookups · concepts · ingest" ;
     c4:tag "POST /v2/extractor/*" ;
     c4:level 3 ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/extractor.py#L22> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/extractor.py#L22> ;
     dcterms:isPartOf :sources ;
     c4v:order 84 ;
     c4:uses :indices, :src-indices .
@@ -1202,7 +1202,7 @@
     c4:summary "ingest jobs · compact · reset" ;
     c4:tag "/v2/indices/*" ;
     c4:level 3 ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/api.py#L143> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/api.py#L143> ;
     dcterms:isPartOf :sources ;
     c4v:order 85 ;
     c4:uses :src-pipelines .
@@ -1214,7 +1214,7 @@
     c4:summary "fetch → DuckDB → embed → Qdrant" ;
     c4:tag "index/<name>/" ;
     c4:level 3 ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/tree/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/index> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/tree/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/index> ;
     dcterms:isPartOf :sources ;
     c4v:order 86 ;
     c4:uses :research, :registries, :github, :rcp, :indices, :selenium .
@@ -1227,7 +1227,7 @@
     c4:tag "/v2/snapshots · scholar" ;
     c4:level 3 ;
     c4:note "Snapshot mode is strict: never a silent fallback to live scholarly APIs." ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/snapshots.py#L32> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/snapshots.py#L32> ;
     dcterms:isPartOf :sources ;
     c4v:order 87 ;
     c4:uses :indices, :research .
@@ -1239,7 +1239,7 @@
     c4:summary "read-only tool catalog" ;
     c4:tag "MCP · /mcp/" ;
     c4:level 3 ;
-    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/mcp_server/server.py#L79> ;
+    rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/mcp_server/server.py#L79> ;
     dcterms:isPartOf :sources ;
     c4v:order 88 ;
     c4:uses :registries, :github .

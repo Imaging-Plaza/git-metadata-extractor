@@ -682,7 +682,7 @@
         "FastAPI",
         "open-pulse-sources 0.2.0.dev2"
       ],
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/app.py#L56",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/app.py#L56",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#gme",
       "order": 13,
       "icon": "si:fastapi",
@@ -849,7 +849,7 @@
         "ruff"
       ],
       "path": "justfile",
-      "line": 243,
+      "line": 247,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#gme",
       "order": 18,
       "icon": "terminal",
@@ -2274,7 +2274,7 @@
       "summary": "search · hydrate · lineage",
       "tag": "POST /v2/retrieval/*",
       "level": 3,
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/retrieval.py#L32",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/retrieval.py#L32",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 83,
       "uses": [
@@ -2294,7 +2294,7 @@
       "summary": "lookups · concepts · ingest",
       "tag": "POST /v2/extractor/*",
       "level": 3,
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/extractor.py#L22",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/extractor.py#L22",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 84,
       "uses": [
@@ -2314,7 +2314,7 @@
       "summary": "ingest jobs · compact · reset",
       "tag": "/v2/indices/*",
       "level": 3,
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/api.py#L143",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/api.py#L143",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 85,
       "uses": "https://github.com/Imaging-Plaza/git-metadata-extractor#src-pipelines"
@@ -2331,7 +2331,7 @@
       "summary": "fetch → DuckDB → embed → Qdrant",
       "tag": "index/<name>/",
       "level": 3,
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/tree/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/index",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/tree/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/index",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 86,
       "uses": [
@@ -2356,7 +2356,7 @@
       "tag": "/v2/snapshots · scholar",
       "level": 3,
       "note": "Snapshot mode is strict: never a silent fallback to live scholarly APIs.",
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/service/snapshots.py#L32",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/service/snapshots.py#L32",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 87,
       "uses": [
@@ -2376,7 +2376,7 @@
       "summary": "read-only tool catalog",
       "tag": "MCP · /mcp/",
       "level": 3,
-      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/5b5a68d1d5b0b03f4639594f08661fc2f05e27ee/open_pulse_sources/mcp_server/server.py#L79",
+      "seeAlso": "https://github.com/sdsc-ordes/open-pulse-sources/blob/e5c6ae96c3a4fb2ec186cdc0c4452a768940c37e/open_pulse_sources/mcp_server/server.py#L79",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#sources",
       "order": 88,
       "uses": [

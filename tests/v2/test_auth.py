@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
 from git_metadata_extractor.agents import ProviderSet
@@ -16,6 +15,7 @@ from git_metadata_extractor.providers.mock_github import MockGitHubProvider
 from git_metadata_extractor.providers.mock_infoscience import MockInfoscienceProvider
 from git_metadata_extractor.providers.mock_orcid import MockORCIDProvider
 from git_metadata_extractor.providers.mock_ror import MockRORProvider
+from tests.v2.route_table import served_routes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -146,17 +146,17 @@ def test_every_route_outside_the_open_list_runs_verify_token() -> None:
     } - {None}
     checked: list[str] = []
     unprotected: list[str] = []
-    for route in main_app.routes:
-        if not isinstance(route, APIRoute):
-            if getattr(route, "path", None) not in framework_pages:
-                unprotected.append(getattr(route, "path", repr(route)))
+    for served in served_routes(main_app):
+        if not served.is_api_route or served.dependant is None:
+            if served.path not in framework_pages:
+                unprotected.append(served.path or repr(served.route))
             continue
-        for method in sorted(route.methods):
-            if (method, route.path) in OPEN_ROUTES:
+        for method in sorted(served.methods):
+            if (method, served.path) in OPEN_ROUTES:
                 continue
-            checked.append(f"{method} {route.path}")
-            if not _runs(route.dependant, verify_token):
-                unprotected.append(f"{method} {route.path}")
+            checked.append(f"{method} {served.path}")
+            if not _runs(served.dependant, verify_token):
+                unprotected.append(f"{method} {served.path}")
 
     assert checked, "no protected routes registered"
     assert not unprotected, f"routes served without verify_token: {unprotected}"

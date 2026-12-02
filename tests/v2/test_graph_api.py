@@ -26,13 +26,13 @@ from typing import TYPE_CHECKING, Any, get_args
 import httpx
 import pytest
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from git_metadata_extractor.api import v2_router
 from git_metadata_extractor.app import app as main_app
 from git_metadata_extractor.unify.provenance import PROV_GRAPH
 from git_metadata_extractor.unify.runner import CANONICAL_GRAPH
+from tests.v2.route_table import served_routes
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -216,23 +216,26 @@ def test_no_endpoint_accepts_a_sparql_string() -> None:
         main_app.redoc_url,
         main_app.swagger_ui_oauth2_redirect_url,
     } - {None}
+    routes = served_routes(main_app)
     uninspectable = [
-        getattr(route, "path", repr(route))
-        for route in main_app.routes
-        if not isinstance(route, APIRoute)
-        and getattr(route, "path", None) not in framework_pages
+        served.path or repr(served.route)
+        for served in routes
+        if (not served.is_api_route or served.dependant is None)
+        and served.path not in framework_pages
     ]
     assert not uninspectable, f"routes with no parameters to inspect: {uninspectable}"
 
-    endpoints = [route for route in main_app.routes if isinstance(route, APIRoute)]
-    assert any(route.path.startswith("/v2/graph") for route in endpoints), (
+    endpoints = [
+        served for served in routes if served.is_api_route and served.dependant
+    ]
+    assert any((served.path or "").startswith("/v2/graph") for served in endpoints), (
         "no graph routes registered"
     )
     offenders = {
-        f"{','.join(sorted(route.methods))} {route.path}": sorted(hits)
-        for route in endpoints
+        f"{','.join(sorted(served.methods))} {served.path}": sorted(hits)
+        for served in endpoints
         if (
-            hits := {name.lower() for name in _accepted_names(route.dependant)}
+            hits := {name.lower() for name in _accepted_names(served.dependant)}
             & SPARQL_PARAMETER_NAMES
         )
     }

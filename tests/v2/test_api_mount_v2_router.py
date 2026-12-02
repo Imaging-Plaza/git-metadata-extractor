@@ -11,6 +11,7 @@ from git_metadata_extractor.providers.mock_github import MockGitHubProvider
 from git_metadata_extractor.providers.mock_infoscience import MockInfoscienceProvider
 from git_metadata_extractor.providers.mock_orcid import MockORCIDProvider
 from git_metadata_extractor.providers.mock_ror import MockRORProvider
+from tests.v2.route_table import served_routes
 
 HTTP_OK = 200
 # The v2 conftest `_isolate_v2_runtime_env` autouse fixture sets
@@ -48,6 +49,7 @@ def test_main_app_serves_v2_extract_route() -> None:
 
 def test_main_app_serves_no_v1_routes() -> None:
     # The v1 API was retired in 3.0.0 — nothing may mount /v1 again.
-    route_paths = {route.path for route in main_app.routes}
+    route_paths = {served.path or "" for served in served_routes(main_app)}
 
+    assert any(path.startswith("/v2/") for path in route_paths), "no v2 routes resolved"
     assert not any(path.startswith("/v1") for path in route_paths)
