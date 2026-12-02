@@ -433,6 +433,31 @@ _PAIR_PROJECTORS = {
 }
 
 
+def _link_authored_articles(nodes: list[dict[str, Any]]) -> None:
+    """State each Person's `pulse:hasAuthoredArticle` from the articles' authors.
+
+    The ontology declares it `owl:inverseOf schema:author`, so it adds no claim:
+    an article already names its authors. It saves a reader of a Person node
+    from searching every article. Only canonical states it; the raw layer keeps
+    each assertion in the slice of the source that made it, and the platform a
+    Person was found on did not say which articles they wrote.
+    """
+    persons = {
+        node["@id"]: node for node in nodes if node.get("@type") == "schema:Person"
+    }
+    for node in nodes:
+        if node.get("@type") != "schema:ScholarlyArticle":
+            continue
+        article = {"@id": node["@id"]}
+        for author in _as_list(node.get("schema:author")):
+            person = persons.get(_iri(author) or "")
+            if person is None:
+                continue
+            authored = person.setdefault("pulse:hasAuthoredArticle", [])
+            if article not in authored:
+                authored.append(article)
+
+
 def project_canonical(nodes: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Project a v2 `@graph` into the v3 canonical shapes.
 
@@ -464,6 +489,7 @@ def project_canonical(nodes: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     if skipped:
         logger.info("canonical_projection: skipped unmapped types %s", skipped)
 
+    _link_authored_articles(projected)
     return {"@graph": [*projected, *minted.values()]}
 
 
