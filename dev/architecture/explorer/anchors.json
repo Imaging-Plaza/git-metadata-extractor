@@ -4,8 +4,8 @@
     "name": "c4-model-agentic-plugin",
     "version": "0.1.0"
   },
-  "model_sha256": "64bf8b9b05748b6fa04965528fda471856586aa620a2befe72c5d32ade7f4887",
-  "page_sha256": "9efcc4c0c224e2d5bf4d220fe3cc346e83fbf55274989995f5c5511d75921712",
+  "model_sha256": "3e27c75059d6b9ab6a1579dfaa5630a7f89861dd6c4ade66821d37e52769ba74",
+  "page_sha256": "fe9ad110f8de52ab81520b3d667c89280a329721a16bcd78e73e8788823753ff",
   "anchors": {
     "node:client": {"path": "README.md"},
     "node:developer": {"path": "justfile"},
@@ -13,9 +13,9 @@
     "node:api": {"path": "tools/deploy/docker-compose.yml", "line": 26, "text": "gme-api:"},
     "node:cache": {"path": "git_metadata_extractor/providers/cache.py", "line": 45, "text": "_SCHEMA = \"\"\""},
     "node:gimie": {"path": "tools/gimie-api/main.py", "line": 70, "text": "@app.get(\"/gimie/ttl/{full_path:path}\")"},
-    "node:indices": {"path": "tools/deploy/docker-compose.yml", "line": 112, "text": "gme-qdrant:"},
-    "node:oxigraph": {"path": "tools/deploy/docker-compose.yml", "line": 121, "text": "gme-oxigraph:"},
-    "node:selenium": {"path": "tools/deploy/docker-compose.yml", "line": 141, "text": "gme-selenium:"},
+    "node:indices": {"path": "tools/deploy/docker-compose.yml", "line": 113, "text": "gme-qdrant:"},
+    "node:oxigraph": {"path": "tools/deploy/docker-compose.yml", "line": 122, "text": "gme-oxigraph:"},
+    "node:selenium": {"path": "tools/deploy/docker-compose.yml", "line": 142, "text": "gme-selenium:"},
     "node:unify-cli": {"path": "scripts/v2/unify.py", "line": 150, "text": "def main() -> int:"},
     "node:toolchain": {"path": "justfile", "line": 254, "text": "ontology-models-generate:"},
     "node:ontology": {"path": "vendor/open-pulse-ontology/src/ontology/"},
