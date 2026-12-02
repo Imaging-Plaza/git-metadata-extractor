@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **Paired with open-pulse-sources 0.3.0.** `config/services/sources.lock.json`
+  moves to the 0.3.0 release commit (`f800b8b`), and the documented
+  `SOURCES_IMAGE` to `open-pulse-sources:0.3.0`. The HTTP contract GME calls is
+  unchanged and its contract tests and the paired image smoke pass against it.
+  The stack gains what 0.3.0 adds: read-only SPARQL over remote `.rete` graphs
+  (`/v2/rete/*`, and four tools on the sources `/mcp/`), `/v2/feedback`, Rete
+  0.7.10 for snapshot and scholar queries, and a scholar snapshot inventory
+  whose every file resolves. The inventory's file IDs follow the renamed files
+  (`orcid/orcid-2025-10-01.rete`, not `orcid/orcid.rete`), which matters only
+  to callers that stored an ID. GME's own code and `/v2/extract` output do not
+  change.
+
 ## [4.0.3] — 2026-12-02
 
 A maintenance release that brings the CI fix below to `main`. The service and

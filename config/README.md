@@ -64,6 +64,6 @@ collection, scope, data-directory and Qdrant settings on **sources**. Query
 embedding settings must still match the indexed vectors; changing a model does
 not rebuild an index automatically.
 
-Sources 0.2.0 provides the retrieval and auxiliary operations; 0.1.2 does
-not. See the
+Sources 0.2.0 and later provide the retrieval and auxiliary operations; 0.1.2
+does not. This release is tested against 0.3.0. See the
 [cross-repo contract](../docs/cross-repo-contract.md).
