@@ -2,7 +2,20 @@
 
 Start with the [visual field guide](../guide/index.html) for C4 diagrams and
 animated sequences, or the [maintenance guide](maintenance.md) for mapping and
-ontology changes.
+ontology changes. The [architecture explorer](explorer/index.html) is an
+interactive C4 map that opens from the system down to functions with file
+links. It steps through five flows (extract job, pipeline cache hit, hybrid
+refinement, substrate and unification, debugging a new ontology version) and
+shows the shapes, payloads, cache table and named graphs each step reads or writes.
+
+The explorer is generated. Its source is `explorer/model.js`, built from
+[`explorer/project-brief.md`](explorer/project-brief.md). To change it, edit
+`model.js` and rebuild with the
+[c4-model-agentic-plugin](https://github.com/caviri/c4-model-agentic-plugin):
+`node <plugin>/skills/architecture-explorer/scripts/build-explorer.mjs
+docs/architecture/explorer/model.js docs/architecture/explorer/index.html --root .`.
+The build also rewrites `architecture.ttl` and `architecture.jsonld`, and checks
+every path and line number against the repository.
 
 How the service is put together: the layers, what each owns, and the seams
 where things go wrong. For the stage-by-stage tour see
