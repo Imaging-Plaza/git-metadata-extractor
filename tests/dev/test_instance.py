@@ -3,6 +3,7 @@
 # Runs under `python -m unittest discover -s tests/dev` before any dependency is installed.
 # ruff: noqa: INP001, PT009, S106
 
+import json
 import os
 import socket
 import tempfile
@@ -92,6 +93,28 @@ class ServerConfigTests(unittest.TestCase):
         self.assertEqual(flags["V2_SOURCE_MODE"], "snapshot")
         # The code default serves fixtures; preflight must make that visible.
         self.assertEqual(flags["V2_USE_MOCK_PROVIDERS"], "true (default)")
+
+    def test_published_sources_image_needs_no_checkout(self):
+        lock = json.loads(instance.SOURCES_LOCK.read_text(encoding="utf-8"))
+        image = "ghcr.io/sdsc-ordes/open-pulse-sources:"
+        paired = {"SOURCES_IMAGE": image + lock["version"]}
+        stale = {"SOURCES_IMAGE": image + "0.1.2"}
+        clean_env = mock.patch.dict(os.environ, {}, clear=True)
+        with clean_env, mock.patch.object(instance.subprocess, "run") as run:
+            status, check, _ = instance.sources_row(paired)
+            other = instance.sources_row(stale)
+        run.assert_not_called()
+        self.assertEqual((status, check), ("ok", "sources image"))
+        self.assertEqual(other[0], "warn")
+
+    def test_local_sources_image_checks_the_checkout(self):
+        result = mock.Mock(returncode=1, stdout="", stderr="checkout missing")
+        clean_env = mock.patch.dict(os.environ, {}, clear=True)
+        fake_run = mock.patch.object(instance.subprocess, "run", return_value=result)
+        with clean_env, fake_run as run:
+            row = instance.sources_row({})
+        run.assert_called_once()
+        self.assertEqual(row, ("FAIL", "sources checkout vs lock", "checkout missing"))
 
     def test_public_state_never_contains_the_token(self):
         state = {"pid": 1, "api_token": "secret", "api_url": "http://x"}

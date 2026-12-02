@@ -40,6 +40,10 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SOURCES_LOCK = REPO_ROOT / "config" / "services" / "sources.lock.json"
+#: What tools/deploy/docker-compose.yml builds from dev/open-pulse-sources when
+#: SOURCES_IMAGE is unset.
+LOCAL_SOURCES_IMAGE = "open-pulse-sources:local"
 STATE_DIR = REPO_ROOT / ".cache" / "dev-instance"
 STATE_FILE = STATE_DIR / "state.json"
 LOG_FILE = STATE_DIR / "server.log"
@@ -547,6 +551,39 @@ def effective_flags(dotenv: dict[str, str]) -> dict[str, str]:
     return {name: resolve_env(name, dotenv) or f"{default} (default)" for name, default in REPORTED_FLAGS.items()}
 
 
+def sources_row(dotenv: dict[str, str]) -> tuple[str, str, str]:
+    """The sources preflight row: a published image, or the checkout compose builds.
+
+    Compose builds `open-pulse-sources:local` from `dev/open-pulse-sources` unless
+    `SOURCES_IMAGE` names another image. A published image needs no checkout, only
+    the version `config/services/sources.lock.json` pairs with this release.
+    """
+    image = resolve_env("SOURCES_IMAGE", dotenv).strip()
+    if image and image != LOCAL_SOURCES_IMAGE:
+        lock = json.loads(SOURCES_LOCK.read_text(encoding="utf-8"))
+        version = str(lock.get("version", ""))
+        if image.rsplit(":", 1)[-1] == version:
+            return ("ok", "sources image", f"{image} (the lock pairs with {version})")
+        return ("warn", "sources image", f"{image}: the lock pairs with {version}")
+    check = subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "scripts" / "dev" / "sources_checkout.py"),
+            "--check",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    detail = (check.stdout or check.stderr).strip().splitlines()
+    return (
+        "ok" if check.returncode == 0 else "FAIL",
+        "sources checkout vs lock",
+        detail[-1] if detail else f"exit {check.returncode}",
+    )
+
+
 def cmd_preflight(args: argparse.Namespace) -> int:
     """Report readiness by name and status only; never prints a value of a secret."""
     dotenv = parse_env_file(REPO_ROOT / ".env")
@@ -564,15 +601,7 @@ def cmd_preflight(args: argparse.Namespace) -> int:
     if args.profile == "prod":
         compose_ok = docker("compose", "version").returncode == 0
         rows.append(("ok" if compose_ok else "FAIL", "docker compose", "available" if compose_ok else "missing"))
-        check = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "scripts" / "dev" / "sources_checkout.py"), "--check"],
-            cwd=REPO_ROOT, capture_output=True, text=True, check=False,
-        )
-        detail = (check.stdout or check.stderr).strip().splitlines()
-        rows.append((
-            "ok" if check.returncode == 0 else "FAIL", "sources checkout vs lock",
-            detail[-1] if detail else f"exit {check.returncode}",
-        ))
+        rows.append(sources_row(dotenv))
         for name, default in (("APP_PORT", "1234"), ("SOURCES_PORT", "8080")):
             port = int(resolve_env(name, dotenv) or default)
             free = port_is_free("127.0.0.1", port) and port_is_free("0.0.0.0", port)  # noqa: S104
