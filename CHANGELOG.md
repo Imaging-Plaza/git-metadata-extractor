@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.3] — 2026-12-02
+
+A maintenance release that brings the CI fix below to `main`. The service and
+its extraction output are the same as 4.0.2. Still paired with
+open-pulse-sources `0.2.0`.
+
+### Fixed
+
+- **A flaky CI test.** The Infoscience pacing test timed requests as they
+  reached a mock server, so on a busy CI runner it sometimes measured less than
+  the one-second spacing and failed. It now checks the request slots the
+  provider grants, and still fails if the spacing is removed. Tests only; the
+  service is unchanged.
+
 ## [4.0.2] — 2026-12-02
 
 A small follow-up to 4.0.1: the documentation site now opens on the docs, images

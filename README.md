@@ -121,12 +121,12 @@ The stack is `tools/deploy/docker-compose.yml`:
 Run it from a checkout of the release tag with the published images:
 
 ```bash
-git clone --branch v4.0.2 https://github.com/Imaging-Plaza/git-metadata-extractor.git
+git clone --branch v4.0.3 https://github.com/Imaging-Plaza/git-metadata-extractor.git
 cd git-metadata-extractor
 cp .env.example .env      # set API_TOKEN and GME_GITHUB_TOKEN (see Minimal configuration)
 cat >> .env <<'EOF'
 V2_USE_MOCK_PROVIDERS=false
-GME_IMAGE=ghcr.io/imaging-plaza/git-metadata-extractor:4.0.2
+GME_IMAGE=ghcr.io/imaging-plaza/git-metadata-extractor:4.0.3
 SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.2.0
 EOF
 
