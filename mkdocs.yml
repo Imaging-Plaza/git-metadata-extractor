@@ -42,50 +42,42 @@ extra_javascript:
 
 nav:
   - Home: index.md
-  - Getting Started: getting-started.md
-  - Understand the system:
-      - Visual Field Guide: guide/index.html
-      - Architecture Explorer: architecture/explorer/index.html
-      - Mapping and Ontology Maintenance: architecture/maintenance.md
-      - Architecture Overview: architecture/overview.md
-      - V2 Extract Pipeline: v2-pipeline.md
-      - Cross-Repo Contract: cross-repo-contract.md
-      - Design Notes: architecture/design-notes.md
+  - Getting started: getting-started.md
   - Use the API:
-      - V2 API Reference: v2-api-reference.md
-      - API and CLI Quick Reference: api-and-cli.md
-      - Repository Enrichment Fields: repository-enrichment-fields.md
+      - API reference: v2-api-reference.md
       - Migration 3.x to 4.0: migration-v3-to-v4.md
-      - Migration V1 to V2: migration-v1-to-v2.md
-  - Operate it:
-      - Operations Runbook: OPERATIONS_RUNBOOK.md
-      - Sources Benchmark:
-          - Run and Review: sources-benchmark.md
-          - Live Results (2026-11-13): sources-benchmark-results-2026-11-13.md
-          - Docker Follow-up (2026-11-16): sources-benchmark-results-2026-11-16.md
-          - Simplification and Direct APIs: simplification-results-2026-12-01.md
-          - Enrichment Corrections: enrichment-fixes-2026-11-13.md
-          - Membership and Availability: availability-fixes-2026-11-16.md
-      - Documentation Publishing: publishing.md
-  # Index build/refresh docs live in the open-pulse-sources repo:
-  # https://github.com/sdsc-ordes/open-pulse-sources — only the read-side
-  # (RAG tools the extraction pipeline consumes) is documented here.
-  - RAG (read side):
-      - Direct Sources and Snapshots: snapshot-sources.md
-      - V2 Agent RAG Tools: v2-rag-tools.md
-      - Concept Tagging Stage: concept-tagging.md
-  - Ontology:
-      - Historical v3 Proposal: releases/ontology-v3.0.0.md
-      - JSON Schema Graphs: releases/json-schemas.md
-  - Project:
-      - Roadmap: ROADMAP.md
-  # Historical working notes. Kept for provenance, deliberately one nav entry:
-  # the individual pages are linked from archive/index.md and are listed in
-  # not_in_nav below so `mkdocs build --strict` stays quiet about them.
-  - Archive: archive/index.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - Interactive explorer (C4): architecture/explorer/index.html
+      - Extraction pipeline: v2-pipeline.md
+      - Sources contract: cross-repo-contract.md
+  - Operate:
+      - Runbook: OPERATIONS_RUNBOOK.md
+      - Docs publishing: publishing.md
+  # Detailed references and dated history, kept short in the nav on purpose:
+  # more.md links every page listed under not_in_nav below.
+  - More: more.md
 
 # Pages reachable by link but intentionally absent from the nav tree.
 not_in_nav: |
+  architecture/maintenance.md
+  architecture/design-notes.md
+  snapshot-sources.md
+  v2-rag-tools.md
+  concept-tagging.md
+  repository-enrichment-fields.md
+  api-and-cli.md
+  migration-v1-to-v2.md
+  releases/json-schemas.md
+  releases/ontology-v3.0.0.md
+  sources-benchmark.md
+  sources-benchmark-results-2026-11-13.md
+  sources-benchmark-results-2026-11-16.md
+  simplification-results-2026-12-01.md
+  enrichment-fixes-2026-11-13.md
+  availability-fixes-2026-11-16.md
+  ROADMAP.md
+  archive/index.md
   archive/AGENT_STRATEGY.md
   archive/INFOSCIENCE_INTEGRATION.md
   archive/INFOSCIENCE_API_FINDINGS.md

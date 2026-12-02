@@ -200,5 +200,5 @@ per-index quickstarts.
   artefact. Never expose `_`-prefixed fields in API responses.
 - `identifiers.uuid` on every entity is server-generated
   (`git_metadata_extractor/agents/models.py::generate_uuid()`); the LLM never controls it.
-- See [V2 API Reference](../v2-api-reference.md) for the full 23-stage
-  pipeline and gating rules.
+- See [V2 Extract Pipeline](../v2-pipeline.md) for the stage order and
+  gating rules.
