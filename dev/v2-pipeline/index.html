@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/dev/v2-pipeline/">
       
       
-        <link rel="prev" href="../architecture/overview/">
+        <link rel="prev" href="../architecture/ontology/">
       
       
         <link rel="next" href="../cross-repo-contract/">
@@ -25,7 +25,7 @@
     
     
       
-        <title>V2 Extract Pipeline - Git Metadata Extractor Documentation</title>
+        <title>Extraction pipeline - Git Metadata Extractor Documentation</title>
       
     
     
@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#v2-extract-pipeline-overview" class="md-skip">
+        <a href="#v2-extraction-pipeline" class="md-skip">
           Skip to content
         </a>
       
@@ -106,7 +106,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              V2 Extract Pipeline
+              Extraction pipeline
             
           </span>
         </div>
@@ -260,7 +260,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Getting started
   
 
     
@@ -269,520 +269,6 @@
   
 
       </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Understand the system
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Understand the system
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Visual Field Guide
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture/explorer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Architecture Explorer
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture/maintenance/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Mapping and Ontology Maintenance
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture/overview/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Architecture Overview
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    V2 Extract Pipeline
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    V2 Extract Pipeline
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#dependable-baseline-and-optional-enrichment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dependable baseline and optional enrichment
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#30-second-mental-model" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        30-second mental model
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stage-inventory" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stage inventory
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stage inventory">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#phase-1-agent-generation-orchestrator" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 1 — agent generation (orchestrator)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#phase-2-post-agent-sequence-apiextractpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 2 — post-agent sequence (api/extract.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#why-shacl_gate-is-warning-only" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why shacl_gate is warning-only
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#refiner-input-budgets" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Refiner input budgets
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#load-bearing-assumptions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Load-bearing assumptions
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Load-bearing assumptions">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#output-rdf" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Output / RDF
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stage-ordering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stage ordering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#identity" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Identity
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#idempotency" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Idempotency
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-affiliation-strategy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The affiliation strategy
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#internal-namespaces-for-rdf-consumers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Internal namespaces (for RDF consumers)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#observing-one-run" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Observing one run
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#env-flags-worth-knowing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Env flags worth knowing
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-to-go-next" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where to go next
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#enrichment-evidence-and-incomplete-coverage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enrichment evidence and incomplete coverage
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../cross-repo-contract/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cross-Repo Contract
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture/design-notes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Design Notes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -807,10 +293,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
             
   
   
@@ -828,8 +314,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -853,63 +339,7 @@
   <span class="md-ellipsis">
     
   
-    V2 API Reference
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api-and-cli/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    API and CLI Quick Reference
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../repository-enrichment-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Repository Enrichment Fields
+    API reference
   
 
     
@@ -951,6 +381,67 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
               
                 
   
@@ -958,14 +449,283 @@
   
   
     <li class="md-nav__item">
-      <a href="../migration-v1-to-v2/" class="md-nav__link">
+      <a href="../architecture/overview/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Migration V1 to V2
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive explorer (C4)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/ontology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology (interactive)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-sequencers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two sequencers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtimes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtimes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-agent-stages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-agent stages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#output-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refiner-input-budgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refiner input budgets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evidence limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment-flags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment flags
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources contract
   
 
     
@@ -1016,7 +776,7 @@
   <span class="md-ellipsis">
     
   
-    Operate it
+    Operate
   
 
     
@@ -1032,7 +792,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Operate it
+    Operate
   
 
           </label>
@@ -1052,7 +812,7 @@
   <span class="md-ellipsis">
     
   
-    Operations Runbook
+    Runbook
   
 
     
@@ -1061,231 +821,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Sources Benchmark
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Sources Benchmark
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../sources-benchmark/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Run and Review
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../sources-benchmark-results-2026-11-13/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Live Results (2026-11-13)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../sources-benchmark-results-2026-11-16/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Docker Follow-up (2026-11-16)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../simplification-results-2026-12-01/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Simplification and Direct APIs
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../enrichment-fixes-2026-11-13/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Enrichment Corrections
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../availability-fixes-2026-11-16/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Membership and Availability
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -1305,7 +840,7 @@
   <span class="md-ellipsis">
     
   
-    Documentation Publishing
+    Docs publishing
   
 
     
@@ -1332,360 +867,15 @@
   
   
   
-    
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    RAG (read side)
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    RAG (read side)
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
     <li class="md-nav__item">
-      <a href="../snapshot-sources/" class="md-nav__link">
+      <a href="../more/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Direct Sources and Snapshots
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../v2-rag-tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    V2 Agent RAG Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../concept-tagging/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Concept Tagging Stage
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ontology
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Ontology
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../releases/ontology-v3.0.0/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Historical v3 Proposal
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../releases/json-schemas/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JSON Schema Graphs
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Project
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ROADMAP/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Roadmap
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../archive/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Archive
+    More
   
 
     
@@ -1725,10 +915,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#dependable-baseline-and-optional-enrichment" class="md-nav__link">
+  <a href="#two-sequencers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Dependable baseline and optional enrichment
+        Two sequencers
       
     </span>
   </a>
@@ -1736,10 +926,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#30-second-mental-model" class="md-nav__link">
+  <a href="#runtimes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        30-second mental model
+        Runtimes
       
     </span>
   </a>
@@ -1747,51 +937,50 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#stage-inventory" class="md-nav__link">
+  <a href="#agent-plan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Stage inventory
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stage inventory">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#phase-1-agent-generation-orchestrator" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phase 1 — agent generation (orchestrator)
+        Agent plan
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#phase-2-post-agent-sequence-apiextractpy" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#post-agent-stages" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Phase 2 — post-agent sequence (api/extract.py)
+        Post-agent stages
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#why-shacl_gate-is-warning-only" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#output-layers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why shacl_gate is warning-only
+        Output layers
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
+  <a href="#caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#refiner-input-budgets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1801,78 +990,12 @@
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#load-bearing-assumptions" class="md-nav__link">
+  <a href="#evidence-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Load-bearing assumptions
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Load-bearing assumptions">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#output-rdf" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Output / RDF
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stage-ordering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stage ordering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#identity" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Identity
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#idempotency" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Idempotency
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-affiliation-strategy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The affiliation strategy
+        Evidence limits
       
     </span>
   </a>
@@ -1880,10 +1003,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#internal-namespaces-for-rdf-consumers" class="md-nav__link">
+  <a href="#run-report" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Internal namespaces (for RDF consumers)
+        Run report
       
     </span>
   </a>
@@ -1891,43 +1014,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#observing-one-run" class="md-nav__link">
+  <a href="#environment-flags" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Observing one run
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#env-flags-worth-knowing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Env flags worth knowing
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-to-go-next" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where to go next
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#enrichment-evidence-and-incomplete-coverage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enrichment evidence and incomplete coverage
+        Environment flags
       
     </span>
   </a>
@@ -1954,139 +1044,60 @@
   
 
 
-<h1 id="v2-extract-pipeline-overview">V2 Extract Pipeline — Overview<a class="headerlink" href="#v2-extract-pipeline-overview" title="Permanent link">&para;</a></h1>
-<p>The v2 pipeline turns a GitHub URL into a JSON-LD graph aligned with <a href="https://open-pulse.epfl.ch/ontology">Open Pulse Ontology v2.1.2</a>. This doc is the operator-facing tour: what each stage does, what assumptions hold across the pipeline, and where to dig deeper.</p>
-<p><strong>Related:</strong> <a href="../architecture/overview/">Architecture Overview</a> for how the layers fit together · <a href="../cross-repo-contract/">Cross-Repo Contract</a> for the index-layer split.</p>
-<blockquote>
-<p><strong>Two sequencers, not one.</strong> Agent generation runs from a per-input-type
-plan in the orchestrator (<code>PLAN_BY_TYPE</code>); everything after the agents is a
-set of ordered chains in <code>pipeline/run.py</code>, executed by
-<code>services/extraction.py</code>. The stage inventory below reflects both —
-see <a href="#stage-inventory">Stage inventory</a>.</p>
-</blockquote>
-<p>Field mapping is a separate concern from stage order. Source adapters prepare
-facts; per-source/entity YAML maps rule-based agent payloads and raw/canonical
-projections. Shared YAML policies cover source routing, classification and
-unifier merging. Fetching, matching and graph algorithms remain Python. See
-<a href="../architecture/overview/#source-to-ontology-mappings">Source-to-ontology mappings</a>
-for the workflow and the single detailed editing guide.</p>
-<hr />
-<h2 id="dependable-baseline-and-optional-enrichment">Dependable baseline and optional enrichment<a class="headerlink" href="#dependable-baseline-and-optional-enrichment" title="Permanent link">&para;</a></h2>
-<p>Omitting <code>agent_runtime</code> now selects <code>rule_based</code> unless the deployment explicitly
-sets <code>V2_AGENT_RUNTIME_DEFAULT</code>. GitHub and scholarly retrieval remain available;
-the baseline does not require model credentials.</p>
-<p><code>hybrid</code> adds targeted patches for missing repository/organization fields and
-Person names that are still GitHub handles. Existing facts are retained. It
-selects at most 12 entities, prioritizing repositories, and gives the entire
-refinement stage 60 seconds. A timeout cancels async refinement and returns the
-unchanged deterministic graph with a warning. Synchronous provider threads may
-finish their current I/O after cancellation; their results cannot mutate the
-returned graph. Each refiner is capped at four model requests and eight tool
-calls (a stricter <code>V2_LLM_*</code> limit still applies).</p>
-<p><code>V2_HYBRID_EXTENDED_ENABLED=true</code> enables the existing organization resolver,
-rescue, discovery and repository-signal passes inside that same stage deadline.
-The separate bio-affiliation and GitHub-parent LLM stages now belong only to
-full <code>llm</code> mode. <code>V2_HYBRID_REFINER_ENABLED=false</code> disables hybrid refinement.
-Optional concept tagging remains separately opt-in.</p>
-<p>Failed or timed-out hybrid refinement is not cached as a completed extraction.
-Changes to the hybrid limits invalidate its pipeline-cache key. Existing cached
-responses from before these identity/citation fixes are also invalidated.</p>
-<p>Normalization and exact identity reconciliation are shared at the validation
-and output boundaries, so late enrichment cannot leave duplicate aliases with
-split membership links. Conflicting populated identifiers prevent merging;
-names alone do not establish identity.</p>
-<p>An organization owner is not a Person author. If no observed Person author is
-available, the repository now retains an empty author list and a warning;
-no synthetic Person or invented contribution count is added. The current
-canonical ontology requires an author, so its SHACL gate will report missing
-author evidence. This is an explicit completeness limitation, not fabricated
-conformance. The ontology itself is unchanged.</p>
-<p>Explicit CFF/BibTeX citation metadata and README declarations (including
-<code>Paper_:</code> links) are retained before scholarly lookups. A document can supply an
-Article when it contains a DOI, title, full valid date, a resolvable observed
-Person author, and a supported Infoscience publication/deposit URL. An
-incomplete provider hit cannot suppress that independent document evidence.
-Document assertions remain attributed to GitHub, including their dependent
-deposit; they do not claim a scholarly snapshot was queried.</p>
-<p>Partial dates, unresolved authors and unsupported deposit platforms remain
-explicit citation links with diagnostics. Most CFF examples in the November
-benchmark still need scholarly metadata to become conformant Article nodes;
-this change does not invent that metadata or extend the ontology's platforms.</p>
-<h2 id="30-second-mental-model">30-second mental model<a class="headerlink" href="#30-second-mental-model" title="Permanent link">&para;</a></h2>
-<pre class="mermaid"><code>flowchart TB
-    classDef agent fill:#e7f1ff,stroke:#3a6da3
-    classDef llm fill:#fff5e6,stroke:#b07a2e,stroke-dasharray: 5 5
-    classDef resolver fill:#e8f5e9,stroke:#3c7c46
-    classDef validate fill:#fbe9e7,stroke:#a14a3c
-    classDef output fill:#f3e5f5,stroke:#6b3a8b
-
-    URL([GitHub URL])
-
-    subgraph PHASE_1["Phase 1 · Orchestrator"]
-        CLASSIFY[classify_url] --&gt; GATHER[gather_context&lt;br/&gt;GitHub · ORCID · GIMIE · publiccode.yml · CITATION.cff]
-        GATHER --&gt; SUMMARY[context_summary_agent&lt;br/&gt;LLM brief]:::llm
-        GATHER --&gt; ROOT[Root entity agent&lt;br/&gt;repo / person / org]:::agent
-        SUMMARY --&gt; ROOT
-        ROOT --&gt; FANOUT[Fan-out agents&lt;br/&gt;persons · orgs · articles · memberships · contributions]:::agent
-    end
-
-    subgraph PHASE_2["Phase 2 · Reconciliation"]
-        PERMISSIVE[permissive_validation]
-        DEDUP[llm_dedup]:::llm
-        RECONCILE[reconcile_entities&lt;br/&gt;canonical IDs · cross-entity refs]
-        PERMISSIVE --&gt; DEDUP
-        PERMISSIVE --&gt; RECONCILE
-        DEDUP --&gt; RECONCILE
-    end
-
-    subgraph PHASE_3["Phase 3 · Affiliation resolvers"]
-        direction TB
-        RC[8b · resolve_company_to_ror&lt;br/&gt;_company → Membership + Org]:::resolver
-        RB[8c · resolve_bio_to_ror&lt;br/&gt;bio · blog · email → Membership + Org]:::resolver
-        RBLLM[8d · resolve_bio_to_ror_llm&lt;br/&gt;LLM long-tail → Membership + Org]:::resolver
-        RC --&gt; RB --&gt; RBLLM
-    end
-
-    subgraph PHASE_4["Phase 4 · Refinement"]
-        CRITIC[llm_critic&lt;br/&gt;drop low-confidence]:::llm
-        REFINER[refine_with_llm&lt;br/&gt;patch whitelisted fields]:::llm
-    end
-
-    subgraph PHASE_5["Phase 5 · Validation &amp; inference"]
-        SAUTHOR[guarantee_repo_author]
-        STRICT[strict_validation&lt;br/&gt;per-entity JSON Schema]:::validate
-        ASSEMBLE[assemble_output]
-        LV[link_veracity&lt;br/&gt;Selenium fetch + LLM]:::llm
-        ARTICLES[validate_articles]:::validate
-        AUTHOR[validate_author_classes]:::validate
-        OWNED[validate_ownership]:::validate
-        INFER_OWN[infer_owners]
-        PRUNE[prune_dangling_refs]
-        PARENTS[infer_github_handle_parents]
-        ORGREL[org_relationships&lt;br/&gt;LLM]:::llm
-        ORGUNITS[infer_org_units]
-        CONCEPTS[concept_tagging]:::llm
-    end
-
-    subgraph PHASE_6["Phase 6 · Output"]
-        JSONLD[build_jsonld_output&lt;br/&gt;JSON-LD @graph]:::output
-        SHACL[shacl_gate&lt;br/&gt;warning-only]:::output
-    end
-
-    URL --&gt; PHASE_1
-    PHASE_1 --&gt; PHASE_2
-    PHASE_2 --&gt; PHASE_3
-    PHASE_3 --&gt; PHASE_4
-    PHASE_4 --&gt; PHASE_5
-    PHASE_5 --&gt; PHASE_6
-    PHASE_6 --&gt; RESPONSE([JSON-LD response])</code></pre>
-<p>Legend: solid blue = agent, green = affiliation resolver, dashed orange = LLM-gated, red = validation, purple = output.</p>
-<p>The diagram is deliberately simplified. <code>classify_url</code> runs in the API layer <em>before</em> the orchestrator, and Phase 5 collapses a dozen inference/validation passes into one box — the full list is below.</p>
-<hr />
-<h2 id="stage-inventory">Stage inventory<a class="headerlink" href="#stage-inventory" title="Permanent link">&para;</a></h2>
-<p>Reconstructed from <code>PLAN_BY_TYPE</code> and the ordered stage chains in <code>pipeline/run.py</code> (2026-07-29). When in doubt, those two are the source of truth: each post-agent stage's name is the <code>Stage(name=...)</code> literal in its chain.</p>
-<h3 id="phase-1-agent-generation-orchestrator">Phase 1 — agent generation (orchestrator)<a class="headerlink" href="#phase-1-agent-generation-orchestrator" title="Permanent link">&para;</a></h3>
-<p>The plan <strong>varies by what the URL points at</strong>. <code>ROOT_STAGE_BY_DETECTED_TYPE</code> picks the root agent; the rest fan out.</p>
+<h1 id="v2-extraction-pipeline">V2 extraction pipeline<a class="headerlink" href="#v2-extraction-pipeline" title="Permanent link">&para;</a></h1>
+<p><code>/v2/extract</code> turns a GitHub URL (repository, user or organization) into JSON-LD
+in the <a href="https://open-pulse.epfl.ch/ontology">Open Pulse Ontology</a> v3 canonical
+shapes, built from a v2.1.2-shaped internal intermediate. This page lists the
+stages, gates, flags and output layers; the
+<a href="../architecture/overview/">architecture overview</a> explains the layers around it.</p>
+<p>For an interactive view of this flow, open the <a href="../architecture/explorer/">architecture explorer</a>.</p>
+<h2 id="two-sequencers">Two sequencers<a class="headerlink" href="#two-sequencers" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Agent plan</strong>: <code>PLAN_BY_TYPE</code> in <code>pipeline/orchestrator.py</code>, one plan per
+   detected URL type, run with fan-out concurrency and retries.</li>
+<li><strong>Post-agent chains</strong>: ordered <code>Stage(name=...)</code> lists in <code>pipeline/run.py</code>,
+   executed by <code>services/extraction.py</code> (called from <code>api/extract.py</code>).</li>
+</ol>
+<p>Field mapping is separate from stage order: YAML maps prepared facts into agent
+payloads and the raw/canonical projections, while fetching, matching and graph
+algorithms stay in Python (<a href="../architecture/overview/#source-to-ontology-mappings">source-to-ontology mappings</a>).</p>
+<h2 id="runtimes">Runtimes<a class="headerlink" href="#runtimes" title="Permanent link">&para;</a></h2>
+<p><code>agent_runtime</code> selects the agent implementations and gates the model stages.
+Omitting it uses <code>V2_AGENT_RUNTIME_DEFAULT</code> (<code>rule_based</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Runtime</th>
+<th>Agents</th>
+<th>Model stages</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rule_based</code></td>
+<td>rule-based</td>
+<td>none; no model credentials needed</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>rule-based</td>
+<td><code>refine_with_llm</code> only</td>
+</tr>
+<tr>
+<td><code>llm</code></td>
+<td>LLM</td>
+<td><code>context_summary_agent</code>, <code>llm_dedup</code>, <code>resolve_bio_to_ror_llm</code>, <code>llm_critic</code> (opt-in), <code>link_veracity</code>, the parent selector in <code>github_handle_parents</code>, <code>org_relationships</code></td>
+</tr>
+</tbody>
+</table>
+<p>Concept tagging is gated by its own flag, not by the runtime. Hybrid refinement
+keeps existing facts and patches missing fields, and Person names that are still
+GitHub handles, on a bounded set of entities under one stage-wide deadline. Each
+refiner gets at most four model requests and eight tool calls (a stricter
+<code>V2_LLM_*</code> limit still wins); a timeout returns the deterministic graph unchanged.</p>
+<h2 id="agent-plan">Agent plan<a class="headerlink" href="#agent-plan" title="Permanent link">&para;</a></h2>
+<p>Every plan starts with <code>context_gather</code>; <code>ROOT_STAGE_BY_DETECTED_TYPE</code> picks the
+root agent.</p>
 <table>
 <thead>
 <tr>
@@ -2113,186 +1124,281 @@ this change does not invent that metadata or extend the ontology's platforms.</p
 </tr>
 </tbody>
 </table>
-<p>All three begin with <code>context_gather</code>. Two things that look like stages but aren't:</p>
 <ul>
-<li><strong><code>classify_url</code></strong> runs in the API layer before the orchestrator is invoked.</li>
-<li><strong><code>context_summary_agent</code></strong> runs <em>inside</em> <code>context_gather</code>, LLM runtime only, and <strong>fails open</strong> — on error the pipeline continues without a compiled summary and records a warning. So a missing summary degrades entity quality silently rather than failing the request.</li>
+<li>URL classification (<code>classify_url</code>) runs before the orchestrator, not as a stage.</li>
+<li><code>context_summary_agent</code> runs inside <code>context_gather</code> (<code>llm</code> only) and fails
+  open: the run continues without a summary and records a warning.</li>
+<li>User and organization flows keep owned repositories as <code>pulse:owns</code>
+  references; <code>V2_EXPAND_OWNED_REPOS=true</code> materialises them, capped by
+  <code>V2_MAX_REPO_FANOUT_ORG</code> (25) and <code>V2_MAX_REPO_FANOUT_USER</code> (50).</li>
 </ul>
-<p>Fan-out is capped: <code>V2_MAX_REPO_FANOUT_ORG</code> (25) and <code>V2_MAX_REPO_FANOUT_USER</code> (50), and by default owned repos are emitted as <code>pulse:owns</code> references rather than materialised entities unless <code>V2_EXPAND_OWNED_REPOS=true</code>.</p>
-<h3 id="phase-2-post-agent-sequence-apiextractpy">Phase 2 — post-agent sequence (<code>api/extract.py</code>)<a class="headerlink" href="#phase-2-post-agent-sequence-apiextractpy" title="Permanent link">&para;</a></h3>
+<h2 id="post-agent-stages">Post-agent stages<a class="headerlink" href="#post-agent-stages" title="Permanent link">&para;</a></h2>
+<p>Chains run top to bottom. Names are the <code>Stage(name=...)</code> literals (also the log
+names), with the stage function where it differs; bookkeeping steps are omitted.
+Flag defaults are under <a href="#environment-flags">environment flags</a>.</p>
 <table>
 <thead>
 <tr>
+<th>Chain</th>
 <th>Stage</th>
-<th>What it does</th>
+<th>Runs when</th>
+<th>Does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td><code>RECONCILE_CHAIN</code></td>
 <td><code>permissive_validation</code></td>
+<td>always</td>
 <td>per-entity permissive schema pass</td>
 </tr>
 <tr>
-<td><code>llm_dedup</code> <strong>[LLM]</strong></td>
-<td>cross-bucket dedup + ID remap (fail-open)</td>
+<td></td>
+<td><code>llm_dedup</code></td>
+<td><code>llm</code></td>
+<td>cross-bucket entity dedup and ID remap</td>
 </tr>
 <tr>
-<td><code>reconcile_entities</code></td>
-<td>ID canonicalisation + linkage; anonymises emails</td>
+<td></td>
+<td><code>reconciliation</code></td>
+<td>always</td>
+<td><code>reconcile_entities</code>: ID canonicalisation and linkage; anonymises emails</td>
 </tr>
 <tr>
+<td><code>RESOLVER_CHAIN</code></td>
 <td><code>resolve_company_to_ror</code></td>
-<td><code>_company</code> → ROR: Membership + Org stub</td>
+<td><code>V2_RESOLVE_COMPANY_TO_ROR</code></td>
+<td><code>_company</code> → ROR Membership + Organization</td>
 </tr>
 <tr>
+<td></td>
 <td><code>resolve_bio_to_ror</code></td>
-<td>bio / blog / email → ROR: Membership + Org stub</td>
+<td><code>V2_RESOLVE_BIO_TO_ROR</code></td>
+<td>bio / blog / email → ROR Membership + Organization</td>
 </tr>
 <tr>
-<td><code>resolve_bio_to_ror_llm</code> <strong>[LLM]</strong></td>
+<td></td>
+<td><code>resolve_bio_to_ror_llm</code></td>
+<td><code>llm</code> + <code>V2_RESOLVE_BIO_TO_ROR_LLM</code></td>
 <td>LLM long-tail affiliation resolver</td>
 </tr>
 <tr>
+<td></td>
 <td><code>resolve_placeholder_orgs_to_ror</code></td>
-<td>upgrade placeholder Orgs to real ROR entities</td>
+<td><code>V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR</code></td>
+<td>upgrade UUID-placeholder organizations to ROR</td>
 </tr>
 <tr>
-<td><code>llm_critic</code> <strong>[LLM, off by default]</strong></td>
-<td>drop suggestions</td>
+<td><code>REFINEMENT_CHAIN</code></td>
+<td><code>llm_critic</code></td>
+<td><code>llm</code> + <code>V2_APPLY_CRITIC_PRUNING</code></td>
+<td>drop entities judged unsupported</td>
 </tr>
 <tr>
-<td><code>refine_with_llm</code> <strong>[hybrid]</strong></td>
-<td>whitelisted-field patches over rule-based output</td>
+<td></td>
+<td><code>refine_with_llm</code></td>
+<td><code>hybrid</code> + <code>V2_HYBRID_REFINER_ENABLED</code></td>
+<td>bounded patches over the deterministic graph</td>
 </tr>
 <tr>
+<td><code>RECONCILED_CHAIN</code></td>
 <td><code>guarantee_repo_author</code></td>
-<td>use an existing Person owner as <code>schema:author</code> when empty; otherwise report missing evidence</td>
+<td>always</td>
+<td>use an existing Person owner as author; otherwise keep the list empty and warn</td>
 </tr>
 <tr>
+<td></td>
+<td><code>validate_org_github_handles</code></td>
+<td>always</td>
+<td>stamp or drop <code>@handle</code>-named organizations using GitHub</td>
+</tr>
+<tr>
+<td><code>OUTPUT_CHAIN</code></td>
 <td><code>strict_validation</code></td>
+<td>always</td>
 <td>per-entity strict JSON Schema check</td>
 </tr>
 <tr>
-<td><code>assemble_output</code></td>
-<td>split graph into root / related / excluded</td>
+<td></td>
+<td><code>output_assembly</code></td>
+<td>always</td>
+<td>split the graph into root / related / excluded</td>
 </tr>
 <tr>
-<td><code>link_veracity</code> <strong>[LLM]</strong></td>
-<td>verify URLs via Selenium + LLM; on failure promotes failed-ID entities and prunes dead links</td>
+<td></td>
+<td><code>critic_exclusions</code></td>
+<td>always</td>
+<td>add critic-dropped entities to <code>excluded</code></td>
 </tr>
 <tr>
+<td></td>
+<td><code>link_veracity</code></td>
+<td><code>llm</code> + <code>V2_LINK_VERACITY_ENABLED</code>, not in snapshot mode</td>
+<td>verify URLs (Selenium + LLM); promote failed-ID entities and prune dead links</td>
+</tr>
+<tr>
+<td><code>ASSEMBLED_CHAIN</code></td>
 <td><code>validate_articles</code></td>
+<td>always</td>
 <td>drop placeholder / sentinel-DOI articles</td>
 </tr>
 <tr>
-<td><code>validate_author_classes</code></td>
-<td>drop <code>schema:author</code> refs that aren't a <code>schema:Person</code></td>
+<td></td>
+<td><code>author_class_validation</code></td>
+<td>always</td>
+<td><code>validate_author_classes</code>: drop <code>schema:author</code> refs that are not a Person</td>
 </tr>
 <tr>
-<td><code>validate_ownership</code></td>
-<td>strip mismatched <code>pulse:owns</code></td>
+<td></td>
+<td><code>ownership_check</code></td>
+<td>always</td>
+<td><code>validate_ownership</code>: strip mismatched <code>pulse:owns</code></td>
 </tr>
 <tr>
-<td><code>infer_owners</code></td>
-<td>link observed owners with <code>pulse:owns</code> / <code>pulse:ownedBy</code>; normalize references without inventing people</td>
+<td></td>
+<td><code>owner_inference</code></td>
+<td>always</td>
+<td><code>infer_owners</code>: link observed owners via <code>pulse:owns</code> / <code>pulse:ownedBy</code></td>
 </tr>
 <tr>
-<td><code>validate_ownership</code> <em>(again)</em></td>
-<td>second pass — catches inverse edges <code>infer_owners</code> just added</td>
+<td></td>
+<td><code>inverse_consistency</code></td>
+<td>always</td>
+<td><code>validate_ownership</code> again, for edges <code>owner_inference</code> added</td>
 </tr>
 <tr>
+<td></td>
 <td><code>prune_dangling_refs</code></td>
+<td>always</td>
 <td>drop refs whose target left the graph</td>
 </tr>
 <tr>
-<td><code>infer_github_handle_parents</code></td>
-<td>ROR fuzzy-search for each GitHub org's parent; stamp <code>unitOf</code></td>
+<td></td>
+<td><code>github_handle_parents</code></td>
+<td>always (LLM selector in <code>llm</code>)</td>
+<td><code>infer_github_handle_parents</code>: ROR parents for GitHub orgs, stamped as <code>unitOf</code></td>
 </tr>
 <tr>
-<td><code>org_relationships</code> <strong>[LLM]</strong></td>
-<td>whole-graph call refining <code>unitOf</code> edges</td>
+<td></td>
+<td><code>org_relationships</code></td>
+<td><code>llm</code></td>
+<td>whole-graph refinement of <code>unitOf</code> edges</td>
 </tr>
 <tr>
-<td><code>infer_org_units</code></td>
-<td>deterministic name-token fallback for <code>unitOf</code></td>
+<td></td>
+<td><code>org_unit_inference</code></td>
+<td>always</td>
+<td><code>infer_org_units</code>: name-token fallback for <code>unitOf</code></td>
 </tr>
 <tr>
+<td></td>
 <td><code>demote_github_props_to_units</code></td>
+<td>always</td>
 <td>move GitHub-only props off ROR-identified orgs</td>
 </tr>
 <tr>
-<td><code>emit_fork_parent_stubs</code></td>
-<td>materialise a fork's upstream repository from its URL; do not infer people or authors</td>
+<td></td>
+<td><code>fork_parent_stubs</code></td>
+<td>always</td>
+<td><code>emit_fork_parent_stubs</code>: upstream repository stub, no people or authors</td>
 </tr>
 <tr>
-<td><code>infer_article_source_organization</code></td>
-<td>attribute articles to a source organisation</td>
+<td></td>
+<td><code>article_source_org_inference</code></td>
+<td>always</td>
+<td>attribute articles to a source organization</td>
 </tr>
 <tr>
-<td><code>concept_tagging</code> <strong>[off by default]</strong></td>
-<td>EPFL Graph concepts / keywords / disciplines onto the root repo</td>
+<td><code>PAYLOAD_CHAIN</code></td>
+<td><code>rule_based_disciplines</code></td>
+<td>repository root</td>
+<td>deterministic discipline selection from EPFL Graph source facts</td>
 </tr>
 <tr>
-<td><code>tag_rule_based_disciplines</code></td>
-<td>deterministic discipline fallback</td>
+<td></td>
+<td><code>concept_tagging</code></td>
+<td>repository root + <code>V2_CONCEPT_TAGGING_ENABLED</code></td>
+<td>concepts / keywords / disciplines (<a href="../concept-tagging/">concept tagging</a>)</td>
 </tr>
 <tr>
-<td><code>build_jsonld_output</code></td>
-<td>v2-shaped JSON-LD <code>@graph</code>; strips redundant <code>pulse:ror</code>. Since the v3 flip this is an <em>intermediate</em>, not the response</td>
+<td></td>
+<td><code>jsonld_build</code></td>
+<td>always</td>
+<td><code>build_jsonld_output</code>: the v2-shaped intermediate graph</td>
 </tr>
 <tr>
-<td><code>substrate_projection</code> <strong>[off by default]</strong></td>
-<td>project that intermediate into the v3 <strong>raw</strong> shapes, grouped into one named graph per <code>pulse:ExtractionOutput</code>. An entity with two sources is emitted once per source, its properties partitioned between the copies. Each output names the index build it read via <code>prov:used</code> → <code>pulse:SourceSnapshot</code>. Returned as <code>substrate</code></td>
+<td></td>
+<td><code>substrate_projection</code></td>
+<td><code>V2_SUBSTRATE_ENABLED</code></td>
+<td>raw layer; must precede <code>canonical_projection</code>, which replaces the intermediate</td>
 </tr>
 <tr>
+<td></td>
 <td><code>canonical_projection</code></td>
-<td>project the intermediate into the v3 <strong>canonical</strong> shapes and swap in the generated <code>@context</code>. This is what <code>output</code> carries</td>
+<td><code>V2_CANONICAL_OUTPUT_ENABLED</code></td>
+<td>v3 canonical graph with the generated <code>@context</code></td>
 </tr>
 <tr>
+<td></td>
 <td><code>shacl_gate</code></td>
-<td>SHACL validation — <strong>warning-only</strong>, see below</td>
+<td>always</td>
+<td>SHACL validation, warning-only</td>
 </tr>
 <tr>
+<td></td>
 <td><code>extraction_run</code></td>
-<td>describe the run as a <code>pulse:ExtractionRun</code> + <code>prov:SoftwareAgent</code>, beside <code>output</code></td>
+<td>always</td>
+<td><code>pulse:ExtractionRun</code> + <code>prov:SoftwareAgent</code></td>
 </tr>
 <tr>
-<td><code>substrate_write</code> <strong>[off by default]</strong></td>
-<td>fold the run descriptor into the substrate's meta graph and POST the quads to Oxigraph</td>
-</tr>
-<tr>
-<td><code>compute_stats</code></td>
-<td>response counters and timings</td>
+<td></td>
+<td><code>substrate_write</code></td>
+<td><code>V2_SUBSTRATE_ENABLED</code></td>
+<td>fold the run into the meta graph, validate, POST to Oxigraph</td>
 </tr>
 </tbody>
 </table>
-<p>Raw projection reads a private normalized intermediate that retains source facts
-such as <code>_subscribers_count</code> and <code>_bio</code>. Public JSON-LD strips those keys (or
-renames them for debug output), so it cannot supply the raw mappings. The private
-copy is excluded from state serialization, and raw output removes internal keys
-recursively. GitHub profile mappings run only for GitHub profiles; ORCID biography
-does not become a GitHub biography. <code>schema:programmingLanguage</code> carries programming
-languages; <code>pulse:language</code> is reserved for natural language.</p>
-<h3 id="why-shacl_gate-is-warning-only">Why <code>shacl_gate</code> is warning-only<a class="headerlink" href="#why-shacl_gate-is-warning-only" title="Permanent link">&para;</a></h3>
-<p>It reports violations as <code>result.warnings</code> instead of rejecting the graph, so conformance is the <em>upstream</em> stages' job. Four common violations are fixed deterministically rather than left to the gate: <code>pulse:ownedBy</code> IRI shape (<code>infer_owners</code>), redundant <code>pulse:ror</code> on ROR-identified orgs (<code>build_jsonld_output</code>), inverted Membership dates (both membership agents), and non-Person <code>schema:author</code> refs (<code>validate_author_classes</code>). If you add a shape, add the fix upstream — a red gate does not stop a response.</p>
-<h3 id="refiner-input-budgets">Refiner input budgets<a class="headerlink" href="#refiner-input-budgets" title="Permanent link">&para;</a></h3>
-<p>All hybrid refiner and affiliation/parent-resolver calls select bounded evidence
-before sending a prompt. Entity refiners retain the target identity, UUID, source
-tags, existing patchable values and descriptive facts; full gathered context and
-relationship lists are omitted. The neighbor tool remains available for related
-entities. Oversized text uses verbatim prefixes and record lists retain complete
-selected identifiers. <code>input_selection</code> explicitly marks incomplete evidence;
-absence from that selection must not be interpreted as a negative finding.
-These selections do not modify pipeline entities or recorded source observations.</p>
-<p>The budget counts serialized UTF-8 bytes, a conservative text-token upper bound
-for byte-fallback/BPE tokenizers including the deployed GPT-OSS model. It does
-not estimate tokens as characters divided by four. System instructions, output
-and tool schemas, and message history are included. Each model request (including
-tool rounds and retries) checks the history, with separate protocol and output
-reserves. Tool results are bounded after observation, preserving observed snapshot
-and upstream descriptors; source evidence/citations still refer to the original
-observation. Required identities that cannot fit produce an explicit refiner
-failure instead of a truncated identifier or fabricated evidence.</p>
+<p><code>compute_stats</code> then builds the response counters outside the chains.</p>
+<p><strong>Affiliation resolvers</strong> run strongest signal first. Each accepted match adds a
+Membership, plus an Organization stub when that ROR is not yet in the graph. A
+hit needs score ≥ 0.55, an allowed organization type and either a top-2 gap
+≥ 0.02 or an exact name match (constants in <code>resolve_company_to_ror.py</code>); the
+LLM resolver also needs confidence ≥ 0.7 and a verbatim quote from the source.</p>
+<p><strong><code>shacl_gate</code></strong> never rejects the graph: violations become warnings. It uses the
+v3 canonical shapes when <code>canonical_projection</code> ran, the v2.1.2 bundle otherwise.
+Conformance is the upstream stages' job (<code>owner_inference</code> turns bare-login
+<code>pulse:ownedBy</code> values into IRIs, <code>jsonld_build</code> strips redundant <code>pulse:ror</code>,
+the membership agents swap inverted dates, <code>author_class_validation</code> drops
+non-Person authors), so add the fix upstream when you add a shape.</p>
+<h2 id="output-layers">Output layers<a class="headerlink" href="#output-layers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>output</code></strong>: the v3 canonical graph, or the v2-shaped graph with
+  <code>V2_CANONICAL_OUTPUT_ENABLED=false</code>.</li>
+<li><strong><code>substrate</code></strong> (opt-in): the same intermediate in the v3 raw shapes, one named
+  graph per <code>pulse:ExtractionOutput</code> (one platform's slice of one run). An entity
+  with two sources is emitted once per source, its properties split between the
+  copies; outputs from versioned sources name their <code>pulse:SourceSnapshot</code> via
+  <code>prov:used</code>.</li>
+<li><strong><code>extraction_run</code></strong>: the run as <code>pulse:ExtractionRun</code> + <code>prov:SoftwareAgent</code>,
+  beside <code>output</code> rather than inside it.</li>
+</ul>
+<h2 id="caching">Caching<a class="headerlink" href="#caching" title="Permanent link">&para;</a></h2>
+<p>Provider, agent-verdict and pipeline caches share one SQLite file
+(<code>V2_PROVIDER_CACHE_PATH</code>). The pipeline cache stores the whole response, keyed
+on the URL, runtime, output options, hybrid limits, canonical/substrate flags and
+mapping fingerprint. A hit returns before any chain runs: nothing reaches the
+substrate store and the original run's graph IRIs are replayed, so use
+<code>V2_PIPELINE_CACHE_ENABLED=false</code> or <code>refresh</code> to accumulate a corpus. Responses
+are not cached after failed or timed-out hybrid refinement, unavailable
+providers, degraded contributor coverage, source gaps or catalog snapshot
+queries; snapshot mode with <code>llm</code> or <code>hybrid</code> bypasses the cache.</p>
+<h2 id="refiner-input-budgets">Refiner input budgets<a class="headerlink" href="#refiner-input-budgets" title="Permanent link">&para;</a></h2>
+<p>Hybrid refiners and the LLM affiliation and parent resolvers bound their input
+before each prompt (<code>agents/llm/refiners/input_budget.py</code>), counting serialized
+UTF-8 bytes, including instructions, schemas and history, as a conservative
+token bound. Identities and source descriptors are never truncated;
+<code>input_selection</code> marks incomplete evidence, and a required identity that cannot
+fit fails the refiner. Input plus output must fit the context window.</p>
 <table>
 <thead>
 <tr>
@@ -2305,202 +1411,51 @@ failure instead of a truncated identifier or fabricated evidence.</p>
 <tr>
 <td><code>V2_REFINER_CONTEXT_TOKENS</code></td>
 <td style="text-align: right;">131072</td>
-<td>Configured model context window</td>
+<td>configured model context window</td>
 </tr>
 <tr>
 <td><code>V2_REFINER_INPUT_TOKENS</code></td>
 <td style="text-align: right;">64000</td>
-<td>Conservative full request input ceiling</td>
+<td>full request input ceiling</td>
 </tr>
 <tr>
 <td><code>V2_REFINER_OUTPUT_TOKENS</code></td>
 <td style="text-align: right;">8192</td>
-<td>Reserved and enforced maximum output tokens</td>
+<td>reserved and enforced maximum output</td>
 </tr>
 <tr>
 <td><code>V2_REFINER_PROTOCOL_TOKENS</code></td>
 <td style="text-align: right;">8192</td>
-<td>Reserve for provider framing and additional instructions</td>
+<td>reserve for provider framing</td>
 </tr>
 <tr>
 <td><code>V2_REFINER_PROMPT_BYTES</code></td>
 <td style="text-align: right;">24000</td>
-<td>Initial user prompt ceiling, further reduced for fixed scaffolding</td>
+<td>initial user prompt ceiling</td>
 </tr>
 <tr>
 <td><code>V2_REFINER_TOOL_BYTES</code></td>
 <td style="text-align: right;">8000</td>
-<td>Serialized result ceiling per tool call</td>
+<td>serialized result ceiling per tool call</td>
 </tr>
 </tbody>
 </table>
-<p>Configure the context and input ceilings together when selecting a smaller model;
-input plus output must fit the context window. No window is inferred from a model
-name. The conservative byte bound applies to the tokenizer family above; other
-tokenizer families require a verified bound before deployment. Selection can omit
-relevant evidence beyond the retained prefixes/records, and accumulated reasoning
-or indispensable evidence can still exhaust the budget; such failures are reported
-by the existing refiner stage. This prevents oversized requests, not provider
-latency or all extraction timeouts.</p>
-<p>In a live SciPy snapshot-mode comparison on 17 November 2026, the old
-repository refiner was rejected for 299,426 input tokens against a 131,072-token
-window. The bounded refiner completed successfully with 2,752 input tokens and
-297 output tokens. Full extraction took 488.8 seconds before and 463.7 seconds
-after in that single matched pair; both canonical and substrate graphs passed
-SHACL. This verifies the oversized-prompt fix, not a general latency guarantee.
-The hybrid graphs were not semantically identical: the new run omitted a
-Quansight affiliation and selected a broad computer-engineering discipline.
-Those decisions need accuracy review; schema conformance alone does not validate
-them. The retained comparison is in
-<code>data/benchmarks/snapshot-performance-20261117/live/</code>.</p>
-<hr />
-<h2 id="load-bearing-assumptions">Load-bearing assumptions<a class="headerlink" href="#load-bearing-assumptions" title="Permanent link">&para;</a></h2>
-<p>These invariants are the contract every stage relies on. Breaking one of them tends to cause silent-drop bugs that look like "the pipeline ran but the graph is empty."</p>
-<h3 id="output-rdf">Output / RDF<a class="headerlink" href="#output-rdf" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Assumption</th>
-<th>Why it matters</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Every entity emitted matches an existing SHACL shape</td>
-<td>Strict-validation gate refuses entities outside the ontology.</td>
-</tr>
-<tr>
-<td>No new predicates on existing shapes — extensions go to <code>gme-internal:</code></td>
-<td>The ontology is closed-world; novelty without <code>gme-internal:</code> triggers <code>additionalProperties</code> errors.</td>
-</tr>
-<tr>
-<td><code>schema:affiliation</code> is <strong>never</strong> emitted on <code>schema:Person</code></td>
-<td>Affiliation-with-evidence is modelled as <code>org:Membership</code>. Resolver stages materialise Memberships instead.</td>
-</tr>
-<tr>
-<td>JSON-LD keys use short-form prefixes (<code>schema:name</code>), never full IRIs</td>
-<td>Full-IRI keys are silently dropped by rdflib because the @context has no <code>@vocab</code> fallback.</td>
-</tr>
-<tr>
-<td>Predicates whose object is a URL must declare <code>@type: @id</code> in @context</td>
-<td>Otherwise the URL becomes an RDF literal, not an IRI node, and SPARQL queries fail silently.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="stage-ordering">Stage ordering<a class="headerlink" href="#stage-ordering" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Assumption</th>
-<th>Why it matters</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Reconciliation runs before any stage that references canonical IDs</td>
-<td>Membership composites and Org references all assume canonical IRIs.</td>
-</tr>
-<tr>
-<td>Resolver stages (8b/c/d) run AFTER reconciliation, BEFORE the critic</td>
-<td>Resolver output feeds the critic; running before reconciliation would use raw (non-canonical) Person ids in composites.</td>
-</tr>
-<tr>
-<td>Strict validation runs BEFORE JSON-LD output assembly</td>
-<td>Two layers strip <code>_</code>-prefixed fields — validator (<code>StrictSchemaValidator</code>) and output builder (<code>_drop_internal_keys</code>). Defense in depth.</td>
-</tr>
-<tr>
-<td>Reconciliation requires evidence to build a Membership from agent output</td>
-<td>Phantom-org guard ("Statistics Botswana" class). Resolver stages have their <strong>own</strong> strict ROR acceptance gate and bypass this — they're the only authorised path to evidence-free Memberships.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="identity">Identity<a class="headerlink" href="#identity" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Assumption</th>
-<th>Why it matters</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Composite Membership IDs use <code>__</code> (double underscore)</td>
-<td><code>_extract_composite_pair</code> accepts <code>_</code> and <code>__</code> for back-compat; new code uses <code>__</code>.</td>
-</tr>
-<tr>
-<td>ROR URL is the canonical Org id when available</td>
-<td>Falls back to GitHub handle / Infoscience id / UUID per <code>idSource</code>.</td>
-</tr>
-<tr>
-<td><code>_email</code> carries <code>&lt;sha256_prefix&gt;@&lt;domain&gt;</code></td>
-<td>Resolvers match on domain; agents must never stamp raw emails.</td>
-</tr>
-<tr>
-<td>Repository <code>@id</code> is the GitHub <code>{owner}/{repo}</code> handle</td>
-<td><code>urn:pulse:</code> prefix added only at output.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="idempotency">Idempotency<a class="headerlink" href="#idempotency" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Assumption</th>
-<th>Why it matters</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Resolver stages are idempotent — re-running adds nothing</td>
-<td>Existing Org IRIs + Membership composites pre-computed as de-dup sets. Safe to re-extract a cached graph.</td>
-</tr>
-<tr>
-<td>DuckDB IRI migrations are atomic</td>
-<td>CTAS-swap (<code>CREATE shadow → INSERT → DROP original → RENAME</code>) wrapped in <code>BEGIN/COMMIT</code>. A mid-migration crash rolls back to the pre-migration state.</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h2 id="the-affiliation-strategy">The affiliation strategy<a class="headerlink" href="#the-affiliation-strategy" title="Permanent link">&para;</a></h2>
-<p>When the resolver stages find a high-confidence ROR match for a Person, they create:</p>
-<ol>
-<li><strong><code>org:Membership</code></strong> linking Person → Organization. No role, no dates (we have no evidence).</li>
-<li><strong><code>org:Organization</code></strong> stub with <code>pulse:ror</code>, <code>schema:identifier</code>, <code>identifiers.uuid</code>, <code>schema:name</code>, <code>idSource = pulse:ror</code> — only when that ROR URL isn't already in the graph.</li>
-<li><strong>Provenance</strong> via <code>_source</code> on both entities. Stripped at output unless <code>include_internal_fields=true</code>. Values: <code>resolve_company_to_ror</code>, <code>resolve_bio_to_ror</code>, <code>resolve_bio_to_ror_llm</code>.</li>
-</ol>
-<pre class="mermaid"><code>graph LR
-    P[schema:Person] --&gt;|org:hasMembership| M[org:Membership&lt;br/&gt;id=PersonId__RorURL]
-    M --&gt;|org:organization| O[org:Organization&lt;br/&gt;id=RorURL&lt;br/&gt;idSource=pulse:ror]
-    style P fill:#e7f1ff,stroke:#3a6da3
-    style M fill:#e8f5e9,stroke:#3c7c46
-    style O fill:#fff5e6,stroke:#b07a2e</code></pre>
-<p><strong>Acceptance gate</strong> (shared across stages 8b/c/d):
-- Top-1 ROR hit score ≥ 0.55
-- Top-1 types ∈ {company, education, funder, facility, government, nonprofit}
-- Top-2 score gap ≥ 0.02, OR top-1 name (with country stripped) matches the query exactly</p>
-<p>The LLM stage (8d) additionally requires <code>confidence ≥ 0.7</code> from the bio-resolver agent and a verbatim quote from the source text in <code>reason</code>.</p>
-<hr />
-<h2 id="internal-namespaces-for-rdf-consumers">Internal namespaces (for RDF consumers)<a class="headerlink" href="#internal-namespaces-for-rdf-consumers" title="Permanent link">&para;</a></h2>
-<p>The pipeline collects rich metadata the v2 ontology doesn't model — but we still want it available for SPARQL queries when consumers opt in via <code>?include_internal_fields=true</code>. Two separate non-ontology vocabularies handle this:</p>
-<ul>
-<li><strong><code>gme-internal:</code></strong> → <code>https://openpulse.science/git-metadata-extractor#</code> — catch-all for GitHub / ORCID / Infoscience / ROR fields without an ontology term. <code>_company</code> → <code>gme-internal:company</code>, <code>_bio</code> → <code>gme-internal:bio</code>, etc.</li>
-<li><strong><code>publiccode:</code></strong> → <code>https://yml.publiccode.tools/</code> — when a repo carries <code>publiccode.yml</code>, scalar/list top-level fields are hoisted into this namespace (<code>publiccode:license</code>, <code>publiccode:softwareType</code>, …) so they're directly queryable. Nested sub-trees stay inside <code>gme-internal:publiccode</code>.</li>
-</ul>
-<p>Both namespaces register in <code>@context</code> only when <code>include_internal_fields=true</code>, so default output stays strictly ontology-conformant.</p>
-<hr />
-<h2 id="observing-one-run">Observing one run<a class="headerlink" href="#observing-one-run" title="Permanent link">&para;</a></h2>
-<p>Set <code>include_run_report=true</code> on GET or POST extraction for the actual generation
-and post-processing timeline. The optional <code>run_report</code> includes stage outcomes,
-activity and retrieval links, property-change summaries, validator results and
-model usage. Default requests do not take report snapshots or attach the report.
-Cache hits are labelled reuse and do not claim fresh extraction or model cost.
-See the <a href="../v2-api-reference/#optional-run-report">API contract and example</a>.</p>
-<p>The report records function execution and explicit outcomes; stage completion
-does not imply every optional side effect, such as a configured store write,
-took place. Validation conformance and model/retrieval failures remain separately
-inspectable. <code>stats.stages_completed</code> is retained for compatibility and is not
-the authoritative execution timeline.</p>
-<h2 id="env-flags-worth-knowing">Env flags worth knowing<a class="headerlink" href="#env-flags-worth-knowing" title="Permanent link">&para;</a></h2>
+<h2 id="evidence-limits">Evidence limits<a class="headerlink" href="#evidence-limits" title="Permanent link">&para;</a></h2>
+<p>The pipeline reports missing evidence instead of inventing it. Paper references
+from CFF, BibTeX and README survive as <code>schema:citation</code> IRIs, but a document
+yields an Article only with DOI, title, full date, observed Person author and a
+supported Infoscience deposit URL. DESCRIPTION authors need an explicit <code>aut</code>
+role and a checksum-valid ORCID. Partial contributor retrieval is reported as a
+warning (GIMIE completeness is unknown; the REST fallbacks read at most three
+pages), and Infoscience failures warn instead of being cached as empty results.
+Details: <a href="../enrichment-fixes-2026-11-13/">enrichment fixes</a> and the
+<a href="../availability-fixes-2026-11-16/">availability follow-up</a>.</p>
+<h2 id="run-report">Run report<a class="headerlink" href="#run-report" title="Permanent link">&para;</a></h2>
+<p><code>include_run_report=true</code> adds a <code>run_report</code> with stage outcomes, retrieval
+links, validator results and model usage; cache hits are labelled reuse.
+<code>stats.stages_completed</code> is kept only for compatibility. See the
+<a href="../v2-api-reference/#optional-run-report">report contract</a>.</p>
+<h2 id="environment-flags">Environment flags<a class="headerlink" href="#environment-flags" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2513,227 +1468,92 @@ the authoritative execution timeline.</p>
 <tr>
 <td><code>V2_AGENT_RUNTIME_DEFAULT</code></td>
 <td><code>rule_based</code></td>
-<td>Pipeline mode (<code>rule_based</code> / <code>llm</code> / <code>hybrid</code>).</td>
+<td>runtime when a request omits <code>agent_runtime</code></td>
 </tr>
 <tr>
-<td><code>V2_RESOLVE_COMPANY_TO_ROR</code></td>
+<td><code>V2_RESOLVE_COMPANY_TO_ROR</code>, <code>V2_RESOLVE_BIO_TO_ROR</code>, <code>V2_RESOLVE_BIO_TO_ROR_LLM</code>, <code>V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR</code></td>
 <td><code>true</code></td>
-<td><code>resolve_company_to_ror</code> (deterministic <code>_company</code> → ROR).</td>
-</tr>
-<tr>
-<td><code>V2_RESOLVE_BIO_TO_ROR</code></td>
-<td><code>true</code></td>
-<td><code>resolve_bio_to_ror</code> (deterministic bio/blog/email → ROR).</td>
-</tr>
-<tr>
-<td><code>V2_RESOLVE_BIO_TO_ROR_LLM</code></td>
-<td><code>true</code></td>
-<td><code>resolve_bio_to_ror_llm</code> (LLM long-tail). Full LLM runtime only.</td>
+<td>the matching resolver stage</td>
 </tr>
 <tr>
 <td><code>V2_RESOLVE_BIO_TO_ROR_LLM_CONCURRENCY</code></td>
 <td><code>4</code></td>
-<td>Semaphore for the LLM resolver.</td>
-</tr>
-<tr>
-<td><code>V2_HYBRID_REFINER_ENABLED</code></td>
-<td><code>true</code></td>
-<td><code>refine_with_llm</code> (hybrid runtime).</td>
-</tr>
-<tr>
-<td><code>V2_HYBRID_TIMEOUT_SECONDS</code></td>
-<td><code>60</code></td>
-<td>Whole refinement deadline (positive, at most 600 seconds).</td>
-</tr>
-<tr>
-<td><code>V2_HYBRID_MAX_ENTITIES</code></td>
-<td><code>12</code></td>
-<td>Maximum selected existing entities (1?100).</td>
-</tr>
-<tr>
-<td><code>V2_HYBRID_EXTENDED_ENABLED</code></td>
-<td><code>false</code></td>
-<td>Broader resolver/rescue/discovery/signals passes within the same deadline.</td>
+<td>concurrent LLM resolver calls</td>
 </tr>
 <tr>
 <td><code>V2_APPLY_CRITIC_PRUNING</code></td>
 <td><code>false</code></td>
-<td>Whether <code>llm_critic</code> actually prunes (vs. soft log).</td>
+<td>runs <code>llm_critic</code> (<code>llm</code> only)</td>
+</tr>
+<tr>
+<td><code>V2_HYBRID_REFINER_ENABLED</code></td>
+<td><code>true</code></td>
+<td><code>refine_with_llm</code> (<code>hybrid</code> only)</td>
+</tr>
+<tr>
+<td><code>V2_HYBRID_TIMEOUT_SECONDS</code></td>
+<td><code>60</code></td>
+<td>whole refinement deadline (at most 600)</td>
+</tr>
+<tr>
+<td><code>V2_HYBRID_MAX_ENTITIES</code></td>
+<td><code>12</code></td>
+<td>entities selected for refinement (1 to 100)</td>
+</tr>
+<tr>
+<td><code>V2_HYBRID_EXTENDED_ENABLED</code></td>
+<td><code>false</code></td>
+<td>organization resolver, rescue, discovery and repository-signal passes in the same deadline</td>
 </tr>
 <tr>
 <td><code>V2_LINK_VERACITY_ENABLED</code></td>
-<td><strong><code>true</code></strong></td>
-<td><code>link_veracity</code> (Selenium + LLM URL verification). On in LLM mode; set <code>false</code> for batch runs. Rule-based mode skips it unconditionally.</td>
+<td><code>true</code></td>
+<td><code>link_veracity</code> (<code>llm</code> only); set <code>false</code> for batch runs</td>
 </tr>
 <tr>
 <td><code>V2_CONCEPT_TAGGING_ENABLED</code></td>
 <td><code>false</code></td>
-<td><code>concept_tagging</code>. Backend via <code>V2_CONCEPT_TAGGING_BACKEND</code> ∈ {<code>epfl_graph</code>, <code>wikipedia</code>, <code>llm</code>}.</td>
+<td><code>concept_tagging</code>; backend via <code>V2_CONCEPT_TAGGING_BACKEND</code> (<code>epfl_graph</code>, <code>wikipedia</code>, <code>llm</code>)</td>
 </tr>
 <tr>
 <td><code>V2_EXPAND_OWNED_REPOS</code></td>
 <td><code>false</code></td>
-<td>Materialise each owned repo as a full entity instead of a <code>pulse:owns</code> reference.</td>
+<td>materialise owned repositories as full entities</td>
 </tr>
 <tr>
 <td><code>V2_MAX_CONCURRENT_AGENTS</code></td>
 <td><code>8</code></td>
-<td>Per-stage fan-out concurrency.</td>
+<td>per-stage fan-out concurrency</td>
 </tr>
 <tr>
 <td><code>V2_PIPELINE_CACHE_ENABLED</code></td>
 <td><code>true</code></td>
-<td>Outer <code>/extract</code> cache. Set to <code>false</code> to force a fresh pipeline run.</td>
+<td>whole-response cache</td>
 </tr>
 <tr>
 <td><code>V2_CANONICAL_OUTPUT_ENABLED</code></td>
 <td><code>true</code></td>
-<td><code>output</code> carries the v3 canonical shapes. <code>false</code> restores the v2 shape.</td>
+<td><code>false</code> returns the v2-shaped graph</td>
 </tr>
 <tr>
 <td><code>V2_SUBSTRATE_ENABLED</code></td>
 <td><code>false</code></td>
-<td><code>substrate_projection</code> + <code>substrate_write</code> (the raw layer in named graphs).</td>
+<td><code>substrate_projection</code> and <code>substrate_write</code></td>
 </tr>
 <tr>
 <td><code>V2_SUBSTRATE_STORE_URL</code></td>
 <td>unset</td>
-<td>Oxigraph root the substrate is written to. Unset: projected and returned, stored nowhere.</td>
+<td>Oxigraph root; unset means projected and returned, stored nowhere</td>
 </tr>
 <tr>
 <td><code>V2_SUBSTRATE_VALIDATE</code></td>
 <td><code>true</code></td>
-<td>Validate each substrate slice against the raw shapes at write. Reports, never refuses.</td>
+<td>validate substrate slices at write; reports, never refuses</td>
 </tr>
 </tbody>
 </table>
-<p>Defaults verified against <code>api/_helpers.py</code> and <code>pipeline/orchestrator.py</code> on 2026-07-29. Full list: <a href="https://github.com/Imaging-Plaza/git-metadata-extractor/blob/main/.env.example"><code>.env.example</code></a>.</p>
-<hr />
-<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>To understand…</th>
-<th>Read</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>How the layers fit together</td>
-<td><a href="../architecture/overview/">Architecture Overview</a></td>
-</tr>
-<tr>
-<td>The index-layer split and version pinning</td>
-<td><a href="../cross-repo-contract/">Cross-Repo Contract</a></td>
-</tr>
-<tr>
-<td>Post-agent stage sequencing</td>
-<td><code>git_metadata_extractor/pipeline/run.py</code> — ordered chains executed by <code>services/extraction.py</code></td>
-</tr>
-<tr>
-<td>Agent plans and fan-out</td>
-<td><code>git_metadata_extractor/pipeline/orchestrator.py</code> — <code>PLAN_BY_TYPE</code> (line ~120)</td>
-</tr>
-<tr>
-<td>Individual stages</td>
-<td><code>git_metadata_extractor/pipeline/stages/</code> — one module per stage; resolvers are <code>resolve_*.py</code></td>
-</tr>
-<tr>
-<td>Schema source of truth</td>
-<td><code>git_metadata_extractor/schema/json/</code> (agent + strict) and <code>schema/ontology/open-pulse-ontology.ttl</code></td>
-</tr>
-<tr>
-<td>Deterministic field mappings and policies</td>
-<td><a href="../architecture/overview/#source-to-ontology-mappings">Source-to-ontology mappings</a></td>
-</tr>
-<tr>
-<td>Env flags and gates</td>
-<td><code>git_metadata_extractor/api/_helpers.py</code> — every <code>V2_*</code> reader lives here</td>
-</tr>
-</tbody>
-</table>
-<p>The former "deep reference" pointer (<code>.internal/v2-pipeline-reference.md</code>) was
-removed: that directory is untracked, so the file does not exist in a fresh
-clone. The stage inventory above replaces it.</p>
-<h2 id="enrichment-evidence-and-incomplete-coverage">Enrichment evidence and incomplete coverage<a class="headerlink" href="#enrichment-evidence-and-incomplete-coverage" title="Permanent link">&para;</a></h2>
-<p>Rule-based and hybrid repository generation preserve explicitly requested paper
-references from <code>CITATION.cff</code> (preferred article), <code>CITATION.bib</code>, and README
-citation sections. <code>parsers/project_citations.py</code> prepares these facts from the original fetched
-README before HTML cleanup;
-<code>mapping/config/agent/repository.yaml</code> carries them through the intermediate;
-output assembly emits DOI/arXiv IRIs as <code>schema:citation</code>. The canonical and raw
-shapes permit external citation IRIs. A reference can therefore survive without
-inventing the authors or publication date required for a ScholarlyArticle node.
-Article enrichment searches explicit DOI/title evidence before repository-name
-queries. Incidental bibliography entries and software archive DOIs are not
-project-paper evidence.</p>
-<p>ROR organization matching requires a complete name, alias, explicit acronym, or
-all distinctive words of one candidate name. A lone shared subject word does not
-establish identity. Conflicting institutional websites block name-based identity
-and parent matches; host comparison includes the domain suffix. Shared hosting
-sites provide no website identity evidence. Exact names made entirely of generic
-words need an affirmative website match in the organization agent. Authoritative
-shared external identifiers remain a separate parent-selection signal.</p>
-<p>Resolver-created ROR organizations reuse the identity normalizer, supplying
-<code>schema:identifier</code> and retaining a server UUID before strict validation. This
-repairs late-created stubs without relaxing the schema. Raw/canonical projection
-also reads an accepted ROR from <code>schema:identifier</code> when a late hybrid resolver
-keeps a UUID node ID; existing references keep the same target.</p>
-<p>Contributor retrieval returns structured coverage alongside the accounts. GIMIE
-results have unknown completeness because the sidecar provides no pagination
-metadata. If it provides no usable identities, the provider attempts at most
-three GitHub REST pages of 100 linked accounts. Completed REST pagination does
-not establish coverage of anonymous authors. Failed or truncated retrieval emits
-an incomplete-coverage warning and a partial context-gather outcome in the
-optional run report. Partial/unavailable results are not written to the pipeline
-cache, so subsequent requests can recover. Upstream limits can still leave a
-minimal graph; inspect warnings rather than interpreting missing contributors as
-proof that a repository has none.</p>
-<p>For GitHub's explicit oversized contributor-history refusal only, up to three
-advertised recent-commit pages (300 rows) supply linked authors. A failed page
-stops sampling and preserves earlier identities and the error. Coverage remains partial with scope
-<code>recent_commit_authors</code>; these are neither all authors nor a ranking by total
-contributions. Sampled identities have unknown counts unless another lookup
-verifies them. Authentication failures, exhausted quota and Retry-After responses
-do not trigger this fallback.</p>
-<p>Late affiliation producers now register memberships for strict validation and
-link them from their Person. Both membership collections reuse the original
-accepted body, preserving UUID, role, dates and source evidence. Routing tests
-exercise strict validation and assembly before projection: SHACL alone cannot
-detect an entity placed in the run metadata graph.</p>
-<p>If strict validation excludes a Person, dependent memberships are removed even
-when their organization remains. Long email top-level domains and plus addresses
-are accepted by the strict Person contract. Hybrid organization writers normalize
-GitHub handles to profile URLs before strict validation, preserving existing IDs
-and inbound membership references.</p>
-<p>The async rule-based Person agent offloads synchronous provider calls to worker
-threads. Its configured fan-out can overlap I/O, and the event loop can process
-cancellation. An already running thread still relies on its provider timeout;
-cancelling the extraction does not forcibly stop that network operation.</p>
-<p>Infoscience calls share a process-local request gate and cooldown across worker
-threads, with at least one second between HTTP attempt starts. Pacing counts
-against the 30-second total queue/request/retry budget. A call has at most three
-transient attempts; a longer Retry-After is preserved as a cooldown. Optional
-enrichment failures retain base entities and warn. They are not cached as empty
-provider results, and their explicit unavailability prevents pipeline caching.
-Person searches without an ORCID hint or a qualifying name are skipped because
-the matcher cannot accept their results. Organization lookups also run off the
-event loop. Separate extractor processes do not share this pacing limit.</p>
-<p>The existing reconciliation stage recovers software authors from fetched
-DESCRIPTION <code>Author:</code> fields only when an explicit <code>aut</code> role and checksum-valid
-ORCID support the identity. It never evaluates <code>Authors@R</code>. Exact, unambiguous
-ORCID matches reuse an existing Person; conflicts remain warnings. Names and
-identifiers read from the document stay in the GitHub substrate graph, without
-claiming an ORCID API lookup. Unsupported identities still produce honest
-missing-author warnings rather than fabricated profiles.</p>
-<p>Public Infoscience searches deliberately omit <code>INFOSCIENCE_TOKEN</code>. The helper
-sends it only for an explicit authenticated request; token validity alone does
-not establish permission to search. Responses carrying an explicit AWS WAF
-CAPTCHA/challenge header produce a diagnostic and cooldown, without attempting
-to solve the challenge. An ordinary HTTP 405 remains a distinct permanent error.</p>
-<p>See the <a href="../enrichment-fixes-2026-11-13/">original enrichment review</a> and the
-<a href="../availability-fixes-2026-11-16/">membership and availability follow-up</a> for
-measured results and verification limits.</p>
+<p>Defaults are read in <code>pipeline/settings.py</code>, <code>config.py</code> and the stage modules;
+full list: <a href="https://github.com/Imaging-Plaza/git-metadata-extractor/blob/main/.env.example"><code>.env.example</code></a>.</p>
 
 
 

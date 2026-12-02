@@ -849,7 +849,7 @@
         "ruff"
       ],
       "path": "justfile",
-      "line": 248,
+      "line": 254,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#gme",
       "order": 18,
       "icon": "terminal",
@@ -2649,12 +2649,12 @@
       ],
       "name": "ontology_page.py",
       "identifier": "explain-ontology",
-      "description": "Writes data/explain/ontology.html: layers, every shape with cardinalities, enumerations, merge dispositions; warns when the ontology is not prepared.",
+      "description": "Writes data/explain/ontology.html: layers, every shape with cardinalities, enumerations, merge dispositions; warns when the ontology is not prepared. With --docs (just docs-ontology) it writes the copy the docs publish, docs/architecture/ontology/index.html, with no timestamp; a test fails while it is stale.",
       "summary": "HTML explainer",
       "tag": "just explain-ontology",
       "level": 3,
       "path": "scripts/explain/ontology_page.py",
-      "line": 562,
+      "line": 579,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#toolchain",
       "order": 102,
       "uses": [
