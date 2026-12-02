@@ -1247,9 +1247,12 @@ def _prune_unresolved_organization_hierarchy_links(
                 if not isinstance(has_unit_ref, str) or not has_unit_ref:
                     continue
                 canonical_has_unit = _resolve_lookup_token(organization_lookup, has_unit_ref)
+                # A name or acronym token can resolve to the organization
+                # itself; an organization is never its own unit.
                 if (
                     canonical_has_unit is None
                     or canonical_has_unit not in organization_ids
+                    or canonical_has_unit == organization_id
                 ):
                     dropped_has_unit += 1
                     continue
@@ -1268,7 +1271,7 @@ def _prune_unresolved_organization_hierarchy_links(
             if not isinstance(ref, str) or not ref:
                 continue
             resolved = _resolve_lookup_token(organization_lookup, ref)
-            if resolved is None or resolved not in organization_ids:
+            if resolved is None or resolved not in organization_ids or resolved == organization_id:
                 dropped_unit_of += 1
                 continue
             canonical_unit_of.append(resolved)

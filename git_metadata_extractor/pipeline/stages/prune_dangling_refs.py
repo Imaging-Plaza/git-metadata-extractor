@@ -51,6 +51,14 @@ LIST_REF_FIELDS: tuple[str, ...] = (
     "pulse:hasContribution",
     "org:hasMembership",
 )
+# An organization is never a unit of itself. A name or acronym lookup can
+# resolve a unit's parent to the unit (an Infoscience "SDSC - Administration"
+# whose parent acronym "SDSC" is registered to it), and the self-reference
+# would also keep the organization alive through the orphan check below.
+HIERARCHY_REF_FIELDS: tuple[str, ...] = (
+    "org:unitOf",
+    "org:hasUnit",
+)
 # Scalar reference fields that the prune stage clears when the target isn't
 # in the assembled graph.
 #
@@ -94,8 +102,17 @@ def _live_ids(candidates: list[Any]) -> set[str]:
     return out
 
 
-def _filter_list_refs(value: Any, live: set[str]) -> tuple[Any, int]:
-    """Return ``(filtered_list, dropped_count)`` for a list of @id refs."""
+def _filter_list_refs(
+    value: Any,
+    live: set[str],
+    *,
+    exclude: Any = None,
+) -> tuple[Any, int]:
+    """Return ``(filtered_list, dropped_count)`` for a list of @id refs.
+
+    ``exclude`` drops references to that one id even though it is live: the
+    entity's own id, for fields where pointing at oneself is meaningless.
+    """
 
     if not isinstance(value, list):
         return value, 0
@@ -103,7 +120,9 @@ def _filter_list_refs(value: Any, live: set[str]) -> tuple[Any, int]:
     dropped = 0
     for ref in value:
         target = _resolve_id_ref(ref)
-        if target is None or target in live:
+        if target is not None and isinstance(exclude, str) and target == exclude:
+            dropped += 1
+        elif target is None or target in live:
             kept.append(ref)
         else:
             dropped += 1
@@ -296,7 +315,12 @@ def prune_dangling_refs(
                     moved_owns += len(external)
                 filtered_list_entries += dropped
                 continue
-            new_value, dropped = _filter_list_refs(entity[field], live)
+            own_id = entity.get("id") or entity.get("@id")
+            new_value, dropped = _filter_list_refs(
+                entity[field],
+                live,
+                exclude=own_id if field in HIERARCHY_REF_FIELDS else None,
+            )
             if dropped:
                 entity[field] = new_value
                 filtered_list_entries += dropped
