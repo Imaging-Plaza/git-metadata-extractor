@@ -109,26 +109,19 @@ class BuildSiteTests(unittest.TestCase):
         self.assertFalse(any(path.is_symlink() for path in self.output.rglob("*")))
         self.assertIn('href="latest/"', (self.output / "docs/index.html").read_text())
 
-    def test_landing_links_assets_and_guide_redirect_keep_fragments(self):
+    def test_site_root_opens_the_reference_docs_and_keeps_fragments(self):
         self.archive()
         self.build(versions_branch="gh-pages")
-        landing = (self.output / "index.html").read_text()
-        for expected in [
-            'href="docs/latest/"',
-            'href="docs/latest/nested/page/#details"',
-            'href="docs/latest/nested/?view=full#intro"',
-            'href="#architecture"',
-            'href="https://example.com/"',
-            'href="assets/guide/guide.css"',
-            'src="assets/guide/guide.js"',
-            'data-built-landing="true"',
-        ]:
-            self.assertIn(expected, landing)
-        self.assertTrue((self.output / "assets/guide/guide.css").is_file())
-        redirect = (self.output / "docs/latest/guide/index.html").read_text()
-        self.assertIn('href="../../../"', redirect)
-        self.assertIn("location.search", redirect)
-        self.assertIn("location.hash", redirect)
+        root = (self.output / "index.html").read_text()
+        self.assertIn('href="docs/latest/"', root)
+        self.assertIn("location.search", root)
+        self.assertIn("location.hash", root)
+        # The visual guide is served where MkDocs put it, unchanged.
+        self.assertEqual(
+            (self.output / "docs/latest/guide/index.html").read_text(),
+            "Old visual guide",
+        )
+        self.assertFalse((self.output / "assets").exists())
 
     def test_preferred_version_falls_back_to_stable_then_first(self):
         for versions, preferred in [
@@ -144,19 +137,6 @@ class BuildSiteTests(unittest.TestCase):
                 )
                 # The fixture repository can be recreated for the next case.
                 self.git("branch", "-D", "gh-pages")
-
-    def test_landing_can_come_from_a_different_checkout(self):
-        self.archive()
-        main = self.base / "main"
-        guide = main / "docs/guide"
-        guide.mkdir(parents=True)
-        for name in ("index.html", "guide.css", "guide.js"):
-            (guide / name).write_text((self.repo / "docs/guide" / name).read_text())
-        (guide / "index.html").write_text(
-            "<html><head></head><body>Main landing</body></html>",
-        )
-        self.build(versions_branch="gh-pages", landing_source=main)
-        self.assertIn("Main landing", (self.output / "index.html").read_text())
 
     def test_empty_or_absent_versions_fail_before_replacing_output(self):
         self.archive()
@@ -283,9 +263,9 @@ class BuildSiteTests(unittest.TestCase):
         self.build()
         self.assertIn("Reference home", (self.output / "docs/index.html").read_text())
         self.assertIn('href="docs/"', (self.output / "index.html").read_text())
-        self.assertIn(
-            'href="../../"', (self.output / "docs/guide/index.html").read_text(),
-        )
+        guide = (self.output / "docs/guide/index.html").read_text()
+        self.assertIn('href="../nested/page/#details"', guide)
+        self.assertTrue((self.output / "docs/guide/guide.css").is_file())
         self.assertTrue((self.output / "docs/search/search_index.json").is_file())
 
     @unittest.skipUnless(

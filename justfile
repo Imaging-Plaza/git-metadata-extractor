@@ -342,7 +342,7 @@ docs:
 # Project Documentation Site (MkDocs + Mike)
 # ============================================================================
 
-# Build and preview the landing page plus /docs/ locally; rerun after edits
+# Build and preview the site locally (/ opens /docs/); rerun after edits
 docs-serve:
     python scripts/docs/build_site.py
     python -m http.server 8000 --bind 127.0.0.1 --directory site

@@ -370,25 +370,34 @@ def test_stage_returns_zero_when_no_organizations():
         ),
     ],
 )
-def test_ror_rag_resolvers_skip_when_provider_unavailable(
-    monkeypatch, module, stage, entities, examined,
+def test_ror_rag_resolvers_skip_when_provider_unavailable(  # noqa: PLR0913 - two fixtures + four parameters
+    monkeypatch,
+    caplog,
+    module,
+    stage,
+    entities,
+    examined,
 ):
     """The three ROR-RAG resolvers, with no provider to query, skip
     without examining anything and record why.
 
-    Production reaches this when `V2_ROR_RAG_ENABLED=false` or Qdrant is
-    unreachable: `pipeline/run.py` passes `provider=None`, and each stage
-    falls back to `build_default_provider()`. Forcing that to return
-    ``None`` exercises the branch deterministically — leaving it real
-    would build a live client wherever Qdrant happens to be up, and the
-    branch would never run. (`resolve_bio_to_ror_llm` has no such
-    fallback; its own test pins its skip.)
+    Production reaches this when `V2_ROR_RAG_ENABLED=false` or no sources
+    service is configured (`SOURCES_API_URL`): `pipeline/run.py` passes
+    `provider=None`, and each stage falls back to `build_default_provider()`.
+    Forcing that to return ``None`` exercises the branch deterministically —
+    leaving it real would build a client wherever a sources scope is active,
+    and the branch would never run. (`resolve_bio_to_ror_llm` has no such
+    fallback; its own test pins its skip.) The warning names the settings
+    that matter: the index's Qdrant URL belongs to sources, not GME.
     """
     monkeypatch.setattr(module, "build_default_provider", lambda *a, **k: None)
     reconciled = ReconciledEntities(entities=entities)
-    result = asyncio.run(stage(reconciled=reconciled, provider=None))
+    with caplog.at_level("WARNING"):
+        result = asyncio.run(stage(reconciled=reconciled, provider=None))
     assert getattr(result, examined) == 0
     assert result.rejection_reasons == {"provider_unavailable": 1}
+    assert "SOURCES_API_URL" in caplog.text
+    assert "QDRANT" not in caplog.text
 
 
 # ---------------------------------------------------------------------------

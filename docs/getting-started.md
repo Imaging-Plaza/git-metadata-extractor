@@ -187,7 +187,7 @@ inventory, scopes, and storage layout.
 
 ```bash
 uv pip install -e ".[docs]"
-just docs-serve          # landing page at /, reference docs at /docs/
+just docs-serve          # the site at /, which opens the reference docs at /docs/
 just docs-build          # strict build of the complete site
 ```
 
