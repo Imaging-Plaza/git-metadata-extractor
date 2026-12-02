@@ -186,5 +186,3 @@ BLOCK the user hasn't accepted.
   Say so before the user picks a candidate. The fix is a CI change (skip
   `latest` and set `prerelease` when the version is a pre-release), so propose
   it rather than making it unasked.
-- **The CHANGELOG header (line 5) is stale.** It still names "Open Pulse
-  Ontology v2.1.2" and `src/v2/...`. Offer the fix during step 3.

@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output is aligned with **Open Pulse Ontology v2.1.2** (see `src/v2/schema/json/context/v2.0.jsonld`).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output follows the canonical shapes of the **Open Pulse Ontology** pinned in `vendor/open-pulse-ontology`, and its JSON-LD context is generated from them (`git_metadata_extractor/schema/generated/context.jsonld`).
 
 ## [Unreleased]
 
