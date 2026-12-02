@@ -20,8 +20,8 @@ context. Work there is committed separately; never stage it as a nested Git
 repository or copy its implementation back into the extractor.
 
 The current development pairing is the extractor refactor branch and the
-sources `feat/2026-11-refactor` branch (`0.2.0.dev2`). This is local
-unpublished work. Published sources `0.1.2` does not provide the new retrieval
+sources `feat/2026-11-refactor` branch (`0.2.0.dev2`). The exact tested revision
+is recorded in the lock. Published sources `0.1.2` does not provide the new retrieval
 and auxiliary routes and must not be substituted for it.
 
 ```bash
@@ -42,8 +42,8 @@ changes are tested. The commands never update the lock automatically.
 
 The development container builds sources from that checkout too: run setup on
 the host before opening it. A standalone extractor install needs only its own
-Python dependencies. A fresh remote checkout **cannot yet fetch the local-only
-sources commit**; publication is a prerequisite, not something setup performs.
+Python dependencies. A fresh remote checkout fetches the locked sources commit;
+publish that commit before the extractor branch. Setup never publishes changes.
 
 Compose keeps the existing `gme-data` volume attached to sources and assigns a
 new `gme-api-data` volume to the extractor. Existing index contents are neither
@@ -151,7 +151,7 @@ service, not code embedded in the extractor image.
 
 Release in this order:
 
-1. Publish the reviewed sources commit/branch. Its current local revision is
+1. Publish the reviewed sources commit/branch. Its tested revision is
    recorded in the lock. Until that commit is fetchable, remote contract CI
    intentionally fails; it never substitutes `main` or the incompatible 0.1.2.
 2. For a stable release, set the sources version and lockfile together, run its

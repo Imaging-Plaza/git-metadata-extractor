@@ -1941,21 +1941,28 @@ class RealGitHubProvider(GitHubProvider):
         return ContributorLookup(contributors=list(contributors.values()), coverage=coverage)
 
     def _get_recent_commit_authors(self, full_name: str) -> ContributorLookup:
-        """One recent commit page provides identities, never lifetime counts."""
-        payload, _more, error = self._fetch_github_list_page(
-            full_name, resource="commits", page=1,
-        )
+        """Sample up to three recent commit pages for linked author identities."""
         contributors: dict[str, dict[str, Any]] = {}
-        for row in payload:
-            author = row.get("author") if isinstance(row, dict) else None
-            if not isinstance(author, dict) or author.get("type") != "User":
-                continue
-            login = author.get("login")
-            if not isinstance(login, str) or not GITHUB_LOGIN_PATTERN.fullmatch(login):
-                continue
-            contributors.setdefault(login.lower(), {
-                "login": login, "name": None, "email": None, "contributions": None,
-            })
+        pages_fetched = 0
+        for page in range(1, _CONTRIBUTOR_MAX_PAGES + 1):
+            payload, more, error = self._fetch_github_list_page(
+                full_name, resource="commits", page=page,
+            )
+            if error:
+                break
+            pages_fetched += 1
+            for row in payload:
+                author = row.get("author") if isinstance(row, dict) else None
+                if not isinstance(author, dict) or author.get("type") != "User":
+                    continue
+                login = author.get("login")
+                if not isinstance(login, str) or not GITHUB_LOGIN_PATTERN.fullmatch(login):
+                    continue
+                contributors.setdefault(login.lower(), {
+                    "login": login, "name": None, "email": None, "contributions": None,
+                })
+            if not more:
+                break
         return ContributorLookup(
             contributors=list(contributors.values()),
             coverage=ContributorCoverage(
@@ -1963,7 +1970,7 @@ class RealGitHubProvider(GitHubProvider):
                 source="github_rest_commits", scope="recent_commit_authors",
                 reason=error or ("recent_commit_sample" if contributors else "github_no_linked_commit_authors"),
                 fallback_reason="github_contributors_too_large",
-                pages_fetched=0 if error else 1,
+                pages_fetched=pages_fetched,
                 returned_count=len(contributors),
             ),
         )
@@ -1980,7 +1987,7 @@ class RealGitHubProvider(GitHubProvider):
             )
 
         try:
-            # The commit sample is strictly one request, including on HTTP 429.
+            # Each commit page gets one attempt, including on HTTP 429.
             # Its prerequisite already rejects quota/Retry-After responses.
             response = request() if resource == "commits" else self._run_with_rate_limit(request)
         except Exception:  # noqa: BLE001 - sanitized outcome, no credentials/body in warnings
@@ -2000,9 +2007,8 @@ class RealGitHubProvider(GitHubProvider):
             return [], False, "github_invalid_response"
         if not isinstance(payload, list) or len(payload) > _CONTRIBUTOR_PAGE_SIZE:
             return [], False, "github_invalid_response"
-        more = any(
-            'rel="next"' in segment for segment in response.headers.get("Link", "").split(",")
-        )
+        links = requests.utils.parse_header_links(response.headers.get("Link", ""))
+        more = any(link.get("rel") == "next" for link in links)
         return payload, more, None
 
     def get_languages(self, full_name: str) -> dict[str, int]:

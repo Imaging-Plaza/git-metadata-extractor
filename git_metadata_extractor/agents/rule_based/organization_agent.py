@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from copy import deepcopy
 from typing import Any
@@ -220,7 +221,9 @@ class OrganizationAgentV2:
         if providers.infoscience:
             infoscience_query = context.get("infoscience_query") or github_org.get("name") or org_name
             try:
-                infoscience_results = providers.infoscience.search_orgunit(str(infoscience_query))
+                infoscience_results = await asyncio.to_thread(
+                    providers.infoscience.search_orgunit, str(infoscience_query),
+                )
             except ProviderError as exc:
                 warnings.append(f"Infoscience organization enrichment failed: {exc}")
                 unavailable_providers.append("infoscience")

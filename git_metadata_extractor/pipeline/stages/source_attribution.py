@@ -84,6 +84,8 @@ def split_by_source(
     profiles: list[dict[str, Any]],
     *,
     anchor: str | None,
+    observed_orcid_platform: str | None = None,
+    preserve_orcid_assertion: bool = False,
 ) -> list[tuple[str | None, dict[str, Any]]]:
     """Split one projected raw node into one node per asserting source.
 
@@ -129,7 +131,12 @@ def split_by_source(
                 platform = platform_of_profile.get(str(ref["@id"])) or anchor
                 slice_for(platform).setdefault(key, []).append(ref)
             continue
-        slice_for(SOURCE_BY_PROPERTY.get(key, anchor))[key] = value
+        platform = SOURCE_BY_PROPERTY.get(key, anchor)
+        if key == "pulse:orcidIdentifier" and observed_orcid_platform:
+            if preserve_orcid_assertion:
+                slice_for(platform)[key] = value
+            platform = observed_orcid_platform
+        slice_for(platform)[key] = value
 
     return [
         (platform, node)

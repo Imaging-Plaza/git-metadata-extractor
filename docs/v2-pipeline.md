@@ -450,8 +450,9 @@ cache, so subsequent requests can recover. Upstream limits can still leave a
 minimal graph; inspect warnings rather than interpreting missing contributors as
 proof that a repository has none.
 
-For GitHub's explicit oversized contributor-history refusal only, one recent
-commits page supplies linked authors. Coverage remains partial with scope
+For GitHub's explicit oversized contributor-history refusal only, up to three
+advertised recent-commit pages (300 rows) supply linked authors. A failed page
+stops sampling and preserves earlier identities and the error. Coverage remains partial with scope
 `recent_commit_authors`; these are neither all authors nor a ranking by total
 contributions. Sampled identities have unknown counts unless another lookup
 verifies them. Authentication failures, exhausted quota and Retry-After responses
@@ -475,10 +476,22 @@ cancellation. An already running thread still relies on its provider timeout;
 cancelling the extraction does not forcibly stop that network operation.
 
 Infoscience calls share a process-local request gate and cooldown across worker
-threads. A call has a 30-second total queue/request/retry budget and at most three
+threads, with at least one second between HTTP attempt starts. Pacing counts
+against the 30-second total queue/request/retry budget. A call has at most three
 transient attempts; a longer Retry-After is preserved as a cooldown. Optional
 enrichment failures retain base entities and warn. They are not cached as empty
 provider results, and their explicit unavailability prevents pipeline caching.
+Person searches without an ORCID hint or a qualifying name are skipped because
+the matcher cannot accept their results. Organization lookups also run off the
+event loop. Separate extractor processes do not share this pacing limit.
+
+The existing reconciliation stage recovers software authors from fetched
+DESCRIPTION `Author:` fields only when an explicit `aut` role and checksum-valid
+ORCID support the identity. It never evaluates `Authors@R`. Exact, unambiguous
+ORCID matches reuse an existing Person; conflicts remain warnings. Names and
+identifiers read from the document stay in the GitHub substrate graph, without
+claiming an ORCID API lookup. Unsupported identities still produce honest
+missing-author warnings rather than fabricated profiles.
 
 Public Infoscience searches deliberately omit `INFOSCIENCE_TOKEN`. The helper
 sends it only for an explicit authenticated request; token validity alone does

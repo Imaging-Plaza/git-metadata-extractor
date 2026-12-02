@@ -149,6 +149,9 @@ def _reconcile_entities(state: PipelineState) -> None:
         reconcile_entities,
     )
 
+    from git_metadata_extractor.pipeline.stages.document_authors import recover_document_authors
+
+    state.warn_all(recover_document_authors(state.buckets, _repository_context(state)))
     reconciled = reconcile_entities(state.buckets)
     state.reconciled = reconciled
     entities = reconciled.entities

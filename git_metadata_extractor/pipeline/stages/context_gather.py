@@ -94,11 +94,13 @@ def _record_contributor_coverage(
 ) -> dict[str, Any]:
     coverage = lookup.coverage
     if coverage.status in {"partial", "unavailable"}:
-        sample = "a recent commit sample via " if coverage.scope == "recent_commit_authors" else ""
+        source = coverage.source
+        if coverage.scope == "recent_commit_authors":
+            source = f"a recent commit sample via {source} ({coverage.pages_fetched} page(s) fetched)"
         warnings.append(
             f"Contributor coverage {coverage.status} for {full_name}: "
             f"{coverage.reason}; {coverage.returned_count} linked account(s) retrieved "
-            f"from {sample}{coverage.source} after {coverage.fallback_reason}. "
+            f"from {source} after {coverage.fallback_reason}. "
             "Contributor and contribution output is incomplete.",
         )
         record_stage_outcome("partial", reason=f"contributors_{coverage.status}")
@@ -108,9 +110,9 @@ def _record_contributor_coverage(
 def _resolve_bookends_top_n() -> int:
     """How many contributors get a `get_commit_bookends` lookup.
 
-    GitHub returns `/repos/.../contributors` ordered by commit count
-    desc, so capping to the top N keeps the heaviest contributors and
-    skips the long tail. Each contributor costs up to 2 GitHub API
+    The cap applies to the first N retrieved accounts. GitHub orders the
+    contributors endpoint by descending commit count, while a recent commit
+    sample follows commit recency. Each contributor costs up to 2 GitHub API
     calls (cached for `V2_PROVIDER_CACHE_TTL_DAYS`); without the cap a
     repo with 4 000 contributors burns through the 5 000/h auth quota
     on a single extraction.

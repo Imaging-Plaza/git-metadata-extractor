@@ -6,6 +6,10 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
+from git_metadata_extractor.canonicalization.orcid import (
+    parse_orcid,
+    valid_orcid_checksum,
+)
 from git_metadata_extractor.providers.base import (
     ORCIDProvider,
     ORCIDRecord,
@@ -15,8 +19,6 @@ from git_metadata_extractor.providers.base import (
 
 ORCID_PATTERN = re.compile(r"^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$")
 REQUIRED_RECORD_FIELDS = {"orcid_id", "name", "employment", "education", "affiliations"}
-ORCID_DIGIT_COUNT = 16
-CHECKSUM_X_VALUE = 10
 
 
 class MockORCIDProvider(ORCIDProvider):
@@ -70,35 +72,16 @@ class MockORCIDProvider(ORCIDProvider):
         return cast("ORCIDRecord", payload)
 
     @staticmethod
-    def _has_valid_checksum(orcid_id: str) -> bool:
-        digits = orcid_id.replace("-", "")
-        if len(digits) != ORCID_DIGIT_COUNT:
-            return False
-
-        total = 0
-        for char in digits[:15]:
-            if not char.isdigit():
-                return False
-            total = (total + int(char)) * 2
-
-        remainder = total % 11
-        check_value = (12 - remainder) % 11
-        expected = "X" if check_value == CHECKSUM_X_VALUE else str(check_value)
-        return digits[-1] == expected
-
-    @staticmethod
     def _normalize_orcid(orcid_id: str) -> str:
         """Return the bare-form ORCID. Combines shape normalisation
         (via the shared `parse_orcid` helper) with mod-11 checksum
         validation — mirrors `orcid_provider._normalize_orcid` so
         mock vs real providers reject the same invalid inputs."""
-        from git_metadata_extractor.canonicalization.orcid import parse_orcid
-
         normalized = parse_orcid(orcid_id)
         if normalized is None:
             message = f"Invalid ORCID format: {orcid_id}"
             raise ValueError(message)
-        if not MockORCIDProvider._has_valid_checksum(normalized):
+        if not valid_orcid_checksum(normalized):
             message = f"Invalid ORCID checksum: {orcid_id}"
             raise ValueError(message)
 

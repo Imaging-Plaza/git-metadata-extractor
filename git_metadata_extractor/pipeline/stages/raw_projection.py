@@ -528,11 +528,26 @@ def _platform_of(  # noqa: C901, PLR0911
     return None
 
 
+def _document_author_evidence(node: Mapping[str, Any], out: Mapping[str, Any]) -> dict[str, Any] | None:
+    evidence = node.get("_document_author")
+    if (
+        out.get("@type") == "schema:Person" and isinstance(evidence, dict)
+        and evidence.get("document") == "DESCRIPTION"
+        and _platform_for(evidence.get("repository"))[0] == "pulse:GitHub"
+        and isinstance(evidence.get("name"), str)
+        and bare_orcid(evidence.get("orcid")) in out.get("pulse:orcidIdentifier", [])
+    ):
+        return evidence
+    return None
+
+
 def _slices(
     out: Mapping[str, Any],
     profiles: list[dict[str, Any]],
     *,
     anchor: str,
+    document_author: Mapping[str, Any] | None = None,
+    document_origin: bool = False,
 ) -> list[tuple[str, dict[str, Any]]]:
     """`split_by_source`, with the empty case folded back onto the anchor.
 
@@ -544,9 +559,23 @@ def _slices(
     """
     split = [
         (platform, node)
-        for platform, node in split_by_source(out, profiles, anchor=anchor)
+        for platform, node in split_by_source(
+            out, profiles, anchor=anchor,
+            observed_orcid_platform="pulse:GitHub" if document_author else None,
+            preserve_orcid_assertion=bool(document_author and not document_origin),
+        )
         if platform is not None
     ]
+    if document_author:
+        for platform, assertion in split:
+            if platform == "pulse:GitHub":
+                existing = assertion.get("schema:name")
+                name = document_author["name"]
+                if not existing:
+                    assertion["schema:name"] = name
+                elif existing != name:
+                    names = existing if isinstance(existing, list) else [existing]
+                    assertion["schema:name"] = list(dict.fromkeys([*names, name]))
     return split or [(anchor, dict(out))]
 
 
@@ -655,13 +684,19 @@ def project_raw(
         out, profiles = projected_pair
 
         anchor = _platform_of(out, profiles, node)
+        document_author = _document_author_evidence(node, out)
+        document_origin = node.get("_document_author_origin") is True
+        if document_author and document_origin:
+            anchor = "pulse:GitHub"
         if anchor is None or node_type not in _PART_OF_RUN_TYPES:
             projected.append(out)
         else:
             # One node per asserting source. `split_by_source` leaves anything
             # it cannot attribute on the anchor slice, so an entity with a
             # single source comes back as the single node it always was.
-            for platform, node_slice in _slices(out, profiles, anchor=anchor):
+            for platform, node_slice in _slices(
+                out, profiles, anchor=anchor, document_author=document_author, document_origin=document_origin,
+            ):
                 output = _output_for(
                     platform,
                     outputs=outputs,

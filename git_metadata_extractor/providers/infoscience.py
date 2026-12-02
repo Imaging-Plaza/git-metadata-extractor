@@ -38,7 +38,10 @@ REQUEST_TIMEOUT = 30
 # otherwise leave that thread holding a permit forever).
 _request_gate = threading.Lock()
 _cooldown_until = 0.0
+# Pace request starts, including retries, while holding the same process gate.
+_next_request_at = 0.0
 _sleep = asyncio.sleep
+_MIN_REQUEST_INTERVAL = 1.0
 _MAX_ATTEMPTS = 3
 _FAILURE_COOLDOWN = 30.0
 
@@ -106,7 +109,7 @@ def clear_infoscience_cache():
 async def _make_api_request(
     endpoint: str,
     params: Optional[Dict[str, Any]] = None,
-    timeout: int = REQUEST_TIMEOUT,
+    timeout: float = REQUEST_TIMEOUT,
     use_auth: bool = False,
 ) -> Dict[str, Any]:
     """
@@ -169,6 +172,21 @@ def _response_payload(response: httpx.Response) -> Dict[str, Any]:
     return payload
 
 
+async def _wait_for_request_slot(deadline: float) -> float:
+    """Under the process gate, pace dispatch and return the remaining HTTP budget."""
+    global _next_request_at  # noqa: PLW0603
+    earliest = max(_next_request_at, _cooldown_until)
+    while True:
+        now = time.monotonic()
+        if max(earliest, now) >= deadline:
+            message = "Infoscience request budget exhausted"
+            raise ProviderError(message)
+        if now >= earliest:
+            _next_request_at = now + _MIN_REQUEST_INTERVAL
+            return deadline - now
+        await _sleep(earliest - now)
+
+
 async def _request_with_retries(
     client: httpx.AsyncClient,
     url: str,
@@ -179,10 +197,7 @@ async def _request_with_retries(
     # Access is serialized by _request_gate, including across event loops.
     global _cooldown_until  # noqa: PLW0603
     for attempt in range(_MAX_ATTEMPTS):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            message = "Infoscience request budget exhausted"
-            raise ProviderError(message)
+        remaining = await _wait_for_request_slot(deadline)
         retry_after = None
         try:
             response = await asyncio.wait_for(
@@ -223,7 +238,6 @@ async def _request_with_retries(
             message = f"Infoscience {reason}; retry after {delay:.1f}s"
             raise ProviderError(message)
         logger.warning("Infoscience %s; retrying in %.1fs", reason, delay)
-        await _sleep(delay)
 
     message = "Infoscience retry budget exhausted"
     raise ProviderError(message)

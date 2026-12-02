@@ -86,7 +86,9 @@ calls and failures. Repository disciplines stay empty without supported evidence
 Measure client concurrency and `V2_MAX_CONCURRENT_AGENTS` together. More parallel
 requests can exhaust upstream quotas without improving throughput. GME workers
 own extraction processes; sources owns index-query limits and caching. Infoscience
-cooldown is process-local, so several extractors do not share a global limiter.
+attempts start at least one second apart within each process; pacing shares the
+request deadline. Cooldown is also process-local, so several extractors do not
+share a global limiter.
 Reduce concurrency when source failures increase. The
 [benchmark guide](sources-benchmark.md) covers retained trials and comparison limits.
 

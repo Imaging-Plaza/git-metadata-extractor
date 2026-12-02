@@ -4,6 +4,7 @@
 
 import asyncio
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -38,6 +39,7 @@ def clock(monkeypatch):
     ), raising=False)
     monkeypatch.setattr(infoscience, "_sleep", sleep, raising=False)
     monkeypatch.setattr(infoscience, "_cooldown_until", 0.0, raising=False)
+    monkeypatch.setattr(infoscience, "_next_request_at", 0.0, raising=False)
     monkeypatch.setattr(infoscience, "_request_gate", threading.Lock(), raising=False)
     infoscience.clear_infoscience_cache()
     return state
@@ -124,9 +126,12 @@ def test_waf_challenge_fails_once_and_cools_down_without_caching(
         provider.search_publications("test")
     with pytest.raises(ProviderError, match="temporarily unavailable"):
         provider.search_person("someone else")
+    clock.now += 599
+    with pytest.raises(ProviderError, match="temporarily unavailable"):
+        provider.search_publications("test")
     assert len(calls) == 1
     assert clock.waits == []
-    clock.now += 601
+    clock.now += 1
     assert provider.search_publications("test") == []
     assert len(calls) == 2
 
@@ -194,10 +199,12 @@ def test_parallel_event_loops_share_single_inflight_request(monkeypatch):
     release = threading.Event()
     counts = {"active": 0, "peak": 0}
     counts_lock = threading.Lock()
+    starts = []
     monkeypatch.setattr(infoscience, "_cooldown_until", 0.0, raising=False)
 
     async def handler(_request):
         with counts_lock:
+            starts.append(time.monotonic())
             counts["active"] += 1
             counts["peak"] = max(counts["peak"], counts["active"])
         entered.set()
@@ -216,12 +223,59 @@ def test_parallel_event_loops_share_single_inflight_request(monkeypatch):
         release.set()
         assert all(future.result() == {"ok": True} for future in [first, *rest])
     assert counts["peak"] == 1
+    assert all(second - first >= 0.99 for first, second in zip(starts, starts[1:], strict=False))
+
+
+@pytest.mark.usefixtures("clock")
+def test_request_budget_includes_pacing(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(200, json={"ok": True})
+
+    transport(monkeypatch, handler)
+    asyncio.run(infoscience._make_api_request("/first"))
+    with pytest.raises(ProviderError, match="budget exhausted"):
+        asyncio.run(infoscience._make_api_request("/too-soon", timeout=0.5))
+    assert calls == ["/server/api/first"]
+
+
+def test_cancellation_during_pacing_releases_gate(monkeypatch, clock):
+    async def run():
+        calls = []
+        waiting = asyncio.Event()
+
+        def handler(request):
+            calls.append(request.url.path)
+            return httpx.Response(200, json={"ok": True})
+
+        async def sleep(_delay):
+            waiting.set()
+            await asyncio.Future()
+
+        transport(monkeypatch, handler)
+        await infoscience._make_api_request("/first")
+        monkeypatch.setattr(infoscience, "_sleep", sleep)
+        waiter = asyncio.create_task(infoscience._make_api_request("/cancelled"))
+        await asyncio.wait({waiter, asyncio.create_task(waiting.wait())}, return_when=asyncio.FIRST_COMPLETED)
+        assert waiting.is_set()
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        clock.now += 1
+        await asyncio.wait_for(infoscience._make_api_request("/after-cancellation"), timeout=2)
+        assert calls == ["/server/api/first", "/server/api/after-cancellation"]
+
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("cancel_holder", [False, True])
 def test_cancellation_does_not_leak_or_steal_gate(monkeypatch, cancel_holder):
     calls = []
     monkeypatch.setattr(infoscience, "_cooldown_until", 0.0, raising=False)
+    monkeypatch.setattr(infoscience, "_next_request_at", 0.0, raising=False)
+    monkeypatch.setattr(infoscience, "_MIN_REQUEST_INTERVAL", 0.025)
 
     async def run():
         entered = asyncio.Event()
@@ -293,6 +347,58 @@ def test_optional_infoscience_failure_preserves_entity_and_can_recover(
     recovered_calls = len(calls)
     asyncio.run(agent.run(context, providers))
     assert len(calls) == recovered_calls  # Successful empty results still cache.
+
+
+@pytest.mark.parametrize(("name", "hint", "eligible"), [
+    (None, None, False),
+    ("3C111", None, False),
+    ("Al Al", None, False),
+    ("A Smith", None, False),
+    ("Alice Smith", None, True),
+    ("3C111", "0000-0002-1825-0097", True),
+])
+def test_person_search_requires_usable_identity_evidence(name, hint, eligible):
+    async def run():
+        calls = []
+
+        def search_person(query):
+            calls.append(query)
+            return [{"name": "Alice Smith", "orcid": "https://orcid.org/0000-0002-1825-0097",
+                     "affiliations": ["EPFL"]}]
+
+        providers = ProviderSet(
+            github=SimpleNamespace(
+                get_user=lambda username: {"login": username, "name": name},
+                get_profile_readme=lambda _username, **_kwargs: "",
+            ),
+            infoscience=SimpleNamespace(search_person=search_person),
+        )
+        result = await PersonAgentV2().run({"username": "3C111", "orcid": hint}, providers)
+        assert calls == ([name] if eligible else [])
+        assert result.stats["derivation"]["infoscience_affiliations"] == (["EPFL"] if eligible else [])
+
+    asyncio.run(run())
+
+
+def test_org_infoscience_search_yields_event_loop():
+    async def run():
+        loop = asyncio.get_running_loop()
+        released = threading.Event()
+        observations = []
+
+        def search_orgunit(_query):
+            loop.call_soon_threadsafe(released.set)
+            observations.append(released.wait(1))
+            return []
+
+        providers = ProviderSet(
+            github=MockGitHubProvider(),
+            infoscience=SimpleNamespace(search_orgunit=search_orgunit),
+        )
+        await OrganizationAgentV2().run({"org_name": "github"}, providers)
+        assert observations == [True]
+
+    asyncio.run(run())
 
 
 @pytest.mark.usefixtures("clock")

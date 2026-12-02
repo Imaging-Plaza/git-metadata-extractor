@@ -46,8 +46,8 @@ def provider():
 
 
 @pytest.mark.parametrize("status", [403, 422])
-@pytest.mark.parametrize("has_more", [False, True])
-def test_exact_oversize_error_yields_one_recent_author_sample(monkeypatch, status, has_more):
+@pytest.mark.parametrize("link", ["", '<https://example.com/rel="next">; rel="last"'])
+def test_exact_oversize_error_collects_linked_users_until_pagination_ends(monkeypatch, status, link):
     commits = [
         {"author": {"login": "Alice", "type": "User"}, "committer": {"login": "merger"}},
         {"author": {"login": "alice", "type": "User"}},
@@ -62,7 +62,7 @@ def test_exact_oversize_error_yields_one_recent_author_sample(monkeypatch, statu
     ]
     calls = install_http(monkeypatch, [
         response(status, {"message": TOO_LARGE}),
-        response(200, commits, {"Link": '<https://evil.example/steal>; rel="next"'} if has_more else {}),
+        response(200, commits, {"Link": link}),
     ])
     result = provider().get_contributors_with_coverage("owner/repo")
     assert calls == [
@@ -84,6 +84,52 @@ def test_exact_oversize_error_yields_one_recent_author_sample(monkeypatch, statu
     _record_contributor_coverage("owner/repo", result, warnings)
     assert "recent commit sample" in warnings[0]
     assert "incomplete" in warnings[0]
+
+
+@pytest.mark.parametrize(("last_reply", "expected_pages", "expected_reason"), [
+    (response(200, [{"author": {"login": "third", "type": "User"}}],
+              {"Link": '<https://example.com/page4>; rel="next"'}), 3, "recent_commit_sample"),
+    (response(429, {"message": "API rate limit exceeded"}, {"Retry-After": "60"}),
+     2, "github_http_429"),
+])
+def test_commit_sample_keeps_prior_identities_and_stops_at_bound_or_error(
+    monkeypatch, last_reply, expected_pages, expected_reason,
+):
+    next_link = {"Link": '<https://example.com/arbitrary?page=9>; rel="next"'}
+    calls = install_http(monkeypatch, [
+        response(403, {"message": TOO_LARGE}),
+        response(200, [{"author": {"login": "Alice", "type": "User"}}] * 100, next_link),
+        response(200, [
+            {"author": {"login": "alice", "type": "User"}},
+            {"author": {"login": "second", "type": "User"}, "contributions": 999},
+        ], next_link),
+        last_reply,
+    ])
+    github = RealGitHubProvider(gimie_extractor=lambda _url, _fmt: {})
+    result = github.get_contributors_with_coverage("owner/repo")
+    assert calls[1:] == [
+        ("https://api.github.com/repos/owner/repo/commits", {"per_page": 100, "page": page})
+        for page in (1, 2, 3)
+    ]
+    expected_logins = ["Alice", "second", "third"] if expected_pages == 3 else ["Alice", "second"]
+    assert [contributor["login"] for contributor in result.contributors] == expected_logins
+    assert all(contributor["contributions"] is None for contributor in result.contributors)
+    assert result.coverage.status == "partial"
+    assert result.coverage.pages_fetched == expected_pages
+    assert result.coverage.reason == expected_reason
+
+
+def test_commit_sample_follows_next_even_when_first_page_has_no_linked_authors(monkeypatch):
+    calls = install_http(monkeypatch, [
+        response(422, {"message": TOO_LARGE}),
+        response(200, [{"author": None}], {"Link": '<https://example.com/page2>; rel="next"'}),
+        response(200, [{"author": {"login": "linked", "type": "User"}}]),
+    ])
+    result = provider().get_contributors_with_coverage("owner/repo")
+    assert len(calls) == 3
+    assert [contributor["login"] for contributor in result.contributors] == ["linked"]
+    assert result.coverage.pages_fetched == 2
+    assert result.coverage.status == "partial"
 
 
 @pytest.mark.parametrize(("status", "message", "headers"), [

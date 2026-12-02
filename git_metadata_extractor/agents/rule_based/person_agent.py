@@ -55,6 +55,12 @@ def _name_tokens(value: Any) -> set[str]:
     return {match.group(0).lower() for match in _NAME_TOKEN_RE.finditer(value)}
 
 
+def _infoscience_candidate_name_tokens(name: Any) -> set[str]:
+    min_distinct_tokens = 2
+    tokens = _name_tokens(name)
+    return tokens if len(tokens) >= min_distinct_tokens else set()
+
+
 def _pick_best_infoscience_match(
     results: Any,
     *,
@@ -96,8 +102,7 @@ def _pick_best_infoscience_match(
     candidates.sort(key=_score, reverse=True)
 
     normalized_orcid = candidate_orcid.strip() if isinstance(candidate_orcid, str) and candidate_orcid.strip() else None
-    candidate_tokens = _name_tokens(candidate_name)
-    has_real_name = len(candidate_tokens) >= 2
+    candidate_tokens = _infoscience_candidate_name_tokens(candidate_name)
 
     if normalized_orcid:
         for item in candidates:
@@ -105,7 +110,7 @@ def _pick_best_infoscience_match(
             if isinstance(item_orcid, str) and item_orcid.strip() == normalized_orcid:
                 return item
 
-    if has_real_name:
+    if candidate_tokens:
         for item in candidates:
             item_tokens = _name_tokens(item.get("name"))
             if item_tokens & candidate_tokens:
@@ -322,7 +327,10 @@ class PersonAgentV2:
             warnings.append("ORCID provider not configured for person enrichment")
 
         infoscience_match: dict[str, Any] | None = None
-        if providers.infoscience:
+        candidate_name = github_user.get("name") or context.get("person_query")
+        if not providers.infoscience:
+            warnings.append("Infoscience provider not configured for person enrichment")
+        elif orcid_identifier_hint or _infoscience_candidate_name_tokens(candidate_name):
             search_query = (
                 context.get("person_query")
                 or github_user.get("name")
@@ -342,7 +350,6 @@ class PersonAgentV2:
                 # person Infoscience scores highest for that string, dragging
                 # phantom affiliations along. See `_pick_best_infoscience_match`
                 # for the rule.
-                candidate_name = github_user.get("name") or context.get("person_query")
                 infoscience_match = _pick_best_infoscience_match(
                     infoscience_results,
                     candidate_name=candidate_name if isinstance(candidate_name, str) else None,
@@ -354,8 +361,6 @@ class PersonAgentV2:
                         f"{search_query!r} but none confirmed by ORCID or name overlap; "
                         "skipping enrichment to avoid phantom affiliations.",
                     )
-        else:
-            warnings.append("Infoscience provider not configured for person enrichment")
 
         # Proactive ORCID discovery. The hint-based lookup above only fires
         # when an ORCID was already in the context or the GitHub profile —

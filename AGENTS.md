@@ -1079,15 +1079,23 @@ produce canonical SHACL warnings because the ontology still requires an author.
   unavailable results out of the pipeline cache. GIMIE completeness is unknown;
   bounded REST pagination describes linked accounts only. Do not report an
   unavailable lookup as a successful empty contributor list.
-- GitHub's explicit oversized contributor-history refusal permits one recent
-  commits page. Its linked authors are a partial sample, not top contributors or
+- GitHub's explicit oversized contributor-history refusal permits up to three
+  advertised recent-commit pages (300 rows). Its linked authors are a partial sample, not top contributors or
   a full history. Keep counts unknown unless independently verified. Generic
   authorization, quota and Retry-After failures must not trigger this fallback.
+  Stop on a failed page and preserve earlier identities and the observed error.
 - Infoscience HTTP failures must propagate through the provider without caching
   empty results. Optional enrichment retains base entities with a warning;
   explicitly unavailable providers prevent pipeline-cache writes. Preserve the
-  UUID lookup's 404 fallback. The request gate/cooldown is process-local, not a
-  distributed rate limiter.
+  UUID lookup's 404 fallback. HTTP attempts start at least one second apart;
+  pacing shares the existing total deadline. The request gate/cooldown is
+  process-local, not a distributed rate limiter. Skip person searches without
+  an ORCID hint or a name that the matcher could accept.
+- Recover software authors only from explicit `aut` roles and checksum-valid
+  ORCIDs in fetched DESCRIPTION `Author:` fields. Never evaluate `Authors@R`
+  or infer software authors from paper authors. Reuse exact, unambiguous ORCID
+  identities; document-derived names and identifiers belong to the GitHub
+  source graph. Unsupported author identities remain warnings.
 - Public Infoscience searches intentionally omit the configured bearer token;
   only explicit authenticated requests send it. A configured/valid token does
   not imply search permission. Explicit AWS WAF CAPTCHA/challenge responses
