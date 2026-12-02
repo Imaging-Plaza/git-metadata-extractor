@@ -8,5 +8,10 @@
   },
   "enabledPlugins": {
     "rete-graph@rete": true
-  }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false
 }

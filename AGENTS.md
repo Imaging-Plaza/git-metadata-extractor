@@ -24,6 +24,38 @@ deliberately and validate the pairing; even a documentation commit changes the
 revision checked by `just sources-check`. Publishing sources must precede remote
 CI fetching its revision. See `docs/cross-repo-contract.md` for release order.
 
+## Shared Claude Code setup (`.claude/`)
+
+`.claude/settings.json`, `.claude/skills/` and `.claude/README.md` are
+checked in for the whole team; everything else under `.claude/` (notably
+`settings.local.json`) stays ignored. The skills are thin wrappers: their
+behaviour lives in `scripts/` and is tested in `tests/`, so the same commands
+work without Claude.
+
+| Skill | Purpose | Script |
+|---|---|---|
+| `gme-dev-instance` | local API with reload; mock providers, or live APIs + GIMIE sidecar | `scripts/dev/instance.py` |
+| `gme-prod-instance` | preflight/up/verify/down of `tools/deploy/docker-compose.yml` | `scripts/dev/instance.py preflight` |
+| `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy) | `scripts/explain/ontology_page.py` |
+| `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
+
+- **No attribution.** Commits and PRs carry no `Co-Authored-By` trailer or
+  generated-by footer; `settings.json` sets `attribution` to empty strings (and
+  the legacy `includeCoAuthoredBy: false`). Keep it that way when editing the
+  shared settings, and keep machine-specific paths and permissions in
+  `settings.local.json`.
+- **Instances.** `instance.py` loads `.env` like `just` does (process
+  environment wins, mode overrides win over both), generates a throwaway API
+  token per dev instance, keeps per-mode caches under `.cache/dev-instance/`,
+  and never prints a token. Mock mode always serves the `octocat/Hello-World`
+  fixture. `V2_USE_MOCK_PROVIDERS` defaults to `true` in code, so preflight
+  warns when a production stack would serve fixtures.
+- **Explainer pages** are generated artefacts under the ignored `data/explain/`.
+  Data pages contain personal data from public sources: never commit or
+  publish them without the owner's agreement.
+- On a Windows host, call the scripts with `.venv-win/Scripts/python.exe`;
+  `just` recipes assume bash and the devcontainer's `.venv/bin`.
+
 ## Scholarly source selection
 
 `source_mode=direct|snapshot` selects the scholarly provider backend per
@@ -165,9 +197,12 @@ git_metadata_extractor/
 
 tests/v2/                        # default test target
 tests/contracts/                 # optional paired-service HTTP contracts + Docker fixtures
-tests/dev/                       # stdlib tests for safe sources checkout
-scripts/dev/                     # pinned checkout and isolated Docker smoke commands
+tests/dev/                       # stdlib tests: sources checkout, dev-instance helper
+scripts/dev/                     # pinned checkout, isolated Docker smoke commands,
+                                  #   instance.py (dev instance up/smoke/down, preflight)
+scripts/explain/                 # self-contained HTML explainers (ontology, extraction)
 config/services/sources.lock.json # tested sources commit/version; not a Python dependency
+.claude/                         # shared Claude Code settings + skills (see above)
 ```
 
 ## Pipeline (the actual stages, in order)
@@ -831,6 +866,9 @@ The `justfile` is the source of truth. Prefer `just <recipe>` over ad-hoc shell.
 | `just lint` / `just type-check` / `just check` | quality gates |
 | `just v2-models-generate` | regenerate Pydantic models from strict schemas |
 | `just v2-models-check` | assert generated models are in sync |
+| `just dev-up` / `dev-status` / `dev-smoke` / `dev-down` | background dev instance (`--mode live` for real APIs) |
+| `just prod-preflight` | readiness of the Compose stack, names and statuses only |
+| `just explain-ontology` / `just explain-data <response.json>` | HTML explainers under `data/explain/` |
 
 For batch extractions over many repos: `scripts/v2/batch_extract.sh` reads
 a hardcoded URL list and runs them through `/v2/extract` with configurable
@@ -901,6 +939,7 @@ isolated and independently invalidatable.
 - Do not modify secret-bearing files unless explicitly requested.
 - Do not run destructive git/file operations unless explicitly requested.
 - If unrelated local changes exist, do not revert them — work around them and report context.
+- Commit messages and PR descriptions carry no co-author trailers or tool attribution.
 
 ## Mapping change rules
 

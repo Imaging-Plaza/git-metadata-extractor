@@ -109,6 +109,38 @@ serve-stop:
     fi
     echo "port :{{PORT}} free"
 
+# Start a background dev instance (mock providers; `just dev-up --mode live` for real APIs)
+dev-up *args:
+    python scripts/dev/instance.py up {{args}}
+
+# Show the dev instance and its health
+dev-status:
+    python scripts/dev/instance.py status
+
+# Run one extraction job against the dev instance and save the response
+dev-smoke *args:
+    python scripts/dev/instance.py smoke {{args}}
+
+# Stop the dev instance and the GIMIE sidecar it started
+dev-down:
+    python scripts/dev/instance.py down
+
+# Check prerequisites for the Compose stack (names and statuses only)
+prod-preflight:
+    python scripts/dev/instance.py preflight --profile prod
+
+# ============================================================================
+# Explainer pages (self-contained HTML under data/explain/)
+# ============================================================================
+
+# Explain the prepared Open Pulse Ontology as an HTML page
+explain-ontology *args:
+    python scripts/explain/ontology_page.py {{args}}
+
+# Explain one /v2/extract response as an HTML page
+explain-data file *args:
+    python scripts/explain/data_page.py {{quote(file)}} --ontology-href ontology.html {{args}}
+
 # ============================================================================
 # CLI Commands
 # ============================================================================
