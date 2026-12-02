@@ -72,8 +72,10 @@ work without Claude.
   version: `publish_image_in_GHCR.yaml` publishes the `<version>` and `latest`
   images and creates the `v<version>` release and tag from that version's
   CHANGELOG section. A merge to `main` without a bump overwrites the published
-  version's image. The workflow-created tag starts no docs build: run
-  `just docs-deploy-release <version>`. The notes are the literal
+  version's image. The same push publishes that version's docs and moves
+  `stable` (`docs_pages.yml`). Pages keeps one deployment per commit, so a docs
+  run on the release tag is ignored; `just docs-deploy-release` only rebuilds a
+  version in the archive. The notes are the literal
   `## [<version>]` section; `prepare_release.py notes` previews them, and a
   `tests/dev` test runs the workflow's awk program against that preview.
 - **Explainer pages** are generated artefacts under the ignored `data/explain/`.

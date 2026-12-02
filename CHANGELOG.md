@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A release publishes its versioned docs.** The push to `main` that cuts a
+  release now also deploys that version's reference docs and moves `stable` to
+  it (final `X.Y.Z` versions only), in the same Pages deployment as `dev`.
+  Before, the docs were deployed by a separate run on the release tag, but
+  Pages keeps one deployment per commit and the tag names the commit `main`
+  had just deployed: the 4.0.0 run reported success while the site kept
+  serving the earlier artifact, so `/docs/4.0.0/` and `/docs/stable/` answered
+  404. `just docs-deploy-release` now only rebuilds a version in the archive.
+
 ## [4.0.0] — 2026-12-02
 
 The canonical-output release. `/v2/extract` returns the graph in the Open

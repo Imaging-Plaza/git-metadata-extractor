@@ -353,7 +353,9 @@ docs-version-list:
 docs-deploy-dev:
     gh workflow run docs_pages.yml --ref main
 
-# Deploy docs for a specific release version and update stable alias
+# Rebuild a release version's docs in the archive and update the stable alias.
+# A push to main already publishes its version; Pages ignores a second deployment
+# of an already deployed commit, so the site shows this from the next main push.
 docs-deploy-release VERSION:
     gh workflow run docs_pages.yml --ref v{{VERSION}}
 

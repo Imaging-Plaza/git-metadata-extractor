@@ -12,9 +12,9 @@ push to `main` builds the image, tags it `latest` and with the `pyproject.toml`
 version, and creates the GitHub Release and its `v<version>` tag, with that
 version's CHANGELOG section as the body. So the version in `pyproject.toml` is
 the release: a merge to `main` without a new version republishes the existing
-version's image tag. The workflow creates the tag with its own token, which
-starts no other workflow, so the versioned docs need
-`just docs-deploy-release <version>` afterwards.
+version's image tag. The same push runs `docs_pages.yml`, which publishes the
+version's docs and moves `stable`; a later docs run on the tag would deploy the
+same commit again, which Pages ignores.
 
 `bump` edits only `pyproject.toml`, the project's own entry in `uv.lock`, and
 `CHANGELOG.md` (a dated heading for VERSION under `## [Unreleased]`). It never
