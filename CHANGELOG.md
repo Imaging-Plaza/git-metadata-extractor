@@ -8,10 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [4.0.2] — 2026-12-02
 
-A small follow-up to 4.0.1: the documentation site now opens on the docs, and a
-misleading warning is fixed. The extraction output is unchanged, and nothing
-needs updating on the consumer side. It still pairs with open-pulse-sources
-`0.2.0`.
+A small follow-up to 4.0.1: the documentation site now opens on the docs, images
+are published only from `main`, and a misleading warning is fixed. The
+extraction output is unchanged. The `develop` image is no longer updated, so a
+deployment that pulled it should pin a version. It still pairs with
+open-pulse-sources `0.2.0`.
 
 ### Changed
 
@@ -24,6 +25,11 @@ needs updating on the consumer side. It still pairs with open-pulse-sources
   `resolve_placeholder_orgs_to_ror` now point to `V2_ROR_RAG_ENABLED` and
   `SOURCES_API_URL`, not `INDEX_QDRANT_URL`, which GME has not read since the
   indices moved to open-pulse-sources.
+- **Images are published only from `main`, as one registry version each.** A
+  push to `develop` no longer builds and publishes a `develop` image; it runs
+  the CI gates. Images are pushed without a provenance attestation, so a release
+  adds one package version instead of three (an index, the image and the
+  attestation). Pin `ghcr.io/imaging-plaza/git-metadata-extractor:<version>`.
 
 ## [4.0.1] — 2026-12-02
 

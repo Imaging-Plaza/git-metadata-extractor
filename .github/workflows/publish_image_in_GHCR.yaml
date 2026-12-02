@@ -1,12 +1,12 @@
 name: Build and Publish Docker Images
 
-# Pushes only: a push to main is the release (the <version> and latest images,
-# the GitHub Release and its v<version> tag), a push to develop refreshes the
-# develop image. Pull requests are checked by ci.yml, which runs the same
-# sources contract and builds the image there without publishing it.
+# Main only: a push to main is the release (the <version> and latest images,
+# the GitHub Release and its v<version> tag). No other branch publishes an
+# image: pull requests run the same sources contract in ci.yml, and develop
+# pushes run its gates.
 on:
   push:
-    branches: [ "main", "develop" ]
+    branches: [ "main" ]
 
 # Never cancel a publication half way; queue the next one behind it.
 concurrency:
@@ -107,11 +107,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            # For main branch: latest and version tags
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.project_version.outputs.version }},enable={{is_default_branch}}
-            # For develop branch: develop tag
-            type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
           labels: |
             org.opencontainers.image.title=${{ github.repository }}
             org.opencontainers.image.description=${{ github.event.repository.description }}
@@ -133,6 +130,9 @@ jobs:
           file: tools/image/Dockerfile
           platforms: linux/amd64
           push: true
+          # One registry version per release instead of an index, the image
+          # and a provenance attestation that nothing here reads.
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           # Reuse the dependency layers between pushes; a code change rebuilds

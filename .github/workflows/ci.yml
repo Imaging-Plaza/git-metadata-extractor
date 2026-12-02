@@ -1,9 +1,9 @@
 name: CI
 
 # Pull requests run the gates here, the paired sources contract included.
-# Pushes to main/develop run the gates too, but leave the contract to
-# publish_image_in_GHCR.yaml, which needs it before publishing: one contract
-# run per event. Pull requests that change only documentation skip the code
+# Pushes to main/develop run the gates too, without the contract: the pull
+# request already ran it, and on main publish_image_in_GHCR.yaml runs it again
+# before publishing. Pull requests that change only documentation skip the code
 # gates.
 
 on:
