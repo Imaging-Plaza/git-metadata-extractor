@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/dev/cross-repo-contract/">
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/dev/cross-repo-contract/">
       
       
         <link rel="prev" href="../v2-pipeline/">
@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -29,7 +29,7 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
       
 
@@ -66,7 +66,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#cross-repo-contract" class="md-skip">
+        <a href="#sources-service-contract" class="md-skip">
           Skip to content
         </a>
       
@@ -334,6 +334,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visual Field Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Explorer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/maintenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mapping and Ontology Maintenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../architecture/overview/" class="md-nav__link">
         
   
@@ -450,10 +534,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#who-owns-what" class="md-nav__link">
+  <a href="#local-checkout-and-deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Who owns what
+        Local checkout and deployment
       
     </span>
   </a>
@@ -461,60 +545,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#version-pinning" class="md-nav__link">
+  <a href="#connection-settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Version pinning
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Version pinning">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#rules" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rules
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#bumping-the-child-version" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Bumping the child version
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#local-cross-repo-development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Local cross-repo development
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#shared-state-and-the-writer-problem" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Shared state, and the writer problem
+        Connection settings
       
     </span>
   </a>
@@ -522,10 +556,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-deployment-settings" class="md-nav__link">
+  <a href="#http-surfaces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required deployment settings
+        HTTP surfaces
       
     </span>
   </a>
@@ -533,10 +567,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-side-feature-flags" class="md-nav__link">
+  <a href="#sources-mcp-alongside-http" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read-side feature flags
+        Sources MCP alongside HTTP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provenance-and-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provenance and verification
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#automated-checks-and-release-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automated checks and release ordering
       
     </span>
   </a>
@@ -730,6 +786,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../migration-v1-to-v2/" class="md-nav__link">
         
   
@@ -838,6 +922,259 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources Benchmark
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sources Benchmark
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sources-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run and Review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sources-benchmark-results-2026-11-13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Results (2026-11-13)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sources-benchmark-results-2026-11-16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker Follow-up (2026-11-16)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simplification-results-2026-12-01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simplification and Direct APIs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../enrichment-fixes-2026-11-13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Enrichment Corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../availability-fixes-2026-11-16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Membership and Availability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -896,6 +1233,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../snapshot-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Direct Sources and Snapshots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1026,7 +1391,7 @@
   <span class="md-ellipsis">
     
   
-    v3.0.0 Reference (proposed)
+    Historical v3 Proposal
   
 
     
@@ -1216,10 +1581,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#who-owns-what" class="md-nav__link">
+  <a href="#local-checkout-and-deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Who owns what
+        Local checkout and deployment
       
     </span>
   </a>
@@ -1227,60 +1592,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#version-pinning" class="md-nav__link">
+  <a href="#connection-settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Version pinning
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Version pinning">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#rules" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rules
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#bumping-the-child-version" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Bumping the child version
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#local-cross-repo-development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Local cross-repo development
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#shared-state-and-the-writer-problem" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Shared state, and the writer problem
+        Connection settings
       
     </span>
   </a>
@@ -1288,10 +1603,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-deployment-settings" class="md-nav__link">
+  <a href="#http-surfaces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required deployment settings
+        HTTP surfaces
       
     </span>
   </a>
@@ -1299,10 +1614,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-side-feature-flags" class="md-nav__link">
+  <a href="#sources-mcp-alongside-http" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read-side feature flags
+        Sources MCP alongside HTTP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provenance-and-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provenance and verification
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#automated-checks-and-release-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automated checks and release ordering
       
     </span>
   </a>
@@ -1329,170 +1666,195 @@
   
 
 
-<h1 id="cross-repo-contract">Cross-Repo Contract<a class="headerlink" href="#cross-repo-contract" title="Permanent link">&para;</a></h1>
-<p>Since <code>3.0.0</code> the RAG index layer lives in
-<a href="https://github.com/sdsc-ordes/open-pulse-sources">open-pulse-sources</a>. This
-page is the contract between the two repos: which side owns what, how versions
-are pinned, and the sharp edges of a shared data volume.</p>
-<hr />
-<h2 id="who-owns-what">Who owns what<a class="headerlink" href="#who-owns-what" title="Permanent link">&para;</a></h2>
+<h1 id="sources-service-contract">Sources service contract<a class="headerlink" href="#sources-service-contract" title="Permanent link">&para;</a></h1>
+<p>The extractor and <code>open-pulse-sources</code> are separate processes and separate
+Git repositories. The extractor calls sources over authenticated HTTP; it no
+longer installs its Python package or opens its index files.</p>
 <table>
 <thead>
 <tr>
-<th></th>
-<th><code>git-metadata-extractor</code> (this repo)</th>
-<th><code>open-pulse-sources</code></th>
+<th>Responsibility</th>
+<th>Extractor</th>
+<th>Sources</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Role</td>
-<td>extraction service — <strong>reads</strong> indices</td>
-<td>index layer — <strong>writes</strong> indices</td>
+<td>Graph construction</td>
+<td>Agents, ontology mappings, reconciliation, validation, provenance</td>
+<td>Source facts only</td>
 </tr>
 <tr>
-<td>HTTP surface</td>
-<td><code>/v2/extract</code>, <code>/v2/jobs/*</code>, <code>/v2/health</code></td>
-<td><code>/v2/manifest</code>, <code>/v2/indices/*</code> (ingest, embed, reset, stats)</td>
+<td>Retrieval</td>
+<td>Typed HTTP adapters and tool-facing contracts</td>
+<td>Search, filters, scopes, hydration, lineage, federated lookup</td>
 </tr>
 <tr>
-<td>Deployable</td>
-<td><code>gme-api</code></td>
-<td><code>gme-sources</code></td>
+<td>Index operations</td>
+<td>Opt-in job submission</td>
+<td>Ingest, embedding, reranking, DuckDB/Qdrant storage, bootstrap</td>
 </tr>
 <tr>
-<td>Code</td>
-<td><code>providers/*_rag.py</code> readers, agent RAG tools</td>
-<td>ingest pipelines, embedding, DuckDB stores, federated search</td>
+<td>Configuration</td>
+<td>Pipeline/benchmark profiles, API settings, ontology mappings</td>
+<td>Index YAML, embedding models, collections, source scopes</td>
 </tr>
 <tr>
-<td>Ops</td>
-<td>extraction runbook</td>
-<td>ingest/embed recipes, seeds, migration scripts</td>
+<td>Local state</td>
+<td>Extraction/provider cache and outputs</td>
+<td>Index files and source service cache/jobs</td>
 </tr>
 </tbody>
 </table>
-<p>Consumed <strong>twice</strong>, which is the thing to keep straight:</p>
-<ol>
-<li>As a <strong>library</strong> — <code>import open_pulse_sources</code>, used by the read-side
-   providers, <code>canonicalization/doi.py</code>, and the gunicorn startup bootstrap.
-   Imported unconditionally, so it is a hard dependency, not an extra.</li>
-<li>As a <strong>service image</strong> — the <code>gme-sources</code> container that owns the write
-   side.</li>
-</ol>
-<p>Both must be the same release. They share DuckDB stores and Qdrant
-collections, so a version skew shows up as empty search results or a failed
-bootstrap rather than a clean error.</p>
-<p>Not moved: <code>config/index/*.yaml</code> stays in this repo, because the library
-resolves config and data paths relative to the working directory.</p>
-<hr />
-<h2 id="version-pinning">Version pinning<a class="headerlink" href="#version-pinning" title="Permanent link">&para;</a></h2>
-<p>The library version lives in <strong>exactly one place</strong> — the
-<code>open-pulse-sources @ git+…@&lt;tag&gt;</code> entry in <code>pyproject.toml</code> <code>dependencies</code>.
-Every install path inherits it: <code>just install</code>, <code>just install-dev</code>, CI, and
-<code>tools/image/Dockerfile</code>.</p>
+<h2 id="local-checkout-and-deployment">Local checkout and deployment<a class="headerlink" href="#local-checkout-and-deployment" title="Permanent link">&para;</a></h2>
+<p>The independent sources checkout lives at <code>dev/open-pulse-sources</code>. It is
+ignored by this Git repository and excluded from the extractor image's build
+context. Work there is committed separately; never stage it as a nested Git
+repository or copy its implementation back into the extractor.</p>
+<p>GME 4.0.0 pairs with sources <code>0.2.0</code>, developed on the sources
+<code>feat/2026-11-refactor</code> branch. The exact tested revision is recorded in the
+lock. Sources <code>0.1.2</code> does not provide the retrieval and auxiliary routes and
+must not be substituted for it.</p>
+<div class="highlight"><pre><span></span><code>just<span class="w"> </span>sources-setup<span class="w">   </span><span class="c1"># fetch the exact commit in config/services/sources.lock.json</span>
+just<span class="w"> </span>sources-check<span class="w">   </span><span class="c1"># offline verification; no changes to an existing checkout</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>tools/deploy/docker-compose.yml<span class="w"> </span>build<span class="w"> </span>gme-api<span class="w"> </span>gme-sources
+just<span class="w"> </span>sources-smoke<span class="w">   </span><span class="c1"># exercise both built images with temporary fixtures</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>tools/deploy/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p>The setup/check commands require only Python 3.10+ and Git. Without <code>just</code>, run
+<code>python scripts/dev/sources_checkout.py</code> (add <code>--check</code> for offline verification).
+A new checkout uses a detached HEAD at the recorded commit. Existing checkouts
+are validated without switching branches or discarding work; a dirty checkout,
+different origin or revision fails with an explanation. Create a feature branch
+in sources when developing there, and deliberately update the lock after its
+changes are tested. The commands never update the lock automatically.</p>
+<p>The development container builds sources from that checkout too: run setup on
+the host before opening it. A standalone extractor install needs only its own
+Python dependencies. A fresh remote checkout fetches the locked sources commit;
+publish that commit before the extractor branch. Setup never publishes changes.</p>
+<p>Compose keeps the existing <code>gme-data</code> volume attached to sources and assigns a
+new <code>gme-api-data</code> volume to the extractor. Existing index contents are neither
+reset nor copied. The extractor cache path is <code>/app/data/cache/providers.db</code>.
+For devcontainer use, sources mounts the existing <code>data/index</code> directory.</p>
+<p>Sources runs with <strong>one worker</strong>: DuckDB writes and asynchronous job locks are
+process-local. Moving index access into a service removes competing extractor
+writers; it does not make multi-process DuckDB writes safe.</p>
+<h2 id="connection-settings">Connection settings<a class="headerlink" href="#connection-settings" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>Supported pair</th>
-<th>Library</th>
-<th><code>gme-sources</code> image</th>
+<th>Extractor variable</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>3.0.0</code></td>
-<td><code>v0.1.2</code></td>
-<td><code>ghcr.io/sdsc-ordes/open-pulse-sources:0.1.2</code></td>
+<td><code>SOURCES_API_URL</code></td>
+<td>Service root, e.g. <code>http://gme-sources:8080</code></td>
+</tr>
+<tr>
+<td><code>SOURCES_API_TOKEN</code></td>
+<td>Bearer credential matching the sources service's <code>API_TOKEN</code></td>
+</tr>
+<tr>
+<td><code>SOURCES_API_TIMEOUT_SECONDS</code></td>
+<td>HTTP timeout, default 30 seconds, maximum 300</td>
+</tr>
+<tr>
+<td><code>V2_SOURCE_MODE</code></td>
+<td>Default <code>direct</code>; <code>snapshot</code> selects strict read-only Rete retrieval through sources</td>
 </tr>
 </tbody>
 </table>
-<p><code>v0.1.1</code> and earlier are <strong>not</strong> supported by <code>3.0.0</code>: they answer a missing
-credential with a raw 500 instead of a 503.</p>
-<h3 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h3>
+<p>Compose uses <code>SOURCES_API_TOKEN</code>, falling back to <code>API_TOKEN</code> if no separate
+credential is supplied. Source-specific tokens, Qdrant URLs, index paths and
+embedding settings belong on sources. Missing configuration or an unavailable
+service yields explicit disabled/unavailable retrieval and stage warnings;
+there is no local-library fallback.</p>
+<h2 id="http-surfaces">HTTP surfaces<a class="headerlink" href="#http-surfaces" title="Permanent link">&para;</a></h2>
+<p>Existing <code>/v2/manifest</code> and <code>/v2/indices/*</code> management/search routes remain.
+The new operations preserve the extractor's retrieval behavior:</p>
 <ul>
-<li><strong>Never add a second pin.</strong> No extra
-  <code>pip install "open-pulse-sources @ git+…@&lt;tag&gt;"</code> anywhere.
-  <code>tests/v2/test_open_pulse_sources_pin.py</code> fails on a hardcoded second pin.</li>
-<li><strong>Pins must be immutable</strong> — a release tag (<code>vX.Y.Z</code>) or a full commit SHA.
-  A <code>main</code> or <code>latest</code> default fails the same test.</li>
-<li><strong>The compose image tag must match the library pin.</strong> Also enforced by that
-  test.</li>
-<li><strong><code>OPEN_PULSE_SOURCES_REF</code></strong> (Docker build arg) defaults to <em>empty</em> and is an
-  override-only escape hatch for testing an unreleased child revision. A
-  permanent bump belongs in <code>pyproject.toml</code>.</li>
+<li><code>/v2/retrieval/{provider}/{method}</code>: bounded, typed provider search,
+  hydration, lineage, federated lookup and SNSF grant queries. Requests retain
+  scopes, filters and explicit rerank controls; results retain existing
+  tool-facing shapes.</li>
+<li><code>/v2/extractor/*</code>: fixed source operations for discipline ancestry, exact
+  Infoscience acronym and Zenodo-community lookup, EPFL concept annotation,
+  related research facts, and GitHub ensure-indexed job submission. No route
+  accepts arbitrary SQL or an arbitrary callable name.</li>
 </ul>
-<h3 id="bumping-the-child-version">Bumping the child version<a class="headerlink" href="#bumping-the-child-version" title="Permanent link">&para;</a></h3>
+<p>All new routes require bearer authentication. Source exceptions are sanitized
+before returning across the boundary. Consult the sources OpenAPI <code>/docs</code> for
+request models and individual operation names.</p>
+<p>An extraction auto-ingest flag authorizes <strong>submission</strong>, not completed work.
+The source service checks whether the record is already indexed, owns the
+write/embedding lifecycle, and exposes job status through its job API.</p>
+<h2 id="sources-mcp-alongside-http">Sources MCP alongside HTTP<a class="headerlink" href="#sources-mcp-alongside-http" title="Permanent link">&para;</a></h2>
+<p>The local sources development build also mounts a curated read-only MCP
+catalog at <code>http://gme-sources:8080/mcp/</code> on its existing FastAPI process. It
+uses the sources <code>API_TOKEN</code> as a static bearer credential, with no additional
+service, port or OAuth login flow. Successful calls carry structured content
+<code>{data, service_version}</code>. Index contents, model settings and upstream
+credentials remain source-owned; MCP does not create or embed indices itself.</p>
+<p>The catalog covers indexed search/hydration, direct source lookups and bounded
+source facts. It exposes no ingest/reset/ensure-indexed operations. Direct
+GitHub repository metadata comes from REST, not GME's gimie-derived JSON-LD.
+Context/ontology tools, repository corpus grep, graph-neighbor queries, email
+hashing and generic web/browser tools remain in GME. Existing GME agent tools
+and HTTP adapters remain unchanged; adopting MCP in GME is a separate change.
+See the local sources guide at <code>dev/open-pulse-sources/docs/mcp.md</code>
+and concurrency measurements at <code>dev/open-pulse-sources/docs/performance.md</code>
+for client configuration and extension instructions.</p>
+<h2 id="provenance-and-verification">Provenance and verification<a class="headerlink" href="#provenance-and-verification" title="Permanent link">&para;</a></h2>
+<p>Successful responses identify the actual running sources build. The extractor
+records that metadata within the extraction scope, including concurrent agent
+calls. Missing or conflicting versions produce no invented source snapshot;
+no installed-library version is used. The build identifies service software,
+not an immutable export of every upstream record.</p>
+<p>The boundary is guarded by <code>tests/v2/test_sources_boundary.py</code>: no sources,
+DuckDB, Qdrant or graph-index implementation imports, no index-library package
+dependency, and API startup with those imports blocked. HTTP adapter tests
+cover request/response contracts, failure handling and version-scope isolation.
+Sources tests cover migrated retrieval implementations and authenticated
+operation routes using fake or temporary backends.</p>
+<h2 id="automated-checks-and-release-ordering">Automated checks and release ordering<a class="headerlink" href="#automated-checks-and-release-ordering" title="Permanent link">&para;</a></h2>
+<p><code>config/services/sources.lock.json</code> records the repository, full tested commit
+and reported service version. It is a development/test compatibility lock, not
+a dependency installed into GME. CI's reusable <code>sources-contract.yml</code> workflow:</p>
 <ol>
-<li>Edit the pin in <code>pyproject.toml</code>.</li>
-<li>Match the <code>gme-sources</code> image tag in <code>tools/deploy/docker-compose.yml</code>.</li>
-<li>Add a row to the table above (and to the README matrix).</li>
-<li><code>pytest tests/v2/test_open_pulse_sources_pin.py</code>.</li>
+<li>Tests the safe checkout command and fetches that exact sources commit.</li>
+<li>Installs both packages in a dedicated contract-test environment and runs
+   <code>tests/contracts/test_sources_http_contract.py</code>. A missing sources import
+   fails the job rather than silently skipping those tests.</li>
+<li>Builds each production image separately and runs
+   <code>python scripts/dev/smoke_sources.py</code> on an internal Docker network.</li>
 </ol>
-<p>Published images record the resolved ref as the
-<code>ch.sdsc.pulse.open-pulse-sources-ref</code> OCI label, so a deployment smoke test
-can compare <code>gme-api</code>'s library revision against the running <code>gme-sources</code>
-image without rebuilding anything.</p>
-<h3 id="local-cross-repo-development">Local cross-repo development<a class="headerlink" href="#local-cross-repo-development" title="Permanent link">&para;</a></h3>
-<p><code>just install-dev</code> re-installs a checkout found at <code>./open-pulse-sources</code> <strong>or</strong>
-<code>../open-pulse-sources</code> as editable, overriding the pin, and echoes which path
-it took. Without a checkout it uses the pinned release.</p>
-<hr />
-<h2 id="shared-state-and-the-writer-problem">Shared state, and the writer problem<a class="headerlink" href="#shared-state-and-the-writer-problem" title="Permanent link">&para;</a></h2>
-<p><code>gme-api</code> and <code>gme-sources</code> share the <code>gme-data</code> volume (DuckDB stores) and a
-Qdrant instance.</p>
-<pre class="mermaid"><code>flowchart TB
-    subgraph W["write side"]
-        S[gme-sources&lt;br/&gt;ingest · embed · reset]
-    end
-    subgraph R["read side"]
-        A[gme-api&lt;br/&gt;providers + RAG tools]
-    end
-    S --&gt;|mutates| D[(DuckDB · gme-data)]
-    S --&gt;|upserts| Q[(Qdrant)]
-    A --&gt;|reads| D
-    A --&gt;|searches| Q
-    A -.-&gt;|"opt-in auto-ingest (off by default)"| D</code></pre>
-<p><strong>DuckDB's file lock is per-process, and both services' locks are
-process-local.</strong> Nothing enforces a single writer across services. Practical
-rules:</p>
-<ul>
-<li>Keep bulk ingest / embed / reset on <code>gme-sources</code>.</li>
-<li>Leave extract-side auto-ingest <strong>off</strong> (the default) unless you know no
-  ingest is running; it is the one path where <code>gme-api</code> writes.</li>
-<li>The child publishes atomic read-only snapshots (<code>.ro.duckdb</code>), which is the
-  correct isolation mechanism — but two read paths in this repo still open the
-  live files, so a read during a write can observe partial state. Tracked as
-  task 06.</li>
-</ul>
-<p>An architectural fix (making <code>gme-sources</code> the only writer, with this service
-posting jobs to it) is task 05 in <code>dev/split-rag-indices/</code>.</p>
-<hr />
-<h2 id="required-deployment-settings">Required deployment settings<a class="headerlink" href="#required-deployment-settings" title="Permanent link">&para;</a></h2>
-<p><code>INDEX_DATA_DIR</code> must be set explicitly on <strong>both</strong> services
-(<code>/app/data/index</code> in the shipped compose file). Without it, a wheel-installed
-library resolves its data root relative to the package — i.e.
-<code>site-packages/data</code> — and every store fails to bootstrap with a permission
-error. <code>INDEX_QDRANT_URL</code> points at Qdrant (<code>http://gme-qdrant:6333</code> in
-compose).</p>
-<hr />
-<h2 id="read-side-feature-flags">Read-side feature flags<a class="headerlink" href="#read-side-feature-flags" title="Permanent link">&para;</a></h2>
-<p>Each RAG index has an on/off switch, all defaulting to <code>true</code>, and each
-degrades gracefully when Qdrant or the credential is unavailable:
-<code>V2_INFOSCIENCE_RAG_ENABLED</code>, <code>V2_ETHZ_RESEARCH_COLLECTION_RAG_ENABLED</code>,
-<code>V2_HUGGINGFACE_RAG_ENABLED</code>, <code>V2_OPENALEX_RAG_ENABLED</code>,
-<code>V2_ZENODO_RAG_ENABLED</code>, <code>V2_ORCID_RAG_ENABLED</code>, <code>V2_ROR_RAG_ENABLED</code>,
-<code>V2_SWISSUBASE_RAG_ENABLED</code>, <code>V2_RENKULAB_RAG_ENABLED</code>,
-<code>V2_EPFL_GRAPH_RAG_ENABLED</code>.</p>
-<p>"Degrades gracefully" means the provider disables itself and the pipeline runs
-without it. That is convenient in development and dangerous in production — it
-is exactly how a dead HuggingFace provider went unnoticed for weeks. The
-import-contract test (<code>tests/v2/test_open_pulse_sources_contract.py</code>) exists
-because of that incident: it walks every <code>open_pulse_sources</code> reference in the
-package with AST and fails if any cannot be resolved against the installed
-library.</p>
-<p>See <a href="../v2-rag-tools/">V2 Agent RAG Tools</a> for what each index provides to the
-agents.</p>
+<p>The smoke creates a temporary DuckDB fixture inside sources, checks authenticated
+HTTP lookup and the reported version, and exercises mock rule-based extraction.
+It checks that the extractor image contains no sources/DuckDB/Qdrant libraries.
+There are no host ports, shared data volumes, upstream APIs or model calls;
+only containers/network created for that invocation are removed afterward.</p>
+<p>The ordinary extractor test job still installs only GME. Image publication also
+requires the paired-service job, and labels the GME image with
+<code>ch.sdsc.pulse.sources-contract-revision</code>. This label describes the tested remote
+service, not code embedded in the extractor image.</p>
+<p>Release in this order:</p>
+<ol>
+<li>Publish the reviewed sources commit/branch. Its tested revision is
+   recorded in the lock. Until that commit is fetchable, remote contract CI
+   intentionally fails; it never substitutes <code>main</code> or the incompatible 0.1.2.</li>
+<li>For a stable release, set the sources version and lockfile together, run its
+   CI, then update GME's compatibility lock to that tested commit/version.</li>
+<li>Require the GME contract workflow to pass against the published revision.
+   Publish the matching sources image and record its immutable registry digest
+   in deployment configuration (<code>SOURCES_IMAGE</code>). Retain single-worker operation.</li>
+<li>Publish/deploy the paired GME image only after those checks pass. Configure
+   <code>GME_IMAGE</code> and <code>SOURCES_IMAGE</code> explicitly for deployment; the checked-in
+   Compose defaults intentionally remain local development images.</li>
+</ol>
+<p>No registry digest or stable release is claimed for the current local branch.
+Preparing this configuration does not publish either repository or image.</p>
 
 
 
@@ -1542,10 +1904,10 @@ agents.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.sections"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
       

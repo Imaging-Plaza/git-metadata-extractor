@@ -1,0 +1,2399 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/dev/architecture/explorer/project-brief/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Project brief: Git Metadata Extractor (GME) - Git Metadata Extractor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#project-brief-git-metadata-extractor-gme" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Git Metadata Extractor Documentation" class="md-header__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Git Metadata Extractor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Project brief: Git Metadata Extractor (GME)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Git Metadata Extractor Documentation" class="md-nav__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Git Metadata Extractor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understand the system
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Understand the system
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visual Field Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Explorer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mapping and Ontology Maintenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../v2-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    V2 Extract Pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-Repo Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../v2-api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    V2 API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../api-and-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and CLI Quick Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../repository-enrichment-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository Enrichment Fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migration-v1-to-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration V1 to V2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate it
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate it
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources Benchmark
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sources Benchmark
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../sources-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run and Review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../sources-benchmark-results-2026-11-13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Results (2026-11-13)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../sources-benchmark-results-2026-11-16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker Follow-up (2026-11-16)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../simplification-results-2026-12-01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simplification and Direct APIs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../enrichment-fixes-2026-11-13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Enrichment Corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../availability-fixes-2026-11-16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Membership and Availability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RAG (read side)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    RAG (read side)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../snapshot-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Direct Sources and Snapshots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../v2-rag-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    V2 Agent RAG Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concept-tagging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concept Tagging Stage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Ontology
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../releases/ontology-v3.0.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical v3 Proposal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../releases/json-schemas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON Schema Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../archive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Archive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assumptions-and-open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assumptions and open questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vocabulary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vocabulary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#actors-c4-level-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Actors (C4 level 1)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#external-systems-c4-level-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External systems (C4 level 1)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#containers-c4-level-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Containers (C4 level 2)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#components-c4-level-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Components (C4 level 3)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Components (C4 level 3)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-paths-in-open-pulse-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sources (paths in open-pulse-sources)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unify-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unify-cli
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#toolchain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        toolchain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relationships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relationships
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schemas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#identifiers-across-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Identifiers across stores
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#state-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State machines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-flows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key flows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not covered
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="project-brief-git-metadata-extractor-gme">Project brief: Git Metadata Extractor (GME)<a class="headerlink" href="#project-brief-git-metadata-extractor-gme" title="Permanent link">&para;</a></h1>
+<p>Generated 2026-12-02 from the <code>feat/2026-11-refactor</code> working tree (HEAD <code>a88ad41</code>),
+with open-pulse-sources at its locked revision <code>5b5a68d</code>. Audience: a new developer
+joining the team. Scope: the deployed stack in <code>tools/deploy/docker-compose.yml</code>,
+the unifier CLI and the ontology toolchain. Out of scope: <code>git_metadata_extractor/experimental/</code>,
+the removed v1 API and the benchmark tooling.</p>
+<p>This brief is the source of the <a href="../">architecture explorer</a>. Its model,
+<code>model.js</code>, sits beside the page and is rebuilt with the c4-model-agentic-plugin.</p>
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
+<p>GME is a FastAPI service. It turns a GitHub repository, user or organization URL into
+a JSON-LD graph in the Open Pulse Ontology v3 canonical shapes. The graph holds
+repositories, people, organizations, memberships, contributions and articles. Portals
+such as Imaging Plaza and Open Pulse call it with a bearer token. Each extraction has
+two phases. First, per-type agents run, either rule-based or LLM. They draw on GitHub,
+GIMIE, scholarly registries and the indices of the open-pulse-sources service. Second,
+a fixed chain of stages reconciles, validates, infers, projects and SHACL-checks the
+graph. With the substrate enabled, each run is also written to Oxigraph as per-source
+named graphs. A separate unifier then merges those graphs into one validated canonical
+graph, with RDF-star provenance.</p>
+<h2 id="assumptions-and-open-questions">Assumptions and open questions<a class="headerlink" href="#assumptions-and-open-questions" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The summary and container list were confirmed by the user, who asked for sources
+  to be shown as a container inside the system rather than as a sibling system.</li>
+<li>Production topology is taken from <code>tools/deploy/docker-compose.yml</code>. The devcontainer
+  stack (<code>.devcontainer/docker-compose.yml</code>) is the same set of services with ports published.</li>
+<li>Verified 2026-12-02: the image (<code>tools/image/Dockerfile</code>) ships the pinned ontology
+  shapes with <code>ontology/patches/</code> applied, and the paired-image smoke asserts them.</li>
+<li>Code/comment drift found while tracing (not fixed here):</li>
+<li><code>services/extraction.py:437</code> says the payload chain ends at <code>shacl_gate</code>; it
+    continues to <code>extraction_run</code> and <code>substrate_write</code>.</li>
+<li><code>canonical_projection.py:9</code> says the projection is off by default; it is on.</li>
+<li><code>settings.py:151</code> says <code>resolve_bio_to_ror_llm</code> runs in hybrid; it is LLM-only (<code>run.py:324</code>).</li>
+</ul>
+<h2 id="vocabulary">Vocabulary<a class="headerlink" href="#vocabulary" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>runtime</td>
+<td><code>agent_runtime</code>: <code>rule_based</code> (default, LLM-free), <code>llm</code>, or <code>hybrid</code> (rule-based plus bounded refiners)</td>
+</tr>
+<tr>
+<td>plan</td>
+<td><code>PLAN_BY_TYPE</code>: the agent stages per detected type (repository, user, organization)</td>
+</tr>
+<tr>
+<td>chain</td>
+<td>an ordered list of <code>Stage</code>s in <code>pipeline/run.py</code>, run by <code>run_pipeline</code></td>
+</tr>
+<tr>
+<td>intermediate</td>
+<td>the v2-shaped graph the stages operate on, before projection</td>
+</tr>
+<tr>
+<td>canonical</td>
+<td>the closed v3 shapes <code>/v2/extract</code> returns, and <code>urn:pulse:graph:canonical</code> in the store</td>
+</tr>
+<tr>
+<td>substrate / raw</td>
+<td>the open v3 raw shapes, one named graph per platform per run (append-only)</td>
+</tr>
+<tr>
+<td>unify</td>
+<td>merge substrate graphs into canonical under <code>policies/merge.yaml</code> dispositions</td>
+</tr>
+<tr>
+<td>sources</td>
+<td>the open-pulse-sources service: index retrieval, extractor operations, snapshots</td>
+</tr>
+</tbody>
+</table>
+<h2 id="actors-c4-level-1">Actors (C4 level 1)<a class="headerlink" href="#actors-c4-level-1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>What they do with the system</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>client</td>
+<td>API client</td>
+<td>Portals and scripts: submit extractions, poll jobs, read the graph store</td>
+<td><code>README.md</code>, <code>git_metadata_extractor/auth.py:13</code></td>
+</tr>
+<tr>
+<td>developer</td>
+<td>GME developer</td>
+<td>Run the stack, the unifier and the ontology toolchain; debug conformance</td>
+<td><code>justfile</code>, <code>scripts/v2/unify.py</code>, <code>docs/architecture/maintenance.md</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="external-systems-c4-level-1">External systems (C4 level 1)<a class="headerlink" href="#external-systems-c4-level-1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>Why the system talks to it</th>
+<th>Direction</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>github</td>
+<td>GitHub API</td>
+<td>Repos, users, orgs, contributors (REST + GraphQL); also through GIMIE</td>
+<td>out</td>
+<td><code>providers/github_provider.py:491</code>, <code>tools/gimie-api/main.py</code></td>
+</tr>
+<tr>
+<td>registries</td>
+<td>ROR · ORCID · Infoscience</td>
+<td>Direct lookups in <code>direct</code> source mode</td>
+<td>out</td>
+<td><code>providers/ror_provider.py:175</code>, <code>providers/orcid_provider.py:160</code>, <code>providers/infoscience.py:31</code></td>
+</tr>
+<tr>
+<td>research</td>
+<td>Research data sources</td>
+<td>OpenAlex, Zenodo, HF, RenkuLab, SNSF, SWISSUbase, ETHZ RC, OA Monitor, EPFL Graph, <code>.rete</code> snapshot hosts</td>
+<td>out (mostly from sources)</td>
+<td>sources <code>config/index/*.yaml</code>, <code>service/scholar_snapshots.py:123</code></td>
+</tr>
+<tr>
+<td>rcp</td>
+<td>EPFL RCP inference</td>
+<td>LLM chat for GME agents; embeddings and reranking for sources</td>
+<td>out</td>
+<td><code>agents/llm/model_config.py:50-61</code>; sources <code>index/_rcp/embed_client.py:85</code></td>
+</tr>
+<tr>
+<td>web</td>
+<td>Public web</td>
+<td>Pages fetched by Selenium, DuckDuckGo, package registries, Wikipedia</td>
+<td>out</td>
+<td><code>agents/llm/agent_tools/selenium_fetch.py:76</code>, <code>duckduckgo_search.py:17</code>, <code>providers/package_registry_provider.py</code></td>
+</tr>
+<tr>
+<td>ontology-upstream</td>
+<td>Open Pulse Ontology repo</td>
+<td>Source of the pinned TTL (git submodule)</td>
+<td>in (pulled)</td>
+<td><code>.gitmodules:1-4</code>, <code>scripts/v2/prepare_ontology.py:104</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="containers-c4-level-2">Containers (C4 level 2)<a class="headerlink" href="#containers-c4-level-2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>Kind</th>
+<th>Technology</th>
+<th>Responsibility</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>api</td>
+<td>gme-api</td>
+<td>service</td>
+<td>Python, FastAPI, uvicorn</td>
+<td><code>/v2</code> API, job store, agents, stage chains, projections, SHACL gate</td>
+<td>compose <code>gme-api</code>, <code>git_metadata_extractor/app.py</code></td>
+</tr>
+<tr>
+<td>cache</td>
+<td>Provider cache</td>
+<td>db</td>
+<td>SQLite (WAL)</td>
+<td>One <code>responses</code> table: provider responses, verdicts, pipeline cache, job records</td>
+<td><code>providers/cache.py:45-52</code></td>
+</tr>
+<tr>
+<td>gimie</td>
+<td>gme-gimie-api</td>
+<td>service</td>
+<td>FastAPI, gimie 0.7.2</td>
+<td>Repository metadata as Turtle</td>
+<td>compose <code>gme-gimie-api</code>, <code>tools/gimie-api/main.py:70</code></td>
+</tr>
+<tr>
+<td>sources</td>
+<td>gme-sources</td>
+<td>service</td>
+<td>FastAPI (open-pulse-sources)</td>
+<td>Retrieval, extractor operations, snapshots, indexing, MCP</td>
+<td>compose <code>gme-sources</code>; sources <code>service/app.py:56</code></td>
+</tr>
+<tr>
+<td>indices</td>
+<td>Source indices</td>
+<td>db</td>
+<td>Qdrant, DuckDB, <code>.rete</code></td>
+<td>Vectors, records and local snapshots, owned by sources (single writer)</td>
+<td>compose <code>gme-qdrant</code>, volume <code>gme-data</code></td>
+</tr>
+<tr>
+<td>oxigraph</td>
+<td>gme-oxigraph</td>
+<td>db</td>
+<td>Oxigraph 0.4.11</td>
+<td>Substrate named graphs, canonical graph, provenance graph (optional)</td>
+<td>compose <code>gme-oxigraph</code>, <code>store/oxigraph.py:57</code></td>
+</tr>
+<tr>
+<td>selenium</td>
+<td>gme-selenium</td>
+<td>service</td>
+<td>Selenium Firefox</td>
+<td>Remote browser for link veracity, ORCID activities, SWISSUbase</td>
+<td>compose <code>gme-selenium</code></td>
+</tr>
+<tr>
+<td>unify-cli</td>
+<td>Unifier CLI</td>
+<td>job</td>
+<td>Python</td>
+<td>Substrate to canonical graph plus provenance</td>
+<td><code>scripts/v2/unify.py:150</code></td>
+</tr>
+<tr>
+<td>toolchain</td>
+<td>Ontology toolchain</td>
+<td>CLI</td>
+<td>just, Python, pytest</td>
+<td>Prepare, regenerate, check and explain the pinned ontology</td>
+<td><code>justfile:243-270</code></td>
+</tr>
+<tr>
+<td>ontology</td>
+<td>Pinned ontology</td>
+<td>files</td>
+<td>Turtle, SHACL</td>
+<td><code>vendor/open-pulse-ontology</code> at a gitlink pin, plus <code>ontology/patches/</code></td>
+<td><code>validation/ontology.py:60-86</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="components-c4-level-3">Components (C4 level 3)<a class="headerlink" href="#components-c4-level-3" title="Permanent link">&para;</a></h2>
+<h3 id="api">api<a class="headerlink" href="#api" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>Responsibility</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>http-api</td>
+<td>api/</td>
+<td>Routes, auth, async jobs, graph read endpoints</td>
+<td><code>api/extract.py:309</code>, <code>api/jobs.py:121</code>, <code>api/graph.py:145</code></td>
+</tr>
+<tr>
+<td>job-lifecycle</td>
+<td>Job lifecycle</td>
+<td><code>V2ExtractJobStatus</code> states and transitions</td>
+<td><code>api_models/contracts.py:190</code></td>
+</tr>
+<tr>
+<td>extraction-svc</td>
+<td>services/extraction.py</td>
+<td>Transport-independent use case: pipeline cache, chain order, response</td>
+<td><code>services/extraction.py:97,166</code></td>
+</tr>
+<tr>
+<td>orchestrator</td>
+<td>pipeline/orchestrator.py</td>
+<td><code>PLAN_BY_TYPE</code>, context gather, root agent then bounded fan-out</td>
+<td><code>pipeline/orchestrator.py:130,342,649</code></td>
+</tr>
+<tr>
+<td>agents</td>
+<td>agents/</td>
+<td>Runtime registry, rule-based and LLM agents, refiners, tools</td>
+<td><code>agents/registry.py:28</code></td>
+</tr>
+<tr>
+<td>chains</td>
+<td>pipeline/run.py</td>
+<td>Post-agent stage chains and the stage runner</td>
+<td><code>pipeline/run.py:172,308,445,747,1217</code>, <code>pipeline/runner.py:62</code></td>
+</tr>
+<tr>
+<td>projections</td>
+<td>pipeline/stages/</td>
+<td>JSON-LD build, canonical and raw projection, run descriptor</td>
+<td><code>jsonld_build.py:244</code>, <code>canonical_projection.py:435</code>, <code>substrate.py:238</code></td>
+</tr>
+<tr>
+<td>mapping</td>
+<td>mapping/</td>
+<td>Versioned YAML field mappings and policies, plus fingerprint</td>
+<td><code>mapping/engine.py:159</code></td>
+</tr>
+<tr>
+<td>providers</td>
+<td>providers/</td>
+<td>URL classifier, cache, GitHub, registries, GIMIE and sources clients</td>
+<td><code>providers/cache.py:55</code>, <code>providers/sources_service.py:194</code></td>
+</tr>
+<tr>
+<td>contracts</td>
+<td>schema/ + validation/</td>
+<td>JSON Schemas, generated models/context, SHACL loaders and layers</td>
+<td><code>validation/layers.py:232</code>, <code>validation/ontology.py:115</code></td>
+</tr>
+<tr>
+<td>store-client</td>
+<td>store/</td>
+<td>Oxigraph HTTP client and safe SPARQL terms</td>
+<td><code>store/oxigraph.py:57</code>, <code>store/terms.py:40</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="sources-paths-in-open-pulse-sources">sources (paths in open-pulse-sources)<a class="headerlink" href="#sources-paths-in-open-pulse-sources" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>Responsibility</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>src-retrieval</td>
+<td>Retrieval API</td>
+<td><code>/v2/retrieval/{provider}/{method}</code>: search, hydrate, lineage</td>
+<td><code>service/retrieval.py:32</code></td>
+</tr>
+<tr>
+<td>src-extractor</td>
+<td>Extractor operations</td>
+<td><code>/v2/extractor/*</code>: DuckDB lookups, concepts, ensure-indexed</td>
+<td><code>service/extractor.py:22</code></td>
+</tr>
+<tr>
+<td>src-indices</td>
+<td>Index management</td>
+<td><code>/v2/indices/*</code>: ingest jobs, compact, reset, stats</td>
+<td><code>service/api.py:143</code></td>
+</tr>
+<tr>
+<td>src-pipelines</td>
+<td>Index pipelines</td>
+<td>upstream client, DuckDB, chunk + embed, Qdrant</td>
+<td><code>index/&lt;name&gt;/</code></td>
+</tr>
+<tr>
+<td>src-snapshots</td>
+<td>Snapshots</td>
+<td><code>/v2/snapshots/*</code> (local <code>.rete</code>), <code>/v2/scholar-snapshots/*</code> (remote)</td>
+<td><code>service/snapshots.py:32</code>, <code>service/scholar_snapshots.py:25</code></td>
+</tr>
+<tr>
+<td>src-mcp</td>
+<td>MCP server</td>
+<td>Read-only MCP tools at <code>/mcp/</code>, same bearer token</td>
+<td><code>mcp_server/server.py:79</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="unify-cli">unify-cli<a class="headerlink" href="#unify-cli" title="Permanent link">&para;</a></h3>
+<p><code>scripts/v2/unify.py</code> (entry), <code>unify/runner.py</code> (<code>unify_store</code> :306, <code>read_substrate</code> :118,
+<code>write_canonical</code> :268), <code>unify/cluster.py</code> + <code>merge.py</code> + <code>remap.py</code>, <code>unify/policy.py</code>
+(<code>MergePolicy</code> :138, reads <code>mapping/config/policies/merge.yaml</code>), <code>unify/provenance.py</code>
+(<code>write_provenance</code> :408).</p>
+<h3 id="toolchain">toolchain<a class="headerlink" href="#toolchain" title="Permanent link">&para;</a></h3>
+<p><code>prepare_ontology.py</code> (<code>prepare</code> :104), <code>generate_from_ontology.py</code> (<code>generate</code> :468),
+<code>mapping/__main__.py</code> (<code>main</code> :17), ontology tests (<code>tests/v2/test_unify_policy.py</code>,
+<code>test_ontology_reader.py</code>), <code>canonical_conformance.py</code> (<code>main</code> :233),
+<code>scripts/explain/ontology_page.py</code> (<code>build_page</code> :562).</p>
+<h2 id="relationships">Relationships<a class="headerlink" href="#relationships" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+<th>What is carried</th>
+<th>Protocol</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>client</td>
+<td>api</td>
+<td>submits extraction, polls job, reads graph</td>
+<td>HTTPS + Bearer</td>
+<td><code>api/extract.py:303</code>, <code>api/jobs.py:121</code>, <code>api/graph.py:145</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>cache</td>
+<td>job records, pipeline cache, provider responses</td>
+<td>SQLite</td>
+<td><code>providers/cache.py:95,109</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>gimie</td>
+<td><code>GET /gimie/ttl/{repo}</code></td>
+<td>HTTP</td>
+<td><code>providers/gimie_api_client.py:56,79</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>sources</td>
+<td>retrieval, extractor operations, snapshots, ensure-indexed</td>
+<td>HTTP + Bearer</td>
+<td><code>providers/sources_service.py:335,380</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>oxigraph</td>
+<td>N-Quads <code>POST /store</code>; <code>SELECT</code> for <code>/v2/graph/*</code></td>
+<td>HTTP/SPARQL</td>
+<td><code>store/oxigraph.py:91,122</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>selenium</td>
+<td>link-veracity page fetch</td>
+<td>WebDriver</td>
+<td><code>agent_tools/selenium_fetch.py:92</code></td>
+</tr>
+<tr>
+<td>api</td>
+<td>github / registries / rcp / web</td>
+<td>lookups, chat completions, page fetch</td>
+<td>HTTPS</td>
+<td>see externals</td>
+</tr>
+<tr>
+<td>api</td>
+<td>ontology</td>
+<td>loads canonical/raw shapes (cached per process)</td>
+<td>file</td>
+<td><code>validation/ontology.py:100,115</code></td>
+</tr>
+<tr>
+<td>sources</td>
+<td>indices</td>
+<td>reads/writes DuckDB + Qdrant; reads local <code>.rete</code></td>
+<td>file/HTTP</td>
+<td>sources <code>index/*/storage</code>, <code>vector</code></td>
+</tr>
+<tr>
+<td>sources</td>
+<td>research / registries / github / rcp</td>
+<td>harvest, embed, rerank</td>
+<td>HTTPS</td>
+<td>sources <code>config/index/*.yaml</code></td>
+</tr>
+<tr>
+<td>gimie</td>
+<td>github</td>
+<td>repository metadata</td>
+<td>HTTPS</td>
+<td><code>tools/gimie-api/main.py:30-43</code></td>
+</tr>
+<tr>
+<td>unify-cli</td>
+<td>oxigraph</td>
+<td><code>SELECT</code> substrate; <code>DROP</code> + load canonical; <code>INSERT DATA</code> prov</td>
+<td>HTTP/SPARQL</td>
+<td><code>unify/runner.py:126,300</code>, <code>unify/provenance.py:361</code></td>
+</tr>
+<tr>
+<td>unify-cli</td>
+<td>ontology</td>
+<td>canonical shapes before DROP</td>
+<td>file</td>
+<td><code>validation/layers.py:315</code></td>
+</tr>
+<tr>
+<td>toolchain</td>
+<td>ontology-upstream</td>
+<td><code>git submodule update</code></td>
+<td>git</td>
+<td><code>justfile:253-255</code></td>
+</tr>
+<tr>
+<td>toolchain</td>
+<td>ontology</td>
+<td>applies patches, reads shapes</td>
+<td>file</td>
+<td><code>prepare_ontology.py:148-159</code></td>
+</tr>
+<tr>
+<td>toolchain</td>
+<td>api (code)</td>
+<td>writes <code>schema/generated/*</code></td>
+<td>file (dev time)</td>
+<td><code>generate_from_ontology.py:468</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="data-model">Data model<a class="headerlink" href="#data-model" title="Permanent link">&para;</a></h2>
+<p>The canonical graph centres on <code>schema:SoftwareSourceCode</code>. A <code>schema:Person</code> reaches
+it through <code>schema:author</code>, <code>pulse:owns</code> and <code>pulse:Contribution</code>, and an
+<code>org:Organization</code> through <code>pulse:owns</code>. People join organizations through
+<code>org:Membership</code>. Identity lives in <code>pulse:PlatformProfile</code> and
+<code>pulse:OrganizationProfile</code>, not in flat handles. <code>schema:ScholarlyArticle</code> carries a
+<code>pulse:Deposit</code>. Every run is described by <code>pulse:ExtractionRun</code>, which has one
+<code>pulse:ExtractionOutput</code> per platform, and each output <code>prov:used</code> a
+<code>pulse:SourceSnapshot</code>.</p>
+<h3 id="schemas">Schemas<a class="headerlink" href="#schemas" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>Name</th>
+<th>Kind</th>
+<th>Lives in</th>
+<th>Defined in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>canonical</td>
+<td>Canonical shapes (v3)</td>
+<td>ontology (shacl)</td>
+<td>contracts</td>
+<td><code>vendor/open-pulse-ontology/src/ontology/ontology-shapes-canonical.ttl</code></td>
+</tr>
+<tr>
+<td>run-shapes</td>
+<td>Run description shapes</td>
+<td>ontology (shacl)</td>
+<td>projections</td>
+<td><code>ontology-shapes-raw.ttl:467,497</code>, <code>ontology-shapes-provenance.ttl:23</code></td>
+</tr>
+<tr>
+<td>graphs</td>
+<td>Oxigraph named graphs</td>
+<td>document</td>
+<td>oxigraph</td>
+<td><code>raw_projection.py:71</code>, <code>substrate.py:54</code>, <code>unify/runner.py:63</code>, <code>unify/provenance.py:73</code></td>
+</tr>
+<tr>
+<td>sqlite</td>
+<td>Provider cache</td>
+<td>relational</td>
+<td>cache</td>
+<td><code>providers/cache.py:45-52</code></td>
+</tr>
+<tr>
+<td>api-payloads</td>
+<td>/v2 payloads</td>
+<td>api</td>
+<td>http-api</td>
+<td><code>api_models/contracts.py:72,137,198</code></td>
+</tr>
+<tr>
+<td>strict</td>
+<td>Strict JSON Schemas (intermediate)</td>
+<td>json-schema</td>
+<td>contracts</td>
+<td><code>schema/json/strict/*.schema.json</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="identifiers-across-stores">Identifiers across stores<a class="headerlink" href="#identifiers-across-stores" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>responses.key</code> is <code>sha256(namespace, name, params)</code> (<code>cache.py:87-93</code>). The namespace
+  is <code>pipeline/extract</code>, <code>v2-extract-job/record</code>, <code>agent/&lt;name&gt;</code> or a provider name.</li>
+<li>A job's <code>responses.value</code> holds a <code>V2ExtractJob</code>. Its <code>result</code> is the <code>V2ExtractResponse</code>
+  that the pipeline-cache row stores (without <code>run_report</code>).</li>
+<li><code>urn:pulse:output:&lt;run&gt;:&lt;platform&gt;</code> names a substrate graph and is the <code>@id</code> of the
+  <code>pulse:ExtractionOutput</code> in <code>urn:pulse:run:&lt;run&gt;#meta</code>. Every raw node's
+  <code>pulse:partOfRun</code> points at it.</li>
+<li><code>run_id</code> from <code>_execute</code> (<code>services/extraction.py:200</code>) is embedded in every graph IRI
+  and in <code>extraction_run.@id</code> (<code>urn:pulse:run:&lt;run&gt;</code>).</li>
+<li>Entity <code>@id</code>s follow <code>ORCID &gt; ROR &gt; GitHub &gt; urn:pulse:{uuid}</code>. Memberships and
+  contributions use <code>{person}__{org|repo}</code> composites.</li>
+</ul>
+<h2 id="state-machines">State machines<a class="headerlink" href="#state-machines" title="Permanent link">&para;</a></h2>
+<p>Job: <code>pending -&gt; running -&gt; completed | failed | cancelled</code>, plus <code>pending -&gt; cancelled</code>.
+<code>running</code> gets a heartbeat every 30 s. A running job without a heartbeat for 600 s
+becomes <code>failed</code> the next time it is read (<code>api/jobs.py:57-70</code>).</p>
+<h2 id="key-flows">Key flows<a class="headerlink" href="#key-flows" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Extract job end to end</strong>: <code>POST /v2/extract</code> → <code>verify_token</code> → <code>classify_github_url</code> →
+   <code>JobStore.set(PENDING)</code> → 202 → <code>_run_extract_job</code> (RUNNING) → <code>execute_extraction</code> →
+   pipeline-cache miss → <code>PLAN_BY_TYPE</code> (context gather, root agent, fan-out) → reconcile,
+   resolver, refinement, output and assembled chains → payload chain (JSON-LD,
+   canonical projection, SHACL gate, run descriptor) → cache write → COMPLETED →
+   <code>GET /v2/jobs/{id}</code>.</li>
+<li><strong>Pipeline cache hit</strong>: same entry; <code>_execute</code> finds the key (URL, runtime, format,
+   flags, mapping fingerprint, hybrid settings…) and returns the stored response with a
+   new run id. No agents, no chains, no store write, no auto-ingest.</li>
+<li><strong>Hybrid refinement</strong>: rule-based runners (the registry falls back from HYBRID), then
+   <code>refine_with_llm</code> with a 60 s deadline. It selects at most 12 entities missing
+   whitelisted fields and calls typed refiners through <code>run_refiner_prompt</code> (at most 4
+   requests and 8 tool calls each). Accepted patches are copied back; on timeout the base
+   graph is kept and nothing is cached.</li>
+<li><strong>Substrate and unification</strong>: <code>build_substrate</code> → <code>_write_substrate</code> (slice
+   validation, report only) → <code>POST /store</code>. Later, <code>unify.py</code> runs <code>read_substrate</code> →
+   cluster/merge/remap → <code>enforce_canonical</code> before <code>DROP</code> → load canonical →
+   <code>write_provenance</code>. <code>/v2/graph/*</code> then reads it.</li>
+<li><strong>Debugging a new ontology version</strong>: stage the new submodule pin →
+   <code>just ontology-prepare</code> → <code>just ontology-models-generate</code> → <code>mapping --check</code> →
+   <code>just test</code> → <code>canonical_conformance.py</code> (raw, canonical, substrate) → an extract with
+   <code>include_run_report</code> (<code>shacl_gate</code> warnings) → <code>just explain-ontology</code>.</li>
+</ol>
+<h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
+<p>Docker Compose (<code>tools/deploy/docker-compose.yml</code>) on one network <code>gme</code>. Only gme-api
+(1234) and gme-sources (8080) publish ports; Oxigraph has no auth and is deliberately
+not published. Volumes: <code>gme-api-data</code> (cache), <code>gme-data</code> (indices), <code>gme-qdrant-storage</code>,
+<code>gme-oxigraph-storage</code>. Optional overlay <code>docker-compose.snapshots.yml</code> bind-mounts local
+<code>.rete</code> snapshots into sources.</p>
+<h2 id="not-covered">Not covered<a class="headerlink" href="#not-covered" title="Permanent link">&para;</a></h2>
+<p><code>experimental/</code> (terminal-agent PoC), benchmark tooling (<code>experiments/</code>, <code>scripts/v2/batch_extract.sh</code>),
+docs publishing, and the internals of each of the ~30 source indices.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.copy", "navigation.sections"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+      
+        <script src="../../../assets/javascripts/mermaid-init.js"></script>
+      
+    
+  </body>
+</html>
