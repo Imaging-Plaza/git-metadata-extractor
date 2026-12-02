@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.2] — 2026-12-02
+
+A small follow-up to 4.0.1: the documentation site now opens on the docs, and a
+misleading warning is fixed. The extraction output is unchanged, and nothing
+needs updating on the consumer side. It still pairs with open-pulse-sources
+`0.2.0`.
+
 ### Changed
 
 - **The documentation site opens on the docs.** The site root now redirects to
