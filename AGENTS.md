@@ -24,6 +24,14 @@ deliberately and validate the pairing; even a documentation commit changes the
 revision checked by `just sources-check`. Publishing sources must precede remote
 CI fetching its revision. See `docs/cross-repo-contract.md` for release order.
 
+Text files are LF in the repository and in every working tree, Windows
+included: `.gitattributes` overrides Git for Windows' `core.autocrlf=true`,
+because the Linux devcontainer shares the checkout and the byte-for-byte checks
+compare LF. CSV data is `-text` and keeps its bytes. A checkout made before the
+rule keeps CRLF files until Git rewrites them; on a clean tree,
+`git rm -r --cached -q . && git reset -q --hard` does that. The rule covers
+this repository only, not the sources checkout or the ontology submodule.
+
 ## Shared Claude Code setup (`.claude/`)
 
 `.claude/settings.json`, `.claude/skills/` and `.claude/README.md` are
