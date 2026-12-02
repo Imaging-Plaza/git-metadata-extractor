@@ -192,6 +192,9 @@ Consumers of `output` and operators: see
   `ontology/patches/` applied, normalised to LF so a Windows build matches CI;
   the build fails without the submodule, both image workflows check it out,
   and the paired-image smoke asserts the shapes are present.
+- **The image build no longer downloads `just`.** Nothing in the image runs it,
+  and its install script (just.systems) answered CI with HTTP 403, failing the
+  build. `curl` and `jq` stay for operators.
 - **A GitHub Release now carries its own version's notes.** The release
   workflow passed `[VERSION]` to awk as a regular expression, where the brackets
   make a character class. So a version without a CHANGELOG section silently

@@ -4,12 +4,13 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm
 ENV LC_ALL=C.UTF-8
 ENV LANG=C.UTF-8
 
-# Install just and other system dependencies
+# System tools for operators. No `just`: nothing in the image runs it, and its
+# install script (just.systems) answered CI with HTTP 403 twice on 2026-12-02,
+# failing the image build.
 RUN apt-get update && apt-get install -y \
     sudo \
     curl \
     jq \
-    && curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
