@@ -16,6 +16,7 @@ over HTTP.
 | Page | For |
 |---|---|
 | [Getting started](getting-started.md) | Install, run, first request |
+| [What GME tells you](what-gme-tells-you.md) | One answer explained in plain words, with every field of the ontology |
 | [API reference](v2-api-reference.md) | Endpoints, jobs, authentication, configuration |
 | [Migration 3.x to 4.0](migration-v3-to-v4.md) | What changed in the output and the deployment |
 | [Architecture overview](architecture/overview.md) | The parts and how they fit, on one page |

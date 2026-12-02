@@ -12,7 +12,20 @@ The release that pairs with open-pulse-sources `0.3.0`. GME's code and its
 `/v2/extract` output are the same as 4.0.3; the supported stack gains what
 sources 0.3.0 adds: remote `.rete` graph queries over HTTP and MCP, Rete
 0.7.10, and a scholar snapshot inventory that resolves. Deploy it with
-`SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.3.0`.
+`SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.3.0`. The documentation
+gains a plain-language worked example of an answer.
+
+### Added
+
+- **A worked example for non-specialists**
+  ([`docs/what-gme-tells-you.md`](docs/what-gme-tells-you.md)). One invented
+  repository, its people, organizations, contributions and paper, shown as the
+  complete `/v2/extract` answer, then every one of the 78 canonical fields
+  explained in plain words, marked required, optional or not filled yet. It
+  also covers the fixed code lists, the run description and the extra fields
+  of the raw layer. `tests/v2/test_docs_example.py` validates the example
+  against the canonical shapes and fails when the ontology gains a field or
+  code the page does not explain.
 
 ### Changed
 
