@@ -17,6 +17,10 @@ from git_metadata_extractor.providers.sources_service import (
     current_sources_version,
     sources_scope,
 )
+from git_metadata_extractor.validation.ontology import (
+    canonical_shapes_available,
+    raw_shapes_available,
+)
 
 
 def wait_for_health(url):
@@ -68,6 +72,9 @@ async def check_sources():
 def main():
     for name in ("open_pulse_sources", "duckdb", "qdrant_client"):
         assert importlib.util.find_spec(name) is None, name
+    # Without the shapes the shacl_gate validates v3 output against v2.1.2.
+    assert canonical_shapes_available(), "image lacks the v3 canonical shapes"
+    assert raw_shapes_available(), "image lacks the v3 raw shapes"
     for url in ("http://sources:8080/health", "http://extractor:1234/v2/health"):
         wait_for_health(url)
     asyncio.run(check_sources())
@@ -89,7 +96,7 @@ def main():
     assert payload["output"]["@graph"]
     assert payload["run_report"]
     print(
-        "HTTP + MCP smoke passed: isolated imports, DuckDB lookup, auth, tool discovery, remote version, extraction and run report",
+        "HTTP + MCP smoke passed: isolated imports, v3 shapes, DuckDB lookup, auth, tool discovery, remote version, extraction and run report",
     )
 
 

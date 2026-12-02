@@ -182,6 +182,16 @@ Consumers of `output` and operators: see
 
 ### Fixed
 
+- **The image ships the v3 ontology shapes.** `tools/image/Dockerfile` copied
+  no part of `vendor/open-pulse-ontology`, so in a container
+  `canonical_shapes_available()` was false and the `shacl_gate` validated the
+  v3 canonical output against the v2.1.2 bundle: a rule-based extraction of
+  `octocat/Hello-World` reported 7 SHACL violations, 5 of them spurious
+  "Node … is closed", where it now reports none. Substrate validation was
+  unavailable for the same reason. The image now carries the pinned shapes with
+  `ontology/patches/` applied, normalised to LF so a Windows build matches CI;
+  the build fails without the submodule, both image workflows check it out,
+  and the paired-image smoke asserts the shapes are present.
 - **A GitHub Release now carries its own version's notes.** The release
   workflow passed `[VERSION]` to awk as a regular expression, where the brackets
   make a character class. So a version without a CHANGELOG section silently

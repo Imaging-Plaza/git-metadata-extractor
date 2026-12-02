@@ -28,9 +28,8 @@ graph, with RDF-star provenance.
   to be shown as a container inside the system rather than as a sibling system.
 - Production topology is taken from `tools/deploy/docker-compose.yml`. The devcontainer
   stack (`.devcontainer/docker-compose.yml`) is the same set of services with ports published.
-- Inferred, not run: the image (`tools/image/Dockerfile:22-28`) does not copy `vendor/`.
-  In that image `shacl_gate` would fall back to the v2.1.2 bundle and substrate
-  validation would be skipped.
+- Verified 2026-12-02: the image (`tools/image/Dockerfile`) ships the pinned ontology
+  shapes with `ontology/patches/` applied, and the paired-image smoke asserts them.
 - Code/comment drift found while tracing (not fixed here):
   - `services/extraction.py:437` says the payload chain ends at `shacl_gate`; it
     continues to `extraction_run` and `substrate_write`.

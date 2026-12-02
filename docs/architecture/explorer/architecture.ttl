@@ -311,7 +311,7 @@
     c4:technology "just", "Python", "pytest", "ruff" ;
     c4v:technologyList ( "just" "Python" "pytest" "ruff" ) ;
     c4:path "justfile" ;
-    c4:line 247 ;
+    c4:line 248 ;
     dcterms:isPartOf :gme ;
     c4v:order 18 ;
     c4v:icon "terminal" ;
@@ -326,9 +326,9 @@
     c4:tag "FILES · TURTLE · SHACL" ;
     c4:level 2 ;
     c4:note "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "Inferred: the production image does not copy vendor/, so shacl_gate falls back to the packaged v2.1.2 bundle there.",
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
         "Patches that landed upstream must be deleted in the same commit as the re-pin." ;
-    c4v:noteList ( "Shape graphs are cached per process (lru_cache): restart to pick up new TTL." "Inferred: the production image does not copy vendor/, so shacl_gate falls back to the packaged v2.1.2 bundle there." "Patches that landed upstream must be deleted in the same commit as the re-pin." ) ;
+    c4v:noteList ( "Shape graphs are cached per process (lru_cache): restart to pick up new TTL." "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule." "Patches that landed upstream must be deleted in the same commit as the re-pin." ) ;
     c4:technology "Turtle", "SHACL", "git submodule" ;
     c4v:technologyList ( "Turtle" "SHACL" "git submodule" ) ;
     c4:path "vendor/open-pulse-ontology/src/ontology/" ;

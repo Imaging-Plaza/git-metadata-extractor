@@ -849,7 +849,7 @@
         "ruff"
       ],
       "path": "justfile",
-      "line": 247,
+      "line": 248,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#gme",
       "order": 18,
       "icon": "terminal",
@@ -877,12 +877,12 @@
       "level": 2,
       "note": [
         "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "Inferred: the production image does not copy vendor/, so shacl_gate falls back to the packaged v2.1.2 bundle there.",
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
         "Patches that landed upstream must be deleted in the same commit as the re-pin."
       ],
       "noteList": [
         "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "Inferred: the production image does not copy vendor/, so shacl_gate falls back to the packaged v2.1.2 bundle there.",
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
         "Patches that landed upstream must be deleted in the same commit as the re-pin."
       ],
       "technology": [

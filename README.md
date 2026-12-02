@@ -207,6 +207,8 @@ Index-layer test suites live in the
 ## Docker
 
 ```bash
+# The image ships the v3 SHACL shapes from this submodule; the build fails without it.
+git submodule update --init vendor/open-pulse-ontology
 docker build -t git-metadata-extractor -f tools/image/Dockerfile .
 docker run -it --rm --env-file .env -p 1234:1234 \
     -v ./data:/app/data --name gme --network dev \

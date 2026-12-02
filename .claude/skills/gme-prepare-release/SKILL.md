@@ -112,9 +112,9 @@ PY scripts/dev/prepare_commit.py run --full     # every offline CI gate
   PY scripts/dev/smoke_sources.py
   ```
 
-  The `gme-prod-instance` skill covers a full stack smoke. Its known issue
-  (the image lacks the vendored ontology shapes) ships with any release image
-  until it's fixed; say so in the report.
+  The `gme-prod-instance` skill covers a full stack smoke. The image build
+  needs the `vendor/open-pulse-ontology` submodule checked out: it ships the
+  v3 shapes and fails without them, and the smoke asserts they are present.
 
 ## 5. Bump
 

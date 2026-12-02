@@ -4,8 +4,8 @@
     "name": "c4-model-agentic-plugin",
     "version": "0.1.0"
   },
-  "model_sha256": "d29e873983d18382d41c5b62d8338b85c628ccdc5b52deaa45458671e0fa12f7",
-  "page_sha256": "3938abf183e637a51d1c47bf5ca321035065b7f096ec41bea7a3e720ad98efe2",
+  "model_sha256": "d1d2e4be0480bbdff7961961acd7c5079c87e6623f000fd872510ece9c29c5fa",
+  "page_sha256": "4e7517972a21d63cb23abc1b69b6796a7c484e29f8280cc38a440da8c12041f7",
   "anchors": {
     "node:client": {"path": "README.md"},
     "node:developer": {"path": "justfile"},
@@ -17,7 +17,7 @@
     "node:oxigraph": {"path": "tools/deploy/docker-compose.yml", "line": 121, "text": "gme-oxigraph:"},
     "node:selenium": {"path": "tools/deploy/docker-compose.yml", "line": 141, "text": "gme-selenium:"},
     "node:unify-cli": {"path": "scripts/v2/unify.py", "line": 150, "text": "def main() -> int:"},
-    "node:toolchain": {"path": "justfile", "line": 247, "text": "ontology-models-generate:"},
+    "node:toolchain": {"path": "justfile", "line": 248, "text": "ontology-models-generate:"},
     "node:ontology": {"path": "vendor/open-pulse-ontology/src/ontology/"},
     "node:http-api": {"path": "git_metadata_extractor/api/"},
     "node:job-lifecycle": {"path": "git_metadata_extractor/api_models/contracts.py", "line": 190, "text": "class V2ExtractJobStatus(str, Enum):"},

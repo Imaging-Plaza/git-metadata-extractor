@@ -170,8 +170,9 @@ architecture *args:
 # Docker Commands
 # ============================================================================
 
-# Build the Docker image
+# Build the Docker image (it ships the v3 shapes from the ontology submodule)
 docker-build:
+    git submodule update --init vendor/open-pulse-ontology
     docker build -t git-metadata-extractor -f tools/image/Dockerfile .
 
 # Run the Docker container in production mode
