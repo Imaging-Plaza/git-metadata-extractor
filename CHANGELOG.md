@@ -15,7 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   New mappings `canonical.organization_fields` and `raw.organization` rename
   it. Organizations built from ROR hits by the resolvers and by the
   GitHub-parent search now carry the type too, and ROR's `facility` counts as
-  `pulse:ResearchInstitution` (`policies.extraction` version 2).
+  `pulse:ResearchInstitution` (`policies.extraction` version 2). Rerun over
+  the same 100 repositories, 1,705 of 1,796 organizations carry a type: exactly
+  those with a ROR identifier.
 - **A canonical Person lists the articles they wrote**
   (`pulse:hasAuthoredArticle`), stated from each article's `schema:author`,
   whose declared inverse it is. The raw layer is unchanged.
@@ -63,7 +65,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   whole entity and every branch of the rule, twice; it now lists the branches'
   descriptions ("At least githubOrganizationHandle required; …"), and the
   exclusion warning names the entity as well as its id. Over 100 repositories
-  these were 57 exclusions of placeholder organizations such as "AMAZON JP".
+  232 placeholder organizations made from free-text employer strings, such as
+  "AMAZON JP", were excluded in 75 of them. In the rerun the identity
+  warnings, now identical within a run, came to one line per affected
+  repository (76) instead of one per organization.
 - **An empty EPFL Graph search is reported.** When the sources index returns
   no categories, the discipline stage now adds a warning instead of leaving the
   repository without a discipline in silence.
