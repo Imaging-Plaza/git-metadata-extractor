@@ -1554,6 +1554,16 @@ links, validator results and model usage; cache hits are labelled reuse.
 <td>per-stage fan-out concurrency</td>
 </tr>
 <tr>
+<td><code>V2_CONTRIBUTOR_BOOKENDS_TOP_N</code></td>
+<td><code>50</code></td>
+<td>contributors whose first and latest commit are looked up (two GitHub requests each)</td>
+</tr>
+<tr>
+<td><code>V2_CONTRIBUTOR_BOOKENDS_WORKERS</code></td>
+<td><code>4</code></td>
+<td>of those lookups, how many run at once; <code>1</code> runs them one at a time</td>
+</tr>
+<tr>
 <td><code>V2_PIPELINE_CACHE_ENABLED</code></td>
 <td><code>true</code></td>
 <td>whole-response cache</td>
