@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.1.0/v2-pipeline/">
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.2.0/v2-pipeline/">
       
       
         <link rel="prev" href="../architecture/ontology/">
@@ -1552,6 +1552,16 @@ links, validator results and model usage; cache hits are labelled reuse.
 <td><code>V2_MAX_CONCURRENT_AGENTS</code></td>
 <td><code>8</code></td>
 <td>per-stage fan-out concurrency</td>
+</tr>
+<tr>
+<td><code>V2_CONTRIBUTOR_BOOKENDS_TOP_N</code></td>
+<td><code>50</code></td>
+<td>contributors whose first and latest commit are looked up (two GitHub requests each)</td>
+</tr>
+<tr>
+<td><code>V2_CONTRIBUTOR_BOOKENDS_WORKERS</code></td>
+<td><code>4</code></td>
+<td>of those lookups, how many run at once; <code>1</code> runs them one at a time</td>
 </tr>
 <tr>
 <td><code>V2_PIPELINE_CACHE_ENABLED</code></td>

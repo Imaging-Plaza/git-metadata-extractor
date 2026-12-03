@@ -1,0 +1,1305 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.2.0/sources-benchmark-results-2026-11-13/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Sources benchmark: 20 repositories, two runtimes - Git Metadata Extractor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sources-benchmark-20-repositories-two-runtimes" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-header__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Git Metadata Extractor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sources benchmark: 20 repositories, two runtimes
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-nav__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Git Metadata Extractor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-gme-tells-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What GME tells you: an example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v2-api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive explorer (C4)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/ontology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology (interactive)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v2-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docs publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../more/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    More
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#execution-and-structural-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Execution and structural checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paired-graph-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paired graph results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Paired graph results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#trials-without-complete-graphs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trials without complete graphs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-actually-used-the-indexed-sources-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What actually used the indexed sources service
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#does-the-output-make-sense" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does the output make sense?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducible-affiliation-retention-defect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducible affiliation-retention defect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#follow-up-priorities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Follow-up priorities
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproduction-and-retained-artifacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproduction and retained artifacts
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="sources-benchmark-20-repositories-two-runtimes">Sources benchmark: 20 repositories, two runtimes<a class="headerlink" href="#sources-benchmark-20-repositories-two-runtimes" title="Permanent link">&para;</a></h1>
+<p>This report records the live run on <strong>2026-11-13</strong>: the same 20 repositories in <code>rule-based-full</code> and <code>hybrid-full</code>, one retained trial per pair. The useful outcome is a structurally valid repository graph with real indexed ROR activity, but publication recall and affiliation retention remain incomplete, and ANTs has a strongly suspect institutional ownership match. This is an operational comparison with human-reviewed examples, not a semantic-accuracy leaderboard.</p>
+<h2 id="execution-and-structural-checks">Execution and structural checks<a class="headerlink" href="#execution-and-structural-checks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Runtime</th>
+<th style="text-align: right;">Completed / retained</th>
+<th style="text-align: right;">Repository identity facts</th>
+<th style="text-align: right;">Canonical SHACL passed</th>
+<th style="text-align: right;">Observed model calls</th>
+<th style="text-align: right;">Observed model requests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rule-based-full</td>
+<td style="text-align: right;">20 / 20</td>
+<td style="text-align: right;">60 / 60</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>hybrid-full</td>
+<td style="text-align: right;">18 / 20</td>
+<td style="text-align: right;">54 / 54</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">780</td>
+<td style="text-align: right;">1132</td>
+</tr>
+</tbody>
+</table>
+<p>Of 120 planned repository-identity assertions, 114 were observed matching and 6 were unmeasured. An unmeasured assertion is not counted as a pass.</p>
+<p>Failed or timed-out trials remain explicit outcomes, not successful empty graphs. Identity/SHACL counts apply only where validation metrics were retained; unmeasured outcomes are N/A. Identity facts check repository type, name and bare GitHub handle only. They do not score the truth of affiliations, extra articles, missing contributors or omitted citations. Final SHACL success also does not measure completeness: earlier stages can drop invalid entities and prune their references.</p>
+<p>Runs used live providers, cold per-trial provider directories, retained run reports and substrate output. Sources mounted existing indexes read-only; the extractor accessed them through HTTP. The first sequential baseline case was retained; an unfinished second attempt was interrupted for scheduling and rerun. Remaining baseline cases used three isolated workers. Hybrid began with five sequential cases, then expanded to the other fifteen with two workers when the requested matrix grew to both runtimes for all 20. Shared providers, changing upstream availability and overlapping execution prevent controlled speed or causal accuracy comparisons. Per-trial durations remain in the raw artifacts. Manifest controls were <code>max_concurrent_agents=2</code> for rule-based and <code>4</code> for hybrid, a 600-second trial deadline, and <code>V2_LLM_TIMEOUT_SECONDS=120</code>. Canonical and substrate output were enabled, with <code>read_only=true</code>. The configured model was <code>openai/gpt-oss-120b</code> at <code>https://inference-rcp.epfl.ch/v1</code>; rule-based execution made no model calls. Different generator concurrency is an additional performance-comparison confounder.</p>
+<p>Hybrid token accounting is incomplete. Recorded zero token totals are unknown usage, not free execution, and no monetary cost is inferred. Counts of model activities and model requests are distinct measurements and retained subtotals. Work performed before an unreported timeout may be absent from these counts.</p>
+<h2 id="paired-graph-results">Paired graph results<a class="headerlink" href="#paired-graph-results" title="Permanent link">&para;</a></h2>
+<p>RB = rule-based; H = hybrid. Entity totals include profiles, memberships, deposits and contributions. More nodes do not establish better accuracy. Article counts concern <code>schema:ScholarlyArticle</code>, not every DOI mentioned in a README.</p>
+<table>
+<thead>
+<tr>
+<th>Repository</th>
+<th style="text-align: right;">RB entities</th>
+<th style="text-align: right;">H entities</th>
+<th style="text-align: right;">RB articles</th>
+<th style="text-align: right;">H articles</th>
+<th style="text-align: right;">H model calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sdsc-ordes/gimie</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">48</td>
+</tr>
+<tr>
+<td>Imaging-Plaza/git-metadata-extractor</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">22</td>
+</tr>
+<tr>
+<td>EPFL-LCSB/etfl</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">22</td>
+</tr>
+<tr>
+<td>BlueBrain/snap</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">27</td>
+</tr>
+<tr>
+<td>ethz-asl/kalibr</td>
+<td style="text-align: right;">110</td>
+<td style="text-align: right;">114</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">82</td>
+</tr>
+<tr>
+<td>ethz-adrl/control-toolbox</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">39</td>
+</tr>
+<tr>
+<td>SwissDataScienceCenter/renku</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">125</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">62</td>
+</tr>
+<tr>
+<td>martibosch/lausanne-heat-islands</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td>epfl-lara/inox</td>
+<td style="text-align: right;">126</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">71</td>
+</tr>
+<tr>
+<td>lab-cosmo/pet-mad</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">54</td>
+</tr>
+<tr>
+<td>astropy/astropy</td>
+<td style="text-align: right;">138</td>
+<td style="text-align: right;">failed</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">N/A</td>
+<td style="text-align: right;">N/A</td>
+</tr>
+<tr>
+<td>scipy/scipy</td>
+<td style="text-align: right;">110</td>
+<td style="text-align: right;">failed</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">N/A</td>
+<td style="text-align: right;">N/A</td>
+</tr>
+<tr>
+<td>ANTsX/ANTs</td>
+<td style="text-align: right;">148</td>
+<td style="text-align: right;">171</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">109</td>
+</tr>
+<tr>
+<td>cbfinn/maml</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">14</td>
+</tr>
+<tr>
+<td>cheng-zhao/FCFC</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td>madler/zlib</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">64</td>
+</tr>
+<tr>
+<td>jqlang/jq</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">102</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">68</td>
+</tr>
+<tr>
+<td>torvalds/linux</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>octocat/Hello-World</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td>google/brotli</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">102</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">68</td>
+</tr>
+</tbody>
+</table>
+<h3 id="trials-without-complete-graphs">Trials without complete graphs<a class="headerlink" href="#trials-without-complete-graphs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Repository / runtime</th>
+<th>Recorded error</th>
+<th style="text-align: right;">Observed seconds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>astropy/astropy / hybrid-full</td>
+<td>TimeoutError</td>
+<td style="text-align: right;">600.0</td>
+</tr>
+<tr>
+<td>scipy/scipy / hybrid-full</td>
+<td>TimeoutError</td>
+<td style="text-align: right;">600.0</td>
+</tr>
+</tbody>
+</table>
+<p>These outcomes have N/A graph, identity and SHACL measurements. Work before the timeout can incur unmeasured model usage; absence of a result is not evidence of zero calls or cost.</p>
+<h2 id="what-actually-used-the-indexed-sources-service">What actually used the indexed sources service<a class="headerlink" href="#what-actually-used-the-indexed-sources-service" title="Permanent link">&para;</a></h2>
+<p>This was a mixed-provider pipeline. GitHub/GIMIE supplied repository context, while live ORCID and Infoscience providers also executed. The table below counts remote adapter/service events in retained results, not configured providers or unique returned records. Failed trials without retained reports have unknown activity. A source-record URL event indicates that the returned evidence contained a URL; it does not prove a final graph assertion.</p>
+<table>
+<thead>
+<tr>
+<th>Observed event / status</th>
+<th style="text-align: right;">Rule-based</th>
+<th style="text-align: right;">Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>epfl_graph_rag.search</code> / adapter_returned</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+</tr>
+<tr>
+<td><code>federated_rag.search</code> / adapter_returned</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">90</td>
+</tr>
+<tr>
+<td><code>infoscience_rag.search</code> / adapter_returned</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">14</td>
+</tr>
+<tr>
+<td><code>ror_rag.search</code> / adapter_returned</td>
+<td style="text-align: right;">247</td>
+<td style="text-align: right;">363</td>
+</tr>
+<tr>
+<td><code>sources.operation</code> / failed</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">90</td>
+</tr>
+<tr>
+<td><code>sources.operation</code> / success</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+<p>Events carrying source-record URLs: <strong>247 rule-based</strong>, <strong>453 hybrid</strong>.</p>
+<p><code>adapter_returned</code> is deliberately weaker than verified HTTP success. Existing remote adapters return empty values for both genuine zero-hit results and some service failures; observation wrappers can label both as success. Failed <code>sources.operation</code> events are explicitly reported. A successful empty result, a service error and an unavailable index cannot always be distinguished from retained reports alone.</p>
+<p>Aggregate sources HTTP logs provide an additional transport check: 958 responses including preflight, with 684 ROR searches, 105 federated searches, 41 EPFL Graph searches and 14 Infoscience searches returning HTTP 200; five Infoscience acronym operations also returned 200, while 105 Zenodo community operations returned 503. The remaining four responses were health/manifest/preflight checks, including one incorrect initial path. These totals include activity from unretained timeout work and preflight, have no per-trial attribution, and must not be added to the run-report counts above. HTTP 200 does not establish nonempty results or factual correctness.</p>
+<p>A specific indexed-operation coverage failure was diagnosed: Zenodo community lookup returned HTTP 503 because <code>data/index/zenodo_communities</code> contained no files. A read-only diagnostic inside the sources container reached <code>_read_connection</code> and raised <code>FileNotFoundError("Source index is unavailable")</code>. This is a missing local community index, not evidence of read-only mount permissions or an arbitrary upstream outage. Other missing/failed indexes were not blanket-diagnosed.</p>
+<p>ETFL baseline publication retrieval was recorded as <code>infoscience.search_publications</code>, with no <code>infoscience_rag</code> event: those articles came through the live provider path, not demonstrated local Infoscience indexing. SourceSnapshot nodes for Infoscience, ORCID and ROR describe source-service version metadata; their presence is not proof that each local index supplied records.</p>
+<p>The recorded inventory had 52 Qdrant collections with uneven coverage: ROR worldwide 125,065 points, ROR Switzerland 1,854, one GitHub repository point, four Zenodo records, populated ORCID/OA Monitor/SNSF collections, and several empty research collections. Counts and deployment versions are observations, not an immutable dataset snapshot. Sources reported <code>0.2.0.dev2</code> at lock revision <code>a812bb2c5c84a5f5357cb265f50d65e85662c4d2</code>; GME started from <code>742d076a09d6563f21b40fc4444b5427e56c6aab</code> with local benchmark/report changes. Exact image IDs and inventory are retained locally.</p>
+<h2 id="does-the-output-make-sense">Does the output make sense?<a class="headerlink" href="#does-the-output-make-sense" title="Permanent link">&para;</a></h2>
+<p><strong>Strongly suspect ANTs ownership in both runtimes.</strong> The graph asserts <code>ANTsX org:unitOf https://ror.org/03zh00e46</code> and that the ANTs repository is owned by this ROR organization, "Normalization Housing Foundation". Retained GitHub metadata describes "Advanced Normalization Tools Ecosystem", biomedical image-analysis software, website <code>ants.dev</code>, and US locations. The retained ROR candidate is a nonprofit in Japan with website <code>normalize.or.jp</code>. No retained evidence bridges these identities; a shared word, "Normalization", is insufficient. This is an unsupported and strongly suspect parent/ownership match, not merely a contributor career affiliation. It warrants correction review, but this benchmark does not claim a calibrated false-positive rate.</p>
+<p><strong>Useful positive checks.</strong> ETFL retains the main ETFL paper, DOI <code>10.1038/s41467-019-13818-7</code>, whose title and DOI are explicit in the saved README. Baseline pet-mad preserves the requested archived repository instead of replacing it with its announced successor <code>upet</code>; two of its five article titles exactly match the README's requested model citations. The wide international organization list for gimie is largely dated ORCID career history for contributors, not a claim that all those institutions own the repository. General-purpose controls return no scholarly articles in baseline; their contributor affiliations are not automatically false repository affiliations.</p>
+<p><strong>Confirmed citation omissions.</strong> Seven manually reviewed baseline examples contain explicit project citation evidence already fetched during extraction, but return no articles:</p>
+<table>
+<thead>
+<tr>
+<th>Repository</th>
+<th>Retained project evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ethz-adrl/control-toolbox</td>
+<td>README "How to cite the CT": Control Toolbox paper, SIMPAR 2018; arXiv <code>1801.04290</code>.</td>
+</tr>
+<tr>
+<td>martibosch/lausanne-heat-islands</td>
+<td>README Citation: InVEST urban heat mitigation paper, DOI <code>10.5194/gmd-14-3521-2021</code>.</td>
+</tr>
+<tr>
+<td>scipy/scipy</td>
+<td><code>CITATION.bib</code>: SciPy 1.0, DOI <code>10.1038/s41592-019-0686-2</code>.</td>
+</tr>
+<tr>
+<td>astropy/astropy</td>
+<td><code>CITATION.cff</code> preferred article: 2022 Astropy Project paper, DOI <code>10.3847/1538-4357/ac7c74</code>.</td>
+</tr>
+<tr>
+<td>cbfinn/maml</td>
+<td>README explicitly says the code accompanies the ICML 2017 MAML paper; arXiv <code>1703.03400</code>.</td>
+</tr>
+<tr>
+<td>ANTsX/ANTs</td>
+<td><code>CITATION.bib</code>: ANTsX ecosystem paper, DOI <code>10.1038/s41598-021-87564-6</code>.</td>
+</tr>
+<tr>
+<td>cheng-zhao/FCFC</td>
+<td>README requests the FCFC paper, DOI <code>10.1051/0004-6361/202346015</code>; present only in the hybrid output.</td>
+</tr>
+</tbody>
+</table>
+<p>In all seven baseline cases, the root repository also has no <code>schema:citation</code> value, so the missing article is not merely retained as an external citation IRI. These are demonstrated output gaps, not an exhaustive recall denominator or proof of a single algorithmic cause. A Zenodo software/archive DOI is not automatically a scholarly article. Likewise, extra ETFL and pet-mad articles with plausible topics but no explicit README match remain review candidates; this review does not declare them false.</p>
+<p><strong>Hybrid differences are confounded by live retrieval.</strong> Kalibr hybrid restores Nvidia and Hexagon organization nodes plus two memberships relative to baseline (114 versus 110 entities), and changes root discipline. This is a verified structural restoration; the membership truth and discipline accuracy were not independently established. Pet-mad hybrid instead returns 66 entities and no articles versus baseline 100 and five articles. Its article generation returned no publications; refinement and article validation removed none. Existing worker logs confirm HTTP 429 on both hybrid publication queries. This is not evidence that hybrid reasoning deleted the papers or is intrinsically worse. FCFC shows the opposite observed difference: hybrid retains the README-requested paper, DOI <code>10.1051/0004-6361/202346015</code>, while baseline has none. Its article appears during generation before refinement, so the gain cannot be assigned to the LLM refiner. Execution monitoring found Infoscience HTTP 429 in 23 captured log files (some cover batches); changing live retrieval availability materially confounds these comparisons.</p>
+<p><strong>Linux is a degraded extraction, not a successful scale benchmark.</strong> Both runtimes return five nodes and no contributions. Existing GIMIE sidecar logs report that GitHub rejected the history/contributor request as too large and GIMIE TTL extraction failed. <code>RealGitHubProvider.get_contributors</code> in <code>git_metadata_extractor/providers/github_provider.py:1808</code> depends on contributor logins in GIMIE data and returns an empty list without a direct contributor fallback. REST metadata and the owner stub kept the pipeline alive. The roughly 59-second completed baseline trial and passing identity/SHACL checks do not establish full Linux coverage.</p>
+<h2 id="reproducible-affiliation-retention-defect">Reproducible affiliation-retention defect<a class="headerlink" href="#reproducible-affiliation-retention-defect" title="Permanent link">&para;</a></h2>
+<p>The strict intermediate contract rejects some organizations even when their ROR identity has been resolved. In <code>git_metadata_extractor/schema/json/strict/organization.schema.json:141</code>, <code>anyOf</code> requires top-level <code>schema:identifier</code>, <code>pulse:githubOrganizationHandle</code>, or <code>pulse:infoscienceOrganizationIdentifier</code>; <code>id</code> and nested <code>identifiers.pulse:ror</code> do not satisfy it. <code>git_metadata_extractor/validation/schema_validation.py::StrictSchemaValidator.validate</code> validates that payload, and <code>git_metadata_extractor/pipeline/run.py::_strict_validation</code> feeds invalid entities to exclusion and subsequent reference pruning.</p>
+<p>A sanitized retained example is Georgia Tech Research Institute (<code>https://ror.org/04qfrh333</code>), rejected at <code>&lt;root&gt;</code> with constraint <code>anyOf</code> despite its ROR ID and nested ROR identifier. An offline reproduction with a valid synthetic UUID and <code>idSource=pulse:ror</code> fails only <code>anyOf</code>; adding top-level <code>schema:identifier</code> equal to the ROR URL passes. This demonstrates a producer/strict-contract mismatch, not validator misbehavior. Some other excluded organizations also lack UUIDs. Some candidates may be false matches, so preserving every rejected organization would not be a sound fix.</p>
+<h2 id="follow-up-priorities">Follow-up priorities<a class="headerlink" href="#follow-up-priorities" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Require corroborating identity evidence for ROR parent/ownership matches; a shared generic name token must not be enough. Prioritize the unsupported ANTs/Normalization Housing Foundation relation.</li>
+<li>Align ROR-backed organization production with the intended strict identity contract, then test retained organizations and memberships, not just final conformance.</li>
+<li>Feed already-fetched README/CITATION evidence into conservative article creation or retrieval; validate requested project citations separately from incidental references.</li>
+<li>Surface degraded GIMIE/contributor coverage and upstream rate limits explicitly; distinguish HTTP failure, successful empty retrieval and unavailable indexes.</li>
+<li>Compare runtimes against the same retained provider responses before drawing causal quality or speed conclusions, and repair token-usage accounting before cost comparisons.</li>
+<li>Build a small reviewed gold set for affiliation precision, recommended-paper recall and discipline quality. The current three identity facts per repository cannot provide those metrics.</li>
+</ol>
+<h2 id="reproduction-and-retained-artifacts">Reproduction and retained artifacts<a class="headerlink" href="#reproduction-and-retained-artifacts" title="Permanent link">&para;</a></h2>
+<p>Corpus: <code>config/benchmarks/sources-20.json</code>; rationale: <code>config/benchmarks/sources-20-notes.md</code>. Raw results, trial metrics, provider caches, deployment inventory and sanitized upstream evidence remain under ignored <code>data/benchmarks/sources-20261113/</code>. This report does not expose raw person records or provider headers.</p>
+<p>The aggregate <code>matrix-summary.json</code> checks expected pairs, missing trials and duplicates. <code>quality.json</code> / <code>quality.md</code> provide offline structural triage and runtime comparisons; <code>findings.md</code> records incremental manual review; <code>readme-doi-review.json</code> is a candidate scan, not an automatic relevance judgment. <code>linux-sidecar-evidence.json</code> and <code>upstream-status-evidence.json</code> retain sanitized failure evidence; <code>sources-http-statuses.json</code> records aggregate transport responses including preflight.</p>
+<p>Regenerate offline triage with:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>scripts/v2/review_benchmark.py<span class="w"> </span>data/benchmarks/sources-20261113
+</code></pre></div>
+<p>The reviewer makes no live model/provider calls and never treats skipped SHACL as a pass. Its <code>acceptable</code>, <code>needs_review</code> and <code>failed</code> labels describe implemented checks, not automated factual truth.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+      
+        <script src="../assets/javascripts/mermaid-init.js"></script>
+      
+    
+  </body>
+</html>

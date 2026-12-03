@@ -1,0 +1,2553 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.2.0/what-gme-tells-you/">
+      
+      
+        <link rel="prev" href="../getting-started/">
+      
+      
+        <link rel="next" href="../v2-api-reference/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>What GME tells you: an example - Git Metadata Extractor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-gme-tells-you-a-worked-example" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-header__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Git Metadata Extractor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              What GME tells you: an example
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Git Metadata Extractor Documentation" class="md-nav__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Git Metadata Extractor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What GME tells you: an example
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What GME tells you: an example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-story-in-one-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The story in one picture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-read-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to read the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-full-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The full answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#every-field-in-plain-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every field, in plain words
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Every field, in plain words">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#software-repository-schemasoftwaresourcecode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software repository (schema:SoftwareSourceCode)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#person-schemaperson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Person (schema:Person)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#account-on-a-website-pulseplatformprofile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Account on a website (pulse:PlatformProfile)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-orgorganization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization (org:Organization)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-account-pulseorganizationprofile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization account (pulse:OrganizationProfile)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#membership-orgmembership" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Membership (org:Membership)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contribution-pulsecontribution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contribution (pulse:Contribution)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scholarly-article-schemascholarlyarticle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scholarly article (schema:ScholarlyArticle)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposit-pulsedeposit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deposit (pulse:Deposit)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-schemaproject" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Project (schema:Project)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-codes-mean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the codes mean
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the codes mean">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#platforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platforms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#repository-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repository types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#publication-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publication types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#access-rights" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access rights
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#disciplines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disciplines
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-gme-describes-its-own-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How GME describes its own run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-more-detail-the-raw-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Even more detail: the raw layer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-gme-cannot-tell-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What GME cannot tell you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#try-it-on-your-own-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it on your own repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v2-api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive explorer (C4)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/ontology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology (interactive)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v2-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docs publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../more/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    More
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-story-in-one-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The story in one picture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-read-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to read the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-full-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The full answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#every-field-in-plain-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every field, in plain words
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Every field, in plain words">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#software-repository-schemasoftwaresourcecode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software repository (schema:SoftwareSourceCode)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#person-schemaperson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Person (schema:Person)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#account-on-a-website-pulseplatformprofile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Account on a website (pulse:PlatformProfile)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-orgorganization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization (org:Organization)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-account-pulseorganizationprofile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization account (pulse:OrganizationProfile)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#membership-orgmembership" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Membership (org:Membership)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contribution-pulsecontribution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contribution (pulse:Contribution)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scholarly-article-schemascholarlyarticle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scholarly article (schema:ScholarlyArticle)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposit-pulsedeposit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deposit (pulse:Deposit)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-schemaproject" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Project (schema:Project)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-codes-mean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the codes mean
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the codes mean">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#platforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platforms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organization-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organization types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#repository-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repository types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#publication-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publication types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#access-rights" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access rights
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#disciplines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disciplines
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-gme-describes-its-own-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How GME describes its own run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-more-detail-the-raw-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Even more detail: the raw layer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-gme-cannot-tell-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What GME cannot tell you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#try-it-on-your-own-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it on your own repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="what-gme-tells-you-a-worked-example">What GME tells you: a worked example<a class="headerlink" href="#what-gme-tells-you-a-worked-example" title="Permanent link">&para;</a></h1>
+<p>Give the Git Metadata Extractor (GME) the address of a GitHub repository, a
+GitHub user or a GitHub organization. It reads public sources (GitHub, ORCID,
+ROR, Infoscience and the open-pulse-sources indexes) and answers with a
+description of:</p>
+<ul>
+<li>the <strong>software</strong>: what it is, its license, its languages, how popular it is;</li>
+<li>the <strong>people</strong> behind it, and the accounts they use on each website;</li>
+<li>the <strong>organizations</strong> they belong to, and how those organizations fit together;</li>
+<li><strong>who did what</strong>: who wrote the code, and roughly how much each person did;</li>
+<li>the <strong>papers</strong> connected to the software, and where they were published.</li>
+</ul>
+<p>This page follows one made-up example from start to finish. It then explains
+every field the Open Pulse ontology defines for this answer, in plain words.
+You do not need to know programming or the Semantic Web to read it.</p>
+<div class="admonition note">
+<p class="admonition-title">The example is invented</p>
+<p>The lab, the repository and both people are fictional, and the two GitHub
+usernames belonged to no account when this page was written. Josiah
+Carberry is the fictional researcher that ORCID keeps for examples, and
+<code>0000-0002-1825-0097</code> is his official test ORCID iD. <code>10.5555</code> is the DOI
+prefix Crossref reserves for tests. The only real thing is EPFL, a public
+institution, under its real ROR identifier. The example below passes the
+same ontology checks GME applies to real answers, and a test keeps it that
+way.</p>
+</div>
+<h2 id="the-story-in-one-picture">The story in one picture<a class="headerlink" href="#the-story-in-one-picture" title="Permanent link">&para;</a></h2>
+<p>The <em>Example Imaging Lab</em> is a lab at EPFL. On GitHub it publishes
+<strong>cell-counter</strong>, a small Python tool that counts cells in microscope images.
+Josiah Carberry, a postdoc at EPFL, wrote most of it. Sam Rivera, a research
+software engineer who worked at the lab until 2024, wrote the rest. Together
+they published a paper about the tool, which is also recorded in EPFL's
+publication archive, Infoscience.</p>
+<p>Ask GME about <code>https://github.com/example-imaging-lab/cell-counter</code> and this
+is what it puts together:</p>
+<pre class="mermaid"><code>flowchart LR
+    repo["💾 cell-counter&lt;br/&gt;(software repository)"]
+    lab["🏛️ Example Imaging Lab&lt;br/&gt;(organization)"]
+    epfl["🎓 EPFL&lt;br/&gt;(organization)"]
+    josiah["👤 Josiah Carberry&lt;br/&gt;(person)"]
+    sam["👤 Sam Rivera&lt;br/&gt;(person)"]
+    paper["📄 Counting cells in crowded&lt;br/&gt;microscope images (article)"]
+    deposit["🗄️ Infoscience record&lt;br/&gt;(deposit)"]
+    jgh["GitHub account&lt;br/&gt;jcarberry-demo"]
+    sgh["GitHub account&lt;br/&gt;sam-rivera-demo"]
+    lgh["GitHub account&lt;br/&gt;example-imaging-lab"]
+
+    lab -- owns --&gt; repo
+    lab -- is a unit of --&gt; epfl
+    josiah -- "wrote 212 commits" --&gt; repo
+    sam -- "wrote 37 commits" --&gt; repo
+    josiah -- "works at (postdoc, since 2021)" --&gt; epfl
+    sam -- "worked at (RSE, 2022 to 2024)" --&gt; lab
+    josiah -- wrote --&gt; paper
+    sam -- wrote --&gt; paper
+    repo -- asks you to cite --&gt; paper
+    paper -- recorded as --&gt; deposit
+    josiah -. has account .-&gt; jgh
+    sam -. has account .-&gt; sgh
+    lab -. has account .-&gt; lgh</code></pre>
+<p>Fourteen things in total: one repository, two people, two organizations, two
+memberships (who works where), two contributions (who wrote how much of the
+code), one article, one deposit (where the article was published), and three
+accounts. The accounts are called <em>profiles</em>.</p>
+<h2 id="how-to-read-the-answer">How to read the answer<a class="headerlink" href="#how-to-read-the-answer" title="Permanent link">&para;</a></h2>
+<p>GME answers in <a href="https://json-ld.org/">JSON-LD</a>, a JSON format whose data can
+be merged with data from other sources. You only need three ideas to read it:</p>
+<ol>
+<li><strong>Everything is a node.</strong> Each person, organization, repository and so on
+   is one block in a list called <code>@graph</code>.</li>
+<li><strong><code>@id</code> is the node's name tag</strong>, a web address that identifies it
+   everywhere. GME uses the best identifier it can find: a person's ORCID iD
+   page if they have one, otherwise their GitHub page. An organization's ROR
+   page if it has one, otherwise its GitHub page. Things with no address of
+   their own get a made-up name starting with <code>urn:pulse:</code> (profiles,
+   deposits). Relationships are named after both ends joined by two
+   underscores, <code>person__organization</code>.</li>
+<li><strong><code>@type</code> says what kind of thing it is, and links are just <code>@id</code>s.</strong> When
+   Josiah's node says <code>"pulse:hasContribution": [{"@id": "…"}]</code>, it points at
+   the contribution node with that <code>@id</code> elsewhere in the list.</li>
+</ol>
+<p>Field names have a prefix that tells you which vocabulary they come from:</p>
+<table>
+<thead>
+<tr>
+<th>Prefix</th>
+<th>Vocabulary</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:</code></td>
+<td><a href="https://schema.org/">schema.org</a>, the vocabulary search engines read</td>
+<td>names, authors, licenses, dates</td>
+</tr>
+<tr>
+<td><code>org:</code></td>
+<td><a href="https://www.w3.org/TR/vocab-org/">W3C Organization Ontology</a></td>
+<td>organizations, units and memberships</td>
+</tr>
+<tr>
+<td><code>time:</code></td>
+<td><a href="https://www.w3.org/TR/owl-time/">W3C Time Ontology</a></td>
+<td>start and end dates</td>
+</tr>
+<tr>
+<td><code>prov:</code></td>
+<td><a href="https://www.w3.org/TR/prov-o/">W3C Provenance Ontology</a></td>
+<td>where data came from and when</td>
+</tr>
+<tr>
+<td><code>pulse:</code></td>
+<td>the Open Pulse ontology itself</td>
+<td>everything the others lack: profiles, contributions, stars</td>
+</tr>
+<tr>
+<td><code>wd:</code></td>
+<td><a href="https://www.wikidata.org/">Wikidata</a></td>
+<td>research disciplines</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-full-answer">The full answer<a class="headerlink" href="#the-full-answer" title="Permanent link">&para;</a></h2>
+<p>This is what <code>/v2/extract</code> returns in its <code>output</code> field for the story above.
+The real <code>@context</code>, which maps the prefixes to full web addresses, is about
+400 lines long. It is shortened to <code>{ … }</code> here, and the nodes are reordered
+to follow the story.</p>
+<div class="highlight"><span class="filename">output</span><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"@context"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">…</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"@graph"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab/cell-counter"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"schema:SoftwareSourceCode"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cell-counter"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:author"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"schema:license"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://spdx.org/licenses/BSD-3-Clause.html"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"schema:programmingLanguage"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Python"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Jupyter Notebook"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"schema:dateCreated"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2023-03-14T09:30:00Z"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:citation"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://doi.org/10.5555/cell-counter.2024"</span><span class="p">}],</span>
+<span class="w">    </span><span class="nt">"pulse:ownedBy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pulse:repositoryType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:Software"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:discipline"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"wd:Q7141"</span><span class="p">,</span><span class="w"> </span><span class="s2">"wd:Q844240"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:platform"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:GitHub"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:repositoryHandle"</span><span class="p">:</span><span class="w"> </span><span class="s2">"example-imaging-lab/cell-counter"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:repositoryStars"</span><span class="p">:</span><span class="w"> </span><span class="mi">42</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:repositoryForks"</span><span class="p">:</span><span class="w"> </span><span class="mi">7</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"schema:Person"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Josiah Carberry"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:orcidIdentifier"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"0000-0002-1825-0097"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:hasProfile"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:profile:github:jcarberry-demo"</span><span class="p">}],</span>
+<span class="w">    </span><span class="nt">"org:hasMembership"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:hasContribution"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097__https://github.com/example-imaging-lab/cell-counter"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:hasAuthoredArticle"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://doi.org/10.5555/cell-counter.2024"</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"schema:Person"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sam Rivera"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:hasProfile"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:profile:github:sam-rivera-demo"</span><span class="p">}],</span>
+<span class="w">    </span><span class="nt">"org:hasMembership"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:hasContribution"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab/cell-counter"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:hasAuthoredArticle"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://doi.org/10.5555/cell-counter.2024"</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"org:Organization"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Example Imaging Lab"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:hasOrganizationProfile"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:org-profile:github:example-imaging-lab"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"org:unitOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://ror.org/02s376052"</span><span class="p">}],</span>
+<span class="w">    </span><span class="nt">"pulse:owns"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab/cell-counter"</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://ror.org/02s376052"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"org:Organization"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"École Polytechnique Fédérale de Lausanne"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:ror"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"https://ror.org/02s376052"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:organizationType"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"pulse:University"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"org:hasUnit"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab"</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"org:Membership"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"org:organization"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://ror.org/02s376052"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"org:role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Postdoctoral researcher"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"time:hasBeginning"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"2021-09-01"</span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"org:Membership"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"org:organization"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"org:role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Research software engineer"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"time:hasBeginning"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"2022-02-01"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"time:hasEnd"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-08-31"</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097__https://github.com/example-imaging-lab/cell-counter"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:Contribution"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:author"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pulse:contributionTo"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab/cell-counter"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pulse:contributionCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">212</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab/cell-counter"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:Contribution"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:author"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pulse:contributionTo"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab/cell-counter"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pulse:contributionCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">37</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://doi.org/10.5555/cell-counter.2024"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"schema:ScholarlyArticle"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Counting cells in crowded microscope images"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:doi"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"10.5555/cell-counter.2024"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"schema:author"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"schema:sourceOrganization"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://ror.org/02s376052"</span><span class="p">}],</span>
+<span class="w">    </span><span class="nt">"pulse:hasDeposit"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:deposit:infoscience:00000000-0000-4000-8000-000000000001"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:profile:github:jcarberry-demo"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:PlatformProfile"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platform"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:GitHub"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platformUsername"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"jcarberry-demo"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:profileOf"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0002-1825-0097"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"schema:url"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/jcarberry-demo"</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:profile:github:sam-rivera-demo"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:PlatformProfile"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platform"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:GitHub"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platformUsername"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"sam-rivera-demo"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"pulse:profileOf"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/sam-rivera-demo"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:org-profile:github:example-imaging-lab"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:OrganizationProfile"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platform"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:GitHub"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:organizationHandle"</span><span class="p">:</span><span class="w"> </span><span class="s2">"example-imaging-lab"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:organizationProfileOf"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/example-imaging-lab"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:deposit:infoscience:00000000-0000-4000-8000-000000000001"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:Deposit"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platform"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:Infoscience"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:platformInternalId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"00000000-0000-4000-8000-000000000001"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"schema:datePublished"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-05-17"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pulse:depositOf"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://doi.org/10.5555/cell-counter.2024"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Beside <code>output</code>, the response also carries <code>warnings</code> (anything GME could not
+find or check), <code>stats</code> (counts and timings) and <code>extraction_run</code> (a
+description of the run itself, <a href="#how-gme-describes-its-own-run">explained below</a>).
+The <a href="../v2-api-reference/#response">API reference</a> lists every response field.</p>
+<h2 id="every-field-in-plain-words">Every field, in plain words<a class="headerlink" href="#every-field-in-plain-words" title="Permanent link">&para;</a></h2>
+<p>The ontology defines ten kinds of things and 78 fields for this answer. The
+tables below list all of them. The <strong>Status</strong> column says what to expect:</p>
+<ul>
+<li><strong>Required</strong>: the ontology insists on it. If GME cannot find a required value,
+  it still returns everything else and adds a warning.</li>
+<li><strong>Optional</strong>: filled whenever a source provides it.</li>
+<li><strong><em>Not filled yet</em></strong>: the ontology defines the field, but GME does not
+  fill it in this version.</li>
+</ul>
+<p>A field shown with <code>[ ]</code> in the example can hold several values.</p>
+<h3 id="software-repository-schemasoftwaresourcecode">Software repository (<code>schema:SoftwareSourceCode</code>)<a class="headerlink" href="#software-repository-schemasoftwaresourcecode" title="Permanent link">&para;</a></h3>
+<p>A place where the code of a piece of software lives, such as a GitHub
+repository.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:name</code></td>
+<td>The repository's name</td>
+<td><code>cell-counter</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:repositoryHandle</code></td>
+<td>Its short address on the platform, <code>owner/name</code></td>
+<td><code>example-imaging-lab/cell-counter</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:platform</code></td>
+<td>The website that hosts the code (<a href="#platforms">values</a>)</td>
+<td><code>pulse:GitHub</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>schema:author</code></td>
+<td>The people credited as its authors</td>
+<td>Josiah and Sam</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:ownedBy</code></td>
+<td>The account the repository belongs to, a person or an organization</td>
+<td>the lab</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>schema:license</code></td>
+<td>The license that says how others may reuse the code, as a link to the <a href="https://spdx.org/licenses/">SPDX license list</a></td>
+<td>BSD 3-Clause</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>schema:programmingLanguage</code></td>
+<td>The programming languages the code is written in</td>
+<td>Python, Jupyter Notebook</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>schema:dateCreated</code></td>
+<td>When the repository was created</td>
+<td>14 March 2023</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>schema:citation</code></td>
+<td>Publications the authors ask you to cite when you use the software, read from files such as <code>CITATION.cff</code></td>
+<td>the paper</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:repositoryStars</code></td>
+<td>How many people starred (bookmarked) it on GitHub, at the time of the extraction</td>
+<td>42</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:repositoryForks</code></td>
+<td>How many copies (forks) other people made of it</td>
+<td>7</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:repositoryType</code></td>
+<td>What the repository mainly holds: software, data, documentation… (<a href="#repository-types">values</a>)</td>
+<td><code>pulse:Software</code></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:discipline</code></td>
+<td>The research fields it belongs to, as Wikidata subjects (<a href="#disciplines">values</a>). Left empty when GME finds no clear sign</td>
+<td>Cell biology, Computer vision</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:isForkOf</code></td>
+<td>If this repository is a copy of another one, which one</td>
+<td>not a fork</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:platformInternalId</code></td>
+<td>The platform's own number for the repository</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>pulse:platformNodeId</code></td>
+<td>The platform's own global reference code for it</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+</tbody>
+</table>
+<p>GME takes the license from GitHub when GitHub recognises the license file.
+When it cannot (often because the file adds extra text or bundles several
+licenses), GME uses the license the authors declare in <code>CITATION.cff</code>, and
+otherwise the closest standard license to the file's text. That last match can
+miss a detail such as "version 2.1 <em>or any later version</em>". A repository whose
+license matches no standard one gets no license, which is not the same as
+having none.</p>
+<h3 id="person-schemaperson">Person (<code>schema:Person</code>)<a class="headerlink" href="#person-schemaperson" title="Permanent link">&para;</a></h3>
+<p>Someone who wrote, owns or contributed to the software, or wrote one of its
+papers.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:name</code></td>
+<td>The person's name</td>
+<td>Josiah Carberry</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:orcidIdentifier</code></td>
+<td>Their <a href="https://orcid.org/">ORCID iD</a>, the lifelong number researchers use to sign their work</td>
+<td><code>0000-0002-1825-0097</code></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:hasProfile</code></td>
+<td>Their accounts on websites such as GitHub (<a href="#account-on-a-website-pulseplatformprofile">see profiles</a>)</td>
+<td><code>jcarberry-demo</code> on GitHub</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>org:hasMembership</code></td>
+<td>Their positions in organizations (<a href="#membership-orgmembership">see memberships</a>)</td>
+<td>postdoc at EPFL</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:hasContribution</code></td>
+<td>Their work on repositories (<a href="#contribution-pulsecontribution">see contributions</a>)</td>
+<td>212 commits to cell-counter</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:hasAuthoredArticle</code></td>
+<td>Papers they wrote</td>
+<td>the paper</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:owns</code></td>
+<td>Repositories that belong to their personal account</td>
+<td>none here</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table>
+<p>A person needs at least an ORCID iD or one account, so that GME knows who they
+are. Sam has no ORCID iD, so Sam's <code>@id</code> is a GitHub page.</p>
+<h3 id="account-on-a-website-pulseplatformprofile">Account on a website (<code>pulse:PlatformProfile</code>)<a class="headerlink" href="#account-on-a-website-pulseplatformprofile" title="Permanent link">&para;</a></h3>
+<p>One account of one person on one website. Keeping accounts separate from the
+person lets GME link someone's GitHub and Infoscience identities without
+pretending they are the same record.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pulse:platform</code></td>
+<td>The website (<a href="#platforms">values</a>)</td>
+<td><code>pulse:GitHub</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:platformUsername</code></td>
+<td>The username on that website</td>
+<td><code>jcarberry-demo</code></td>
+<td>Optional, always filled by GME</td>
+</tr>
+<tr>
+<td><code>pulse:profileOf</code></td>
+<td>The person the account belongs to</td>
+<td>Josiah</td>
+<td>Optional, always filled by GME</td>
+</tr>
+<tr>
+<td><code>schema:url</code></td>
+<td>The person's web address, when it is on that same website</td>
+<td><code>https://github.com/jcarberry-demo</code></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:platformInstance</code></td>
+<td>For a website an institution runs on its own servers, such as a university's GitLab: that copy's address. Absent for the public site</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>schema:name</code></td>
+<td>The name shown on that website</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>schema:email</code></td>
+<td>The email address shown on that website</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>pulse:platformInternalId</code></td>
+<td>The website's own number for the account</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>pulse:platformNodeId</code></td>
+<td>The website's own global reference code for the account</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+</tbody>
+</table>
+<p>The ontology requires an account to carry at least a username, an email
+address or a web address.</p>
+<h3 id="organization-orgorganization">Organization (<code>org:Organization</code>)<a class="headerlink" href="#organization-orgorganization" title="Permanent link">&para;</a></h3>
+<p>A university, an institute, a lab, a company, or a GitHub organization.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:name</code></td>
+<td>The organization's name</td>
+<td>École Polytechnique Fédérale de Lausanne</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:ror</code></td>
+<td>Its <a href="https://ror.org/">ROR</a> identifier, the worldwide registry of research organizations</td>
+<td><code>https://ror.org/02s376052</code></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:hasOrganizationProfile</code></td>
+<td>Its accounts on websites such as GitHub</td>
+<td><code>example-imaging-lab</code> on GitHub</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:organizationType</code></td>
+<td>What kind of organization it is (<a href="#organization-types">values</a>)</td>
+<td><code>pulse:University</code></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>org:unitOf</code></td>
+<td>The larger organization it is part of</td>
+<td>the lab is a unit of EPFL</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>org:hasUnit</code></td>
+<td>The smaller units it contains</td>
+<td>EPFL has the lab</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:owns</code></td>
+<td>Repositories that belong to it</td>
+<td>the lab owns cell-counter</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table>
+<p>An organization needs at least a ROR identifier or one account. That is why
+EPFL appears with its ROR page as <code>@id</code>, and the lab with its GitHub page.
+The kind of organization comes from its ROR record, which says whether it is
+a university, a company, a research facility and so on. An organization with
+no ROR record, such as the lab, has no kind: GME does not guess.</p>
+<h3 id="organization-account-pulseorganizationprofile">Organization account (<code>pulse:OrganizationProfile</code>)<a class="headerlink" href="#organization-account-pulseorganizationprofile" title="Permanent link">&para;</a></h3>
+<p>One account of one organization on one website.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pulse:platform</code></td>
+<td>The website (<a href="#platforms">values</a>)</td>
+<td><code>pulse:GitHub</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:organizationHandle</code></td>
+<td>The organization's name on that website</td>
+<td><code>example-imaging-lab</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:organizationProfileOf</code></td>
+<td>The organization the account belongs to</td>
+<td>the lab</td>
+<td>Optional, always filled by GME</td>
+</tr>
+<tr>
+<td><code>pulse:platformInstance</code></td>
+<td>For a self-hosted website: that copy's address</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>schema:name</code></td>
+<td>The name shown on that website</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>schema:url</code></td>
+<td>The account's web address</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>pulse:platformInternalId</code></td>
+<td>The website's own number for the account</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+</tbody>
+</table>
+<h3 id="membership-orgmembership">Membership (<code>org:Membership</code>)<a class="headerlink" href="#membership-orgmembership" title="Permanent link">&para;</a></h3>
+<p>A person's position in an organization: who, where, as what, and when.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>org:organization</code></td>
+<td>The organization</td>
+<td>EPFL</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>org:role</code></td>
+<td>The position held</td>
+<td>Postdoctoral researcher</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>time:hasBeginning</code></td>
+<td>When it started</td>
+<td>1 September 2021</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>time:hasEnd</code></td>
+<td>When it ended. Absent when it is still going on, or when no source says</td>
+<td>31 August 2024 (Sam)</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table>
+<p>The person is the one whose <code>org:hasMembership</code> points at the membership. GME
+reads positions from ORCID records (employment and education) and from what
+people write on their GitHub accounts, such as their company.</p>
+<h3 id="contribution-pulsecontribution">Contribution (<code>pulse:Contribution</code>)<a class="headerlink" href="#contribution-pulsecontribution" title="Permanent link">&para;</a></h3>
+<p>How much one person worked on one repository.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:author</code></td>
+<td>The person</td>
+<td>Josiah</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:contributionTo</code></td>
+<td>The repository</td>
+<td>cell-counter</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:contributionCount</code></td>
+<td>The number of commits (saved changes) GitHub counts for that person</td>
+<td>212</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:firstContributionDate</code></td>
+<td>Date of their first commit</td>
+<td></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:lastContributionDate</code></td>
+<td>Date of their latest commit</td>
+<td></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:gitAuthorName</code></td>
+<td>The name written in the person's latest commit, which can differ from their GitHub profile name</td>
+<td></td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><code>pulse:gitAuthorEmail</code></td>
+<td>The email address written in the commits themselves</td>
+<td></td>
+<td><em>Not filled: GME does not collect it</em></td>
+</tr>
+</tbody>
+</table>
+<p>The count is GitHub's running total at the time of the extraction, so asking
+again a week later can give a higher number. For the dates, GME asks GitHub
+for each person's first and latest commit in the repository, and the commit
+author name comes from the latest of those commits. It does so for the
+first 50 contributors GitHub lists; people beyond them get a count but no
+dates or commit name, and so does everyone when GitHub cannot answer for a
+very large repository. The email address in commits is personal contact
+information, so GME leaves it out even though the ontology has a place for it.</p>
+<h3 id="scholarly-article-schemascholarlyarticle">Scholarly article (<code>schema:ScholarlyArticle</code>)<a class="headerlink" href="#scholarly-article-schemascholarlyarticle" title="Permanent link">&para;</a></h3>
+<p>A paper, thesis or other publication connected to the software or its people.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:name</code></td>
+<td>The title</td>
+<td>Counting cells in crowded microscope images</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:doi</code></td>
+<td>Its <a href="https://www.doi.org/">DOI</a>, the permanent identifier of a publication</td>
+<td><code>10.5555/cell-counter.2024</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>schema:author</code></td>
+<td>The people who wrote it</td>
+<td>Josiah and Sam</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:hasDeposit</code></td>
+<td>The places where it was published or archived (<a href="#deposit-pulsedeposit">see deposits</a>)</td>
+<td>the Infoscience record</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>schema:sourceOrganization</code></td>
+<td>The organization it comes from</td>
+<td>EPFL</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table>
+<h3 id="deposit-pulsedeposit">Deposit (<code>pulse:Deposit</code>)<a class="headerlink" href="#deposit-pulsedeposit" title="Permanent link">&para;</a></h3>
+<p>One copy of an article on one publication platform. The publication date
+lives here, because the same paper can appear on several platforms on
+different dates.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+<th>In the example</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pulse:platform</code></td>
+<td>The platform (<a href="#platforms">values</a>)</td>
+<td><code>pulse:Infoscience</code></td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>schema:datePublished</code></td>
+<td>When it was published on that platform</td>
+<td>17 May 2024</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>pulse:platformInternalId</code></td>
+<td>The platform's own identifier for the record</td>
+<td>an Infoscience record number</td>
+<td>Optional, always filled by GME</td>
+</tr>
+<tr>
+<td><code>pulse:depositOf</code></td>
+<td>The article this is a copy of</td>
+<td>the paper</td>
+<td>Optional, always filled by GME</td>
+</tr>
+<tr>
+<td><code>pulse:accessRight</code></td>
+<td>Whether anyone can read it (<a href="#access-rights">values</a>)</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>pulse:publicationType</code></td>
+<td>What kind of publication it is (<a href="#publication-types">values</a>)</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+<tr>
+<td><code>schema:publisher</code></td>
+<td>The publisher's name</td>
+<td></td>
+<td><em>Not filled yet</em></td>
+</tr>
+</tbody>
+</table>
+<p>GME currently builds deposits from Infoscience records. An article found only
+through its DOI has no deposit, and its missing <code>pulse:hasDeposit</code> is reported
+as a warning.</p>
+<h3 id="project-schemaproject">Project (<code>schema:Project</code>)<a class="headerlink" href="#project-schemaproject" title="Permanent link">&para;</a></h3>
+<p>A funded or organized project that produced software or papers. The ontology
+defines it, but <strong>GME does not produce projects yet</strong>. Its nine fields are
+listed for completeness:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema:name</code></td>
+<td>The project's name (required)</td>
+</tr>
+<tr>
+<td><code>schema:description</code></td>
+<td>A short description</td>
+</tr>
+<tr>
+<td><code>schema:url</code></td>
+<td>Its web page</td>
+</tr>
+<tr>
+<td><code>schema:funder</code></td>
+<td>The organizations that fund it</td>
+</tr>
+<tr>
+<td><code>schema:member</code></td>
+<td>The people taking part</td>
+</tr>
+<tr>
+<td><code>schema:sourceOrganization</code></td>
+<td>The organizations that host or run it</td>
+</tr>
+<tr>
+<td><code>pulse:projectOutput</code></td>
+<td>The repositories and papers it produced</td>
+</tr>
+<tr>
+<td><code>time:hasBeginning</code></td>
+<td>When it started</td>
+</tr>
+<tr>
+<td><code>time:hasEnd</code></td>
+<td>When it ended</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-the-codes-mean">What the codes mean<a class="headerlink" href="#what-the-codes-mean" title="Permanent link">&para;</a></h2>
+<p>Some fields only accept values from a fixed list, so that every answer uses
+the same words. The values start with <code>pulse:</code> or <code>wd:</code>.</p>
+<h3 id="platforms">Platforms<a class="headerlink" href="#platforms" title="Permanent link">&para;</a></h3>
+<p><code>pulse:platform</code> names the website an account, repository or record lives on:
+<code>pulse:GitHub</code>, <code>pulse:GitLab</code>, <code>pulse:Bitbucket</code>, <code>pulse:HuggingFace</code>,
+<code>pulse:ORCID</code>, <code>pulse:ROR</code>, <code>pulse:Zenodo</code>, <code>pulse:Infoscience</code> (EPFL's
+publication archive), <code>pulse:ETHZResearchCollection</code> (ETH Zurich's),
+<code>pulse:OpenAlex</code>, <code>pulse:SNSF</code> (the Swiss National Science Foundation),
+<code>pulse:RenkuLab</code>, <code>pulse:SWISSUbase</code> and <code>pulse:EPFLGraph</code>.</p>
+<h3 id="organization-types">Organization types<a class="headerlink" href="#organization-types" title="Permanent link">&para;</a></h3>
+<p><code>pulse:University</code>, <code>pulse:ResearchInstitution</code>, <code>pulse:PrivateCompany</code>,
+<code>pulse:NonProfitOrganization</code>, <code>pulse:GovernmentAgency</code>, <code>pulse:Publisher</code>,
+<code>pulse:SoftwareProject</code>, <code>pulse:CommunitySpace</code> and
+<code>pulse:OtherOrganizationType</code>.</p>
+<h3 id="repository-types">Repository types<a class="headerlink" href="#repository-types" title="Permanent link">&para;</a></h3>
+<p><code>pulse:Software</code>, <code>pulse:Data</code>, <code>pulse:Model</code> (a trained machine-learning
+model), <code>pulse:Space</code> (a hosted demo app), <code>pulse:Documentation</code>,
+<code>pulse:EducationalResource</code> and <code>pulse:Other</code>.</p>
+<h3 id="publication-types">Publication types<a class="headerlink" href="#publication-types" title="Permanent link">&para;</a></h3>
+<p><code>pulse:JournalArticle</code>, <code>pulse:ConferencePaper</code>, <code>pulse:Preprint</code>,
+<code>pulse:BookChapter</code>, <code>pulse:Dissertation</code>, <code>pulse:Report</code>, <code>pulse:Poster</code>,
+<code>pulse:Presentation</code>, <code>pulse:DatasetPublication</code>, <code>pulse:SoftwarePublication</code>,
+<code>pulse:Workflow</code>, <code>pulse:Image</code>, <code>pulse:Video</code>, <code>pulse:PhysicalObject</code> and
+<code>pulse:OtherPublicationType</code>.</p>
+<h3 id="access-rights">Access rights<a class="headerlink" href="#access-rights" title="Permanent link">&para;</a></h3>
+<p><code>pulse:OpenAccess</code> (anyone can read it), <code>pulse:EmbargoedAccess</code> (open after
+a waiting period), <code>pulse:RestrictedAccess</code> (some people can read it) and
+<code>pulse:ClosedAccess</code> (not publicly readable).</p>
+<h3 id="disciplines">Disciplines<a class="headerlink" href="#disciplines" title="Permanent link">&para;</a></h3>
+<p>Research fields are <a href="https://www.wikidata.org/">Wikidata</a> subjects, from a
+list of 1,652. The example uses <code>wd:Q7141</code>
+(<a href="https://www.wikidata.org/wiki/Q7141">Cell biology</a>) and <code>wd:Q844240</code>
+(<a href="https://www.wikidata.org/wiki/Q844240">Computer vision</a>). Replace <code>wd:</code> with
+<code>https://www.wikidata.org/wiki/</code> to open any of them. The
+<a href="../architecture/ontology/">interactive ontology</a> lists them all.</p>
+<h2 id="how-gme-describes-its-own-run">How GME describes its own run<a class="headerlink" href="#how-gme-describes-its-own-run" title="Permanent link">&para;</a></h2>
+<p>Every answer also says when it was made and by which version of GME, in the
+<code>extraction_run</code> field. This is what makes an answer traceable: anyone can see
+how old it is and what produced it.</p>
+<div class="highlight"><span class="filename">extraction_run</span><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"@graph"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:run:6f0c1d2e-8a4b-4c3d-9e5f-0a1b2c3d4e5f"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pulse:ExtractionRun"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"prov:startedAtTime"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-02T10:15:03Z"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"prov:endedAtTime"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-02T10:15:41Z"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pulse:extractedBy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:agent:git-metadata-extractor"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pulse:extractionSeed"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"https://github.com/example-imaging-lab/cell-counter"</span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"@id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"urn:pulse:agent:git-metadata-extractor"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"@type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"prov:SoftwareAgent"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"schema:name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"git-metadata-extractor"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"schema:softwareVersion"</span><span class="p">:</span><span class="w"> </span><span class="s2">"4.2.0"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prov:startedAtTime</code>, <code>prov:endedAtTime</code></td>
+<td>When the run started and finished</td>
+</tr>
+<tr>
+<td><code>pulse:extractedBy</code></td>
+<td>The program that did it, described in the second node: its <code>schema:name</code> and <code>schema:softwareVersion</code></td>
+</tr>
+<tr>
+<td><code>pulse:extractionSeed</code></td>
+<td>The address GME was asked about</td>
+</tr>
+<tr>
+<td><code>prov:used</code></td>
+<td>Which version of each data source the run read, when it read the open-pulse-sources indexes. Each version is a <code>pulse:SourceSnapshot</code> node with its name, version, address and date</td>
+</tr>
+</tbody>
+</table>
+<h2 id="even-more-detail-the-raw-layer">Even more detail: the raw layer<a class="headerlink" href="#even-more-detail-the-raw-layer" title="Permanent link">&para;</a></h2>
+<p>The answer above is the <strong>canonical</strong> layer: one cleaned-up description per
+thing, the same shape whatever the source. Some details have no place there,
+because they describe one website's view of something rather than the thing
+itself. A follower count is a fact about a GitHub account, not about a person.</p>
+<p>When the service runs with <code>V2_SUBSTRATE_ENABLED=true</code>, the response adds a
+<code>substrate</code> field: the <strong>raw</strong> layer. It keeps what each source said
+separately, one group per source and per run, and is never rewritten. It holds
+the same things as the canonical answer, plus the fields below. "GME fills" marks what this
+version reads from GitHub; the other fields are defined for other harvesters
+of the same ontology.</p>
+<p><strong>Repository.</strong> GME fills: the description, the web address, whether it is
+archived, its visibility (public, private or internal), the default branch,
+the dates of the last change and the last push, the numbers of watchers,
+open issues, releases and tags, whether the wiki, discussions and GitHub Pages
+are switched on, its keywords, and links to its code of conduct, security
+policy and public-code manifest (<code>publiccode.yml</code>). Defined for other sources:
+download, like, file, branch, dependency and dependent counts, the packages it
+depends on and that depend on it, its README, funding file and other external
+links, related repositories, other identifiers, its spoken language, whether
+it is a template, and Hugging Face details (task, pipeline tag, library,
+framework, modality, dataset splits and configurations, app SDK, hardware,
+running status, gated access, large-file counts).</p>
+<p><strong>Account of a person.</strong> GME fills: the biography, company, location, picture,
+web address, follower and following counts, the number of public
+repositories, the dates the account was created and last changed, and the
+public email address with its personal part scrambled (replaced by a code
+computed from it). Defined for other sources: the number of public gists and
+links to other social networks.</p>
+<p><strong>Account of an organization.</strong> GME fills: the description, location, web
+address, follower count and date of the last change.</p>
+<p><strong>Person, organization, article, membership.</strong> Defined for other sources: a
+person's biography, country, keywords, grants and other identifiers; an
+organization's members, collections and other identifiers; an article's
+abstract, license, keywords, version, related repositories, references,
+contributors, funders, communities and file count; a membership's department,
+qualification and type (employment, education or society membership). GME
+fills an article's creation date and keywords when its source gives them.</p>
+<p><strong>Other kinds of things in the raw layer.</strong> Grants (<code>pulse:Funding</code>),
+communities and curated collections (<code>pulse:Community</code>, <code>pulse:Collection</code>)
+and identifiers from other systems (<code>pulse:ExternalIdentifier</code>) are defined
+for other sources. Every raw record also points with <code>pulse:partOfRun</code> to a
+<code>pulse:ExtractionOutput</code>, which says which source and which run it came from.</p>
+<h2 id="what-gme-cannot-tell-you">What GME cannot tell you<a class="headerlink" href="#what-gme-cannot-tell-you" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Numbers are snapshots.</strong> Stars, forks and commit counts are what GitHub
+  reported at the moment of the extraction.</li>
+<li><strong>Very large projects may be incomplete.</strong> When GitHub refuses to list the
+  full contributor history, GME looks at recent commits only, and says so in
+  <code>warnings</code>.</li>
+<li><strong>It only says what a source says.</strong> GME does not invent an ORCID iD, a DOI,
+  an author or a date to fill a gap. A missing required value becomes a
+  warning, not a guess. A discipline appears only when GME finds a clear sign
+  of it.</li>
+<li><strong>Personal details stay out of the main answer.</strong> Biographies, locations,
+  pictures and follower counts are only in the raw layer, and email addresses
+  are scrambled there.</li>
+</ul>
+<h2 id="try-it-on-your-own-repository">Try it on your own repository<a class="headerlink" href="#try-it-on-your-own-repository" title="Permanent link">&para;</a></h2>
+<p>With a running instance (see <a href="../getting-started/">Getting started</a>):</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"http://localhost:1234/v2/extract/github.com/OWNER/REPOSITORY"</span>
+</code></pre></div>
+<p>To see an answer as an interactive page instead of JSON, the
+<code>gme-explain-data</code> helper (<code>just explain-data &lt;response.json&gt;</code>) draws the
+graph and lists every entity by type.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+      
+        <script src="../assets/javascripts/mermaid-init.js"></script>
+      
+    
+  </body>
+</html>
