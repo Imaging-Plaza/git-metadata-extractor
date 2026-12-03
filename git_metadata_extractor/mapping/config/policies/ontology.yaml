@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.ontology
-version: '1'
+version: '2'
 raw_passthrough:
   schema:Person:
   - schema:name
@@ -13,7 +13,6 @@ raw_passthrough:
   - pulse:ror
   - org:hasUnit
   - org:unitOf
-  - pulse:organizationType
   - pulse:owns
   schema:SoftwareSourceCode:
   - schema:name
@@ -59,7 +58,6 @@ canonical_passthrough:
   - pulse:ror
   - org:hasUnit
   - org:unitOf
-  - pulse:organizationType
   - pulse:owns
   schema:SoftwareSourceCode:
   - schema:name

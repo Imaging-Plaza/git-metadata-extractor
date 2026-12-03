@@ -54,6 +54,7 @@ from git_metadata_extractor.pipeline.stages.reconciliation import (
 from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
     _resolve_one,
     _strip_country,
+    organization_type_from_ror,
 )
 from git_metadata_extractor.providers.ror_rag import (
     RorRagProvider,
@@ -215,6 +216,8 @@ async def run_resolve_placeholder_orgs_to_ror_stage(
             continue
         ror_display = _strip_country(str(hit.get("name") or "")) or None
         old_id = _rewrite_org_in_place(org, ror_id=ror_id, ror_name=ror_display)
+        if not org.get("pulse:OrganizationType"):
+            org["pulse:OrganizationType"] = organization_type_from_ror(hit)
         if old_id and old_id != ror_id:
             rewrites[old_id] = ror_id
         resolved += 1

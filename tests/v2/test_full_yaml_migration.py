@@ -221,13 +221,17 @@ def test_policy_edit_changes_fingerprint_and_loaded_rules(tmp_path, monkeypatch)
     engine._manifest.cache_clear()
     try:
         before = mapping_manifest()["fingerprint"]
+        current = load_policy("policies.extraction").version
         path.write_text(
-            path.read_text(encoding="utf-8").replace("version: '1'", "version: '2'"),
+            path.read_text(encoding="utf-8").replace(
+                f"version: '{current}'",
+                f"version: '{current}-edited'",
+            ),
             encoding="utf-8",
         )
         policies._load_policy.cache_clear()
         engine._manifest.cache_clear()
-        assert load_policy("policies.extraction").version == "2"
+        assert load_policy("policies.extraction").version == f"{current}-edited"
         assert mapping_manifest()["fingerprint"] != before
     finally:
         policies._load_policy.cache_clear()

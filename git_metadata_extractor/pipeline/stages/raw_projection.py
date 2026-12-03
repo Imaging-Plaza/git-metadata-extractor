@@ -297,6 +297,7 @@ def _project_organization(node: Mapping[str, Any]) -> tuple[dict[str, Any], list
     ror = organization_ror(node)
     if ror and _is_empty(out.get("pulse:ror")):
         out["pulse:ror"] = ror
+    out.update(map_fields("raw.organization", node))
 
     profiles: list[dict[str, Any]] = []
     for key in (

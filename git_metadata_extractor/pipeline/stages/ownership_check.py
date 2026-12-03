@@ -37,6 +37,7 @@ from git_metadata_extractor.canonicalization.organization_evidence import (
     organization_name_matches,
     organization_website_matches,
 )
+from git_metadata_extractor.mapping import load_policy
 from git_metadata_extractor.pipeline.stages.models import (
     AssembledOutput,
     ReconciledEntities,
@@ -1025,7 +1026,9 @@ def _build_minimal_ror_org(ror_record: dict[str, Any]) -> dict[str, Any] | None:
         "pulse:ror": ror_id,
         "pulse:githubOrganizationHandle": None,
         "pulse:infoscienceOrganizationIdentifier": None,
-        "pulse:OrganizationType": None,
+        "pulse:OrganizationType": load_policy(
+            "policies.extraction",
+        ).classify_organization(ror_record.get("types")),
         "pulse:githubOrgFollowers": None,
         "org:hasUnit": [],
         "org:unitOf": [],

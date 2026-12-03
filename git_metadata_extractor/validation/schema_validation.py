@@ -90,11 +90,26 @@ class StrictSchemaValidator:
 
     @staticmethod
     def _error_payload(error: Any) -> dict[str, str]:
+        message = error.message
+        expected = str(error.validator_value)
+        # An anyOf/oneOf message quotes the whole entity and its expected value
+        # is every branch's schema; the branches' descriptions say it in a line.
+        branches = error.validator_value
+        if error.validator in {"anyOf", "oneOf"} and isinstance(branches, list):
+            described = [
+                branch["description"]
+                for branch in branches
+                if isinstance(branch, dict)
+                and isinstance(branch.get("description"), str)
+            ]
+            if described:
+                message = "matches none of the alternatives"
+                expected = "; ".join(described)
         return {
             "path": _json_error_path(list(error.path)),
-            "message": error.message,
+            "message": message,
             "constraint": str(error.validator),
-            "expected": str(error.validator_value),
+            "expected": expected,
         }
 
     def validate(self, entity_type: str, data: dict[str, Any]) -> ValidationResult:

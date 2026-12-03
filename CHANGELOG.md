@@ -6,6 +6,108 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-03
+
+Fixes and fills found by running GME over 100 repositories. Organizations
+now carry their kind, a canonical Person lists the articles they wrote, and a
+contribution keeps the name its commits are signed with. Commit dates are
+looked up four at a time, so `torvalds/linux` completes within the timeout,
+and a commit total GitHub leaves out is no longer recorded as one commit. It
+still pairs with open-pulse-sources `0.3.0`; no configuration change is
+needed, and `V2_CONTRIBUTOR_BOOKENDS_WORKERS` (default 4) tunes the new
+concurrency.
+
+### Added
+
+- **Organizations carry their kind** (`pulse:organizationType`), taken from
+  their ROR record's own types. No answer carried it before, over 100
+  repositories: the v2 graph holds `pulse:OrganizationType` and both the
+  canonical and raw projections copied the v3 name, which never occurs there.
+  New mappings `canonical.organization_fields` and `raw.organization` rename
+  it. Organizations built from ROR hits by the resolvers and by the
+  GitHub-parent search now carry the type too, and ROR's `facility` counts as
+  `pulse:ResearchInstitution` (`policies.extraction` version 2). Rerun over
+  the same 100 repositories, 1,705 of 1,796 organizations carry a type: exactly
+  those with a ROR identifier.
+- **A canonical Person lists the articles they wrote**
+  (`pulse:hasAuthoredArticle`), stated from each article's `schema:author`,
+  whose declared inverse it is. The raw layer is unchanged.
+- **A contribution carries the name its commits are signed with**
+  (`pulse:gitAuthorName`), from the person's latest commit to the repository.
+  GME already fetched that commit for the contribution dates, so this costs no
+  extra request, and it covers the same first 50 contributors. The name in a
+  commit can differ from the GitHub profile name, which is what makes it worth
+  keeping. The email beside it is personal contact information and is not
+  collected. Agent and strict contribution schemas gain the optional field;
+  `agent.contribution` mapping version 2.
+
+### Changed
+
+- **Commit-date lookups run four at a time.** For each of the first 50
+  contributors GME asks GitHub for the first and latest commit, and it asked
+  one contributor at a time: a median of 32 s per repository over 100
+  repositories, and 140 s of the 600 s that `torvalds/linux` timed out in,
+  all before any person was looked up. `V2_CONTRIBUTOR_BOOKENDS_WORKERS`
+  (default `4`) sets how many run at once; the number of requests is
+  unchanged, and `1` restores the old behaviour. On the 8 repositories that
+  spent longest in them, the lookups took a median of 16 s instead of 60 s,
+  and `torvalds/linux` finished in 495 s instead of timing out.
+- **An organization with no registry record has no type.** It was declared
+  `pulse:OtherOrganizationType`, which claims it is none of the listed kinds
+  when its kind is unknown. This changes `output_format=json` for such
+  organizations. The hybrid refiner, which fills missing fields, now considers
+  them for a type; the default had looked like a value and hid them from it.
+
+### Fixed
+
+- **A contributor's commit total is no longer read as one when GitHub leaves
+  it out.** On a query it has not answered recently, GitHub can send the link
+  to the next page of a person's commits without the link to the last one,
+  which carries the total. GME read that as a single page and recorded one
+  commit, with the first commit date equal to the latest. At least 34
+  contributions of the 100-repository baseline were recorded as one commit
+  that another run saw with more than five. GME now asks once more, after a
+  pause, for each contributor whose total was missing. If it is still
+  missing, as for nearly every contributor of `torvalds/linux`, where GitHub
+  never sends it, GME keeps the latest commit's date and name, leaves the
+  first date unknown, does not cache the answer, and warns how many first
+  dates are unknown.
+- **A license GitHub cannot classify no longer hides one GME knows.** For a
+  license file GitHub cannot match, it answers `NOASSERTION`. That non-empty
+  string took precedence over GIMIE's own match of the file text, and the
+  repository then had no `schema:license`. This happened for 28 of 100
+  repositories. The rule-based agent now takes GitHub's identifier, then the
+  SPDX identifier
+  declared in `CITATION.cff`, then GIMIE's match; free text such as "see
+  LICENSE" is never turned into a license IRI. On that corpus this covers 9 of
+  the 28 (7 from GIMIE, 3 declared, one of them both; deal.II's declaration
+  `LGPL-2.1-or-later` corrects GIMIE's `LGPL-2.1-only`).
+- **LLM contributions use GitHub's count and dates again.** The LLM
+  contribution agent replaces the model's count and dates with the person's
+  GitHub contributor record, but it compared the bare login in that record with
+  `pulse:githubUsername`, which holds the profile URL since 3.0.0. Nothing
+  matched, so in `agent_runtime=llm` the model's own numbers were kept. The
+  login is now parsed from the URL, as the rule-based agent already did.
+- **An organization is never a unit of itself.** Infoscience units such as
+  "SDSC - Administration" came out as their own `org:unitOf` when the parent's
+  acronym resolved to the unit. Reconciliation drops such a link, and
+  `prune_dangling_refs` removes any self reference left, so a unit referenced
+  only by itself is pruned as an orphan.
+- **Strict-validation warnings fit on a line.** An identity failure quoted the
+  whole entity and every branch of the rule, twice; it now lists the branches'
+  descriptions ("At least githubOrganizationHandle required; …"), and the
+  exclusion warning names the entity as well as its id. Over 100 repositories
+  232 placeholder organizations made from free-text employer strings, such as
+  "AMAZON JP", were excluded in 75 of them. In the rerun the identity
+  warnings, now identical within a run, came to one line per affected
+  repository (76) instead of one per organization.
+- **An empty EPFL Graph search is reported.** When the sources index returns
+  no categories, the discipline stage now adds a warning instead of leaving the
+  repository without a discipline in silence.
+- **The worked example's field statuses match measured output.** Contribution
+  dates are filled for the first 50 contributors, not "rarely available", and
+  an organization without a ROR record has no kind.
+
 ## [4.1.0] — 2026-12-02
 
 The release that pairs with open-pulse-sources `0.3.0`. GME's code and its
