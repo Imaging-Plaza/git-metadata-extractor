@@ -757,6 +757,10 @@ class RealGitHubProvider(GitHubProvider):
                 "spdx_id": rest_license.get("spdx_id") or _extract_spdx_id(node),
                 "name": rest_license.get("name"),
                 "url": rest_license.get("url"),
+                # GIMIE's own match of the license file text. Kept apart
+                # because GitHub answers `NOASSERTION` for a file it cannot
+                # classify, and that non-empty string used to hide this.
+                "detected_spdx_id": _extract_spdx_id(node),
             },
             "fork": is_fork,
             "parent": parent_payload,

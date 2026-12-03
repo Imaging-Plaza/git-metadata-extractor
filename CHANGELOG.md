@@ -38,6 +38,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **A license GitHub cannot classify no longer hides one GME knows.** For a
+  license file GitHub cannot match, it answers `NOASSERTION`. That non-empty
+  string took precedence over GIMIE's own match of the file text, and the
+  repository then had no `schema:license`. This happened for 28 of 100
+  repositories. The rule-based agent now takes GitHub's identifier, then the
+  SPDX identifier
+  declared in `CITATION.cff`, then GIMIE's match; free text such as "see
+  LICENSE" is never turned into a license IRI. On that corpus this covers 9 of
+  the 28 (7 from GIMIE, 3 declared, one of them both; deal.II's declaration
+  `LGPL-2.1-or-later` corrects GIMIE's `LGPL-2.1-only`).
 - **LLM contributions use GitHub's count and dates again.** The LLM
   contribution agent replaces the model's count and dates with the person's
   GitHub contributor record, but it compared the bare login in that record with

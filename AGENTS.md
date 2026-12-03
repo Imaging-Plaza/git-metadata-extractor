@@ -1159,6 +1159,10 @@ produce canonical SHACL warnings because the ontology still requires an author.
   or infer software authors from paper authors. Reuse exact, unambiguous ORCID
   identities; document-derived names and identifiers belong to the GitHub
   source graph. Unsupported author identities remain warnings.
+- A repository's `schema:license` follows evidence order: GitHub's SPDX
+  identifier, then the SPDX identifier declared in `CITATION.cff`, then GIMIE's
+  text match (`detected_spdx_id`, which can miss "-or-later"). `NOASSERTION`
+  and free text never become a license IRI.
 - `pulse:gitAuthorName` is the author name of the person's latest commit, read
   from the commit-bookend page already fetched, never from a model.
   `pulse:gitAuthorEmail` is deliberately not collected.

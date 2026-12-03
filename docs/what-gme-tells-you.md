@@ -294,6 +294,14 @@ repository.
 | `pulse:platformInternalId` | The platform's own number for the repository | | *Not filled yet* |
 | `pulse:platformNodeId` | The platform's own global reference code for it | | *Not filled yet* |
 
+GME takes the license from GitHub when GitHub recognises the license file.
+When it cannot (often because the file adds extra text or bundles several
+licenses), GME uses the license the authors declare in `CITATION.cff`, and
+otherwise the closest standard license to the file's text. That last match can
+miss a detail such as "version 2.1 *or any later version*". A repository whose
+license matches no standard one gets no license, which is not the same as
+having none.
+
 ### Person (`schema:Person`)
 
 Someone who wrote, owns or contributed to the software, or wrote one of its
