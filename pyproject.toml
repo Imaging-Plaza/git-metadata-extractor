@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "git-metadata-extractor"
-version = "4.1.0"
+version = "4.2.0"
 description = "This project is designed to classify imaging software repositories and extract relevant information using AI models."
 readme = "README.md"
 # The pinned generator requires Pydantic >=2.12 on Python 3.14+, while this

@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-03
+
+Fixes and fills found by running GME over 100 repositories. Organizations
+now carry their kind, a canonical Person lists the articles they wrote, and a
+contribution keeps the name its commits are signed with. Commit dates are
+looked up four at a time, so `torvalds/linux` completes within the timeout,
+and a commit total GitHub leaves out is no longer recorded as one commit. It
+still pairs with open-pulse-sources `0.3.0`; no configuration change is
+needed, and `V2_CONTRIBUTOR_BOOKENDS_WORKERS` (default 4) tunes the new
+concurrency.
+
 ### Added
 
 - **Organizations carry their kind** (`pulse:organizationType`), taken from

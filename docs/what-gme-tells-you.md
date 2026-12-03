@@ -534,7 +534,7 @@ how old it is and what produced it.
       "@id": "urn:pulse:agent:git-metadata-extractor",
       "@type": "prov:SoftwareAgent",
       "schema:name": "git-metadata-extractor",
-      "schema:softwareVersion": "4.1.0"
+      "schema:softwareVersion": "4.2.0"
     }
   ]
 }
