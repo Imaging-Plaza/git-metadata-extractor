@@ -32,6 +32,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Commit-date lookups run four at a time.** For each of the first 50
+  contributors GME asks GitHub for the first and latest commit, and it asked
+  one contributor at a time: a median of 32 s per repository over 100
+  repositories, and 140 s of the 600 s that `torvalds/linux` timed out in,
+  all before any person was looked up. `V2_CONTRIBUTOR_BOOKENDS_WORKERS`
+  (default `4`) sets how many run at once; the number of requests is
+  unchanged, and `1` restores the old behaviour. On the 8 repositories that
+  spent longest in them, the lookups took a median of 16 s instead of 60 s,
+  and `torvalds/linux` finished in 495 s instead of timing out.
 - **An organization with no registry record has no type.** It was declared
   `pulse:OtherOrganizationType`, which claims it is none of the listed kinds
   when its kind is unknown. This changes `output_format=json` for such
@@ -40,6 +49,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **A contributor's commit total is no longer read as one when GitHub leaves
+  it out.** On a query it has not answered recently, GitHub can send the link
+  to the next page of a person's commits without the link to the last one,
+  which carries the total. GME read that as a single page and recorded one
+  commit, with the first commit date equal to the latest. At least 34
+  contributions of the 100-repository baseline were recorded as one commit
+  that another run saw with more than five. GME now asks once more, after a
+  pause, for each contributor whose total was missing. If it is still
+  missing, as for nearly every contributor of `torvalds/linux`, where GitHub
+  never sends it, GME keeps the latest commit's date and name, leaves the
+  first date unknown, does not cache the answer, and warns how many first
+  dates are unknown.
 - **A license GitHub cannot classify no longer hides one GME knows.** For a
   license file GitHub cannot match, it answers `NOASSERTION`. That non-empty
   string took precedence over GIMIE's own match of the file text, and the

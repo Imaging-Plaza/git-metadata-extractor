@@ -1166,6 +1166,12 @@ produce canonical SHACL warnings because the ontology still requires an author.
 - `pulse:gitAuthorName` is the author name of the person's latest commit, read
   from the commit-bookend page already fetched, never from a model.
   `pulse:gitAuthorEmail` is deliberately not collected.
+- A commit page with `rel="next"` but no `rel="last"` has an unknown total, not
+  one commit: `get_commit_bookends` returns the latest date and name with
+  count and first date `None`, uncached. `context_gather` asks once more for
+  those after a pause and warns about any still unknown. Bookend lookups run
+  `V2_CONTRIBUTOR_BOOKENDS_WORKERS` at a time, each with a copy of the
+  request's ContextVars; results are applied in contributor order.
 - Public Infoscience searches intentionally omit the configured bearer token;
   only explicit authenticated requests send it. A configured/valid token does
   not imply search permission. Explicit AWS WAF CAPTCHA/challenge responses

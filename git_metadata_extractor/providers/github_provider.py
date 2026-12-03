@@ -1693,6 +1693,13 @@ class RealGitHubProvider(GitHubProvider):
         of those commits, read from the first page; no extra call. The
         email beside it is deliberately not kept.
 
+        On a query it has not answered recently GitHub can send a `next`
+        link without the `last` one, and for a very large repository it
+        never sends it. The total is then unknown rather than one: the
+        result keeps the latest commit's date and name, leaves
+        `first_date` and `count` as `None`, and is not cached, so asking
+        again (the caller does, once) can still get it.
+
         Failures (network, non-200, malformed response) collapse to
         `{first_date: None, last_date: None, count: 0}`. Result is
         cached per the standard `V2_PROVIDER_CACHE_TTL_DAYS` TTL — a
@@ -1700,11 +1707,28 @@ class RealGitHubProvider(GitHubProvider):
         month by default), so transient failures don't trigger
         per-request retry storms.
         """
+        uncounted: dict[str, Any] | None = None
 
-        def _fetch() -> dict[str, Any]:
+        def _fetch() -> dict[str, Any] | None:
+            nonlocal uncounted
             last_date, count, author_name = self._fetch_commit_page(
-                full_name, login, page=1,
+                full_name,
+                login,
+                page=1,
             )
+            if count is None:
+                logger.info(
+                    "github gave no commit total for %s author=%s",
+                    full_name,
+                    login,
+                )
+                uncounted = {
+                    "first_date": None,
+                    "last_date": last_date,
+                    "count": None,
+                    "author_name": author_name,
+                }
+                return None
             if count <= 0 or last_date is None:
                 return {"first_date": None, "last_date": None, "count": 0}
             if count == 1:
@@ -1715,7 +1739,9 @@ class RealGitHubProvider(GitHubProvider):
                     "author_name": author_name,
                 }
             first_date, _, _ = self._fetch_commit_page(
-                full_name, login, page=count,
+                full_name,
+                login,
+                page=count,
             )
             return {
                 "first_date": first_date,
@@ -1725,18 +1751,20 @@ class RealGitHubProvider(GitHubProvider):
             }
 
         if self._cache is None:
-            return _fetch()
+            return _fetch() or uncounted or {}
         key = ProviderCache.make_key(
             "github",
             "get_commit_bookends",
             full_name=full_name,
             login=login,
         )
-        return self._cache.get_or_set(
+        # `None` is never cached: an answer without a total is used once.
+        cached = self._cache.get_or_set(
             key,
             _fetch,
             label=f"github.get_commit_bookends({full_name},{login})",
         )
+        return cached if cached is not None else (uncounted or {})
 
     def _fetch_commit_page(
         self,
@@ -1744,13 +1772,15 @@ class RealGitHubProvider(GitHubProvider):
         login: str,
         *,
         page: int,
-    ) -> tuple[str | None, int, str | None]:
+    ) -> tuple[str | None, int | None, str | None]:
         """Return ``(commit_date_iso, total_count, author_name)`` for one
         page of size 1.
 
         ``total_count`` is parsed from the ``Link: rel="last"`` header
         (page index when ``per_page=1``). If the header is absent the
-        result set fits in one page, so we return ``len(body)``.
+        result set fits in one page, so we return ``len(body)``. A
+        ``rel="next"`` link without ``rel="last"`` means more pages of an
+        unknown number, and the total is ``None``.
         ``author_name`` is the commit's git author name, stripped, or
         ``None`` when absent or blank.
         """
@@ -1803,8 +1833,15 @@ class RealGitHubProvider(GitHubProvider):
             name = author.get("name")
             if isinstance(name, str) and name.strip():
                 author_name = name.strip()
-        last_page = _parse_link_last_page(response.headers.get("Link", ""))
-        count = last_page if last_page > 0 else len(payload)
+        link_header = response.headers.get("Link", "")
+        last_page = _parse_link_last_page(link_header)
+        count: int | None
+        if last_page > 0:
+            count = last_page
+        elif 'rel="next"' in link_header:
+            count = None
+        else:
+            count = len(payload)
         return date if isinstance(date, str) else None, count, author_name
 
     def get_user(self, username: str) -> dict[str, Any]:

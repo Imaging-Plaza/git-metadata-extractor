@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import os
 import re
-from typing import TYPE_CHECKING, Any
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any, Callable
 
 from git_metadata_extractor.agents.rule_based._repo_signals import (
     detect_has_ci,
@@ -87,6 +90,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _BOOKENDS_TOP_N_DEFAULT = 50
+_BOOKENDS_WORKERS_DEFAULT = 4
+#: Pause before asking again for the lookups GitHub answered without a total.
+_BOOKENDS_RETRY_PAUSE_SECONDS = 1.0
 
 
 def _record_contributor_coverage(
@@ -133,6 +139,28 @@ def _resolve_bookends_top_n() -> int:
         return _BOOKENDS_TOP_N_DEFAULT
 
 
+def _resolve_bookends_workers() -> int:
+    """How many commit-bookend lookups run at once.
+
+    Each lookup is two GitHub requests, and one at a time they took a median
+    of 32 s per repository over 100 repositories (140 s for torvalds/linux),
+    all before any person work starts. The request count does not change.
+    `1` restores one lookup at a time.
+    """
+    raw = os.getenv("V2_CONTRIBUTOR_BOOKENDS_WORKERS")
+    if raw is None or raw.strip() == "":
+        return _BOOKENDS_WORKERS_DEFAULT
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        logger.warning(
+            "Invalid V2_CONTRIBUTOR_BOOKENDS_WORKERS=%r; falling back to %d",
+            raw,
+            _BOOKENDS_WORKERS_DEFAULT,
+        )
+        return _BOOKENDS_WORKERS_DEFAULT
+
+
 class RequiredProviderUnavailableError(RuntimeError):
     """Raised when a required provider call fails for the current extract mode."""
 
@@ -171,6 +199,62 @@ def _copy_bookends(contributor: dict[str, Any], bookends: dict[str, Any]) -> Non
         contributor["contributions"] = count
 
 
+def _lookup_bookends(
+    fetcher: Callable[[str, str], Any],
+    full_name: str,
+    logins: list[str],
+) -> list[Any]:
+    """One commit-bookend lookup per login, in order, a few at a time."""
+
+    def _lookup(login: str) -> Any:
+        try:
+            return fetcher(full_name, login)
+        except Exception:  # noqa: BLE001
+            return None
+
+    workers = min(_resolve_bookends_workers(), len(logins))
+    if workers <= 1:
+        return [_lookup(login) for login in logins]
+    # Each task gets its own copy of the request's ContextVars (request id,
+    # query log, cache refresh); the caller applies the results in order.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [
+            pool.submit(contextvars.copy_context().run, _lookup, login)
+            for login in logins
+        ]
+        return [future.result() for future in futures]
+
+
+def _uncounted(bookends: Any) -> bool:
+    """A lookup that found the latest commit but whose total GitHub left out."""
+    return (
+        isinstance(bookends, dict)
+        and bookends.get("count") is None
+        and bool(bookends.get("last_date"))
+    )
+
+
+def _ask_again_for_totals(
+    fetcher: Callable[[str, str], Any],
+    full_name: str,
+    logins: list[str],
+    results: list[Any],
+) -> None:
+    """Ask once more for the lookups GitHub answered without a total.
+
+    GitHub usually has the total a moment later. For a very large repository
+    it never does, and one more request each is the cost.
+    """
+    retry = [index for index, bookends in enumerate(results) if _uncounted(bookends)]
+    if not retry:
+        return
+    time.sleep(_BOOKENDS_RETRY_PAUSE_SECONDS)
+    again = _lookup_bookends(fetcher, full_name, [logins[i] for i in retry])
+    for index, bookends in zip(retry, again, strict=True):
+        if isinstance(bookends, dict) and not _uncounted(bookends):
+            results[index] = bookends
+
+
 def _enrich_contributors_with_commit_bookends(
     full_name: str,
     contributors: list[dict[str, Any]],
@@ -180,15 +264,19 @@ def _enrich_contributors_with_commit_bookends(
     `contributions` / `gitAuthorName` on each contributor in place.
 
     Uses ``GitHubProvider.get_commit_bookends`` (cached, two API calls
-    per contributor). Failures degrade silently — the contribution
-    agent simply sees `None` for those fields.
+    per contributor), `V2_CONTRIBUTOR_BOOKENDS_WORKERS` at a time (default
+    4). Failures degrade silently — the contribution
+    agent simply sees `None` for those fields. A lookup GitHub answered
+    without a commit total is asked again once, after the others; one
+    still without it keeps its latest date and name, and the returned
+    warning says how many first dates are unknown.
 
     Capped to the first N retrieved contributors (`V2_CONTRIBUTOR_BOOKENDS_TOP_N`,
     default 50) to keep jumbo repos within the GitHub auth quota. The
     contributors endpoint orders by commit count; a recent commit sample does
     not establish that ordering. Returns a warning
-    string when the cap dropped at least one contributor, otherwise
-    `None`.
+    string when the cap dropped at least one contributor or a total stayed
+    unknown, otherwise `None`.
     """
     if not contributors or providers.github is None:
         return None
@@ -200,29 +288,38 @@ def _enrich_contributors_with_commit_bookends(
     if top_n <= 0:
         return None
 
-    targets = contributors[:top_n]
-    for contributor in targets:
-        if not isinstance(contributor, dict):
-            continue
-        login = contributor.get("login")
-        if not isinstance(login, str) or not login:
-            continue
-        try:
-            bookends = fetcher(full_name, login)
-        except Exception:  # noqa: BLE001
-            continue
+    targets = [
+        (contributor, contributor["login"])
+        for contributor in contributors[:top_n]
+        if isinstance(contributor, dict)
+        and isinstance(contributor.get("login"), str)
+        and contributor["login"]
+    ]
+
+    logins = [login for _, login in targets]
+    results = _lookup_bookends(fetcher, full_name, logins)
+    _ask_again_for_totals(fetcher, full_name, logins, results)
+    for (contributor, _), bookends in zip(targets, results, strict=True):
         if isinstance(bookends, dict):
             _copy_bookends(contributor, bookends)
 
+    messages: list[str] = []
     skipped = max(0, len(contributors) - top_n)
     if skipped > 0:
-        return (
+        messages.append(
             f"Commit-bookend enrichment capped at first {top_n} retrieved contributors "
             f"for {full_name}; {skipped} other contributor(s) left without "
             "first/last/contributions dates "
-            "(adjust V2_CONTRIBUTOR_BOOKENDS_TOP_N to widen)."
+            "(adjust V2_CONTRIBUTOR_BOOKENDS_TOP_N to widen).",
         )
-    return None
+    uncounted = sum(1 for bookends in results if _uncounted(bookends))
+    if uncounted:
+        messages.append(
+            f"GitHub gave no commit total for {uncounted} of {len(targets)} "
+            f"contributor(s) of {full_name}; their first contribution dates "
+            "are unknown.",
+        )
+    return " ".join(messages) or None
 
 
 def _coerce_repositories(candidate: Any) -> list[str]:

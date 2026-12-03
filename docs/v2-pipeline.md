@@ -190,6 +190,8 @@ links, validator results and model usage; cache hits are labelled reuse.
 | `V2_CONCEPT_TAGGING_ENABLED` | `false` | `concept_tagging`; backend via `V2_CONCEPT_TAGGING_BACKEND` (`epfl_graph`, `wikipedia`, `llm`) |
 | `V2_EXPAND_OWNED_REPOS` | `false` | materialise owned repositories as full entities |
 | `V2_MAX_CONCURRENT_AGENTS` | `8` | per-stage fan-out concurrency |
+| `V2_CONTRIBUTOR_BOOKENDS_TOP_N` | `50` | contributors whose first and latest commit are looked up (two GitHub requests each) |
+| `V2_CONTRIBUTOR_BOOKENDS_WORKERS` | `4` | of those lookups, how many run at once; `1` runs them one at a time |
 | `V2_PIPELINE_CACHE_ENABLED` | `true` | whole-response cache |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `false` returns the v2-shaped graph |
 | `V2_SUBSTRATE_ENABLED` | `false` | `substrate_projection` and `substrate_write` |
