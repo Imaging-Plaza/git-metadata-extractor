@@ -425,6 +425,15 @@ pulse:ContributionShape
         sh:maxCount 1 ; 
         sh:name "Git Author" ;
         sh:description "The person who made these contributions."
+    ] ;
+    # Local compatibility extension: the v3 ContributionShape (canonical and
+    # raw) declares the commit author name, and the intermediate carries it.
+    sh:property [
+        sh:path pulse:gitAuthorName ;
+        sh:datatype xsd:string ;
+        sh:maxCount 1 ;
+        sh:name "Git Author Name" ;
+        sh:description "The author name as it literally appeared in the person's commits."
     ] .
 
 pulse:MembershipShape

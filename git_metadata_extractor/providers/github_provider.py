@@ -1685,6 +1685,10 @@ class RealGitHubProvider(GitHubProvider):
         When the repo has only one commit by this author, both calls
         return the same record (`first_date == last_date`, `count == 1`).
 
+        `author_name` is the git author name written in the most recent
+        of those commits, read from the first page; no extra call. The
+        email beside it is deliberately not kept.
+
         Failures (network, non-200, malformed response) collapse to
         `{first_date: None, last_date: None, count: 0}`. Result is
         cached per the standard `V2_PROVIDER_CACHE_TTL_DAYS` TTL — a
@@ -1694,7 +1698,7 @@ class RealGitHubProvider(GitHubProvider):
         """
 
         def _fetch() -> dict[str, Any]:
-            last_date, count = self._fetch_commit_page(
+            last_date, count, author_name = self._fetch_commit_page(
                 full_name, login, page=1,
             )
             if count <= 0 or last_date is None:
@@ -1704,14 +1708,16 @@ class RealGitHubProvider(GitHubProvider):
                     "first_date": last_date,
                     "last_date": last_date,
                     "count": 1,
+                    "author_name": author_name,
                 }
-            first_date, _ = self._fetch_commit_page(
+            first_date, _, _ = self._fetch_commit_page(
                 full_name, login, page=count,
             )
             return {
                 "first_date": first_date,
                 "last_date": last_date,
                 "count": count,
+                "author_name": author_name,
             }
 
         if self._cache is None:
@@ -1734,12 +1740,15 @@ class RealGitHubProvider(GitHubProvider):
         login: str,
         *,
         page: int,
-    ) -> tuple[str | None, int]:
-        """Return ``(commit_date_iso, total_count)`` for one page of size 1.
+    ) -> tuple[str | None, int, str | None]:
+        """Return ``(commit_date_iso, total_count, author_name)`` for one
+        page of size 1.
 
         ``total_count`` is parsed from the ``Link: rel="last"`` header
         (page index when ``per_page=1``). If the header is absent the
         result set fits in one page, so we return ``len(body)``.
+        ``author_name`` is the commit's git author name, stripped, or
+        ``None`` when absent or blank.
         """
         url = f"https://api.github.com/repos/{full_name}/commits"
         params = {"author": login, "per_page": "1", "page": str(page)}
@@ -1759,7 +1768,7 @@ class RealGitHubProvider(GitHubProvider):
                 login,
                 page,
             )
-            return None, 0
+            return None, 0, None
         if response.status_code != 200:
             logger.warning(
                 "github commit page returned %d for %s author=%s page=%d",
@@ -1768,7 +1777,7 @@ class RealGitHubProvider(GitHubProvider):
                 login,
                 page,
             )
-            return None, 0
+            return None, 0, None
         try:
             payload = response.json()
         except ValueError:
@@ -1777,18 +1786,22 @@ class RealGitHubProvider(GitHubProvider):
                 full_name,
                 login,
             )
-            return None, 0
+            return None, 0, None
         if not isinstance(payload, list) or not payload:
-            return None, 0
+            return None, 0, None
         commit = payload[0].get("commit") if isinstance(payload[0], dict) else None
         date: str | None = None
+        author_name: str | None = None
         if isinstance(commit, dict):
             committer = commit.get("committer") if isinstance(commit.get("committer"), dict) else {}
             author = commit.get("author") if isinstance(commit.get("author"), dict) else {}
             date = committer.get("date") or author.get("date")
+            name = author.get("name")
+            if isinstance(name, str) and name.strip():
+                author_name = name.strip()
         last_page = _parse_link_last_page(response.headers.get("Link", ""))
         count = last_page if last_page > 0 else len(payload)
-        return date if isinstance(date, str) else None, count
+        return date if isinstance(date, str) else None, count, author_name
 
     def get_user(self, username: str) -> dict[str, Any]:
         from git_metadata_extractor.providers import sources_service  # noqa: PLC0415

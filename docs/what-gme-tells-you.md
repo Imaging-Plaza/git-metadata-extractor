@@ -393,15 +393,17 @@ How much one person worked on one repository.
 | `pulse:contributionCount` | The number of commits (saved changes) GitHub counts for that person | 212 | Required |
 | `pulse:firstContributionDate` | Date of their first commit | | Optional |
 | `pulse:lastContributionDate` | Date of their latest commit | | Optional |
-| `pulse:gitAuthorName` | The name written in the commits themselves | | *Not filled yet* |
-| `pulse:gitAuthorEmail` | The email address written in the commits themselves | | *Not filled yet* |
+| `pulse:gitAuthorName` | The name written in the person's latest commit, which can differ from their GitHub profile name | | Optional |
+| `pulse:gitAuthorEmail` | The email address written in the commits themselves | | *Not filled: GME does not collect it* |
 
 The count is GitHub's running total at the time of the extraction, so asking
 again a week later can give a higher number. For the dates, GME asks GitHub
-for each person's first and latest commit in the repository. It does so for the
+for each person's first and latest commit in the repository, and the commit
+author name comes from the latest of those commits. It does so for the
 first 50 contributors GitHub lists; people beyond them get a count but no
-dates, and so does everyone when GitHub cannot answer for a very large
-repository.
+dates or commit name, and so does everyone when GitHub cannot answer for a
+very large repository. The email address in commits is personal contact
+information, so GME leaves it out even though the ontology has a place for it.
 
 ### Scholarly article (`schema:ScholarlyArticle`)
 

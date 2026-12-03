@@ -1159,6 +1159,9 @@ produce canonical SHACL warnings because the ontology still requires an author.
   or infer software authors from paper authors. Reuse exact, unambiguous ORCID
   identities; document-derived names and identifiers belong to the GitHub
   source graph. Unsupported author identities remain warnings.
+- `pulse:gitAuthorName` is the author name of the person's latest commit, read
+  from the commit-bookend page already fetched, never from a model.
+  `pulse:gitAuthorEmail` is deliberately not collected.
 - Public Infoscience searches intentionally omit the configured bearer token;
   only explicit authenticated requests send it. A configured/valid token does
   not imply search permission. Explicit AWS WAF CAPTCHA/challenge responses

@@ -1,6 +1,6 @@
 schema_version: 1
 name: agent.contribution
-version: '1'
+version: '2'
 source_contract: prepared.agent.contribution
 target_contract: agent.contribution
 fields:
@@ -14,4 +14,5 @@ fields:
   pulse:contributionCount: {sources: [contributionCount], empty: preserve, missing: 'null'}
   pulse:firstContributionDate: {sources: [firstContributionDate], empty: preserve, missing: 'null'}
   pulse:lastContributionDate: {sources: [lastContributionDate], empty: preserve, missing: 'null'}
+  pulse:gitAuthorName: {sources: [gitAuthorName]}
   schema:author: {sources: [author], empty: preserve, missing: 'null'}

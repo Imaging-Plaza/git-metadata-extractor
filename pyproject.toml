@@ -137,6 +137,10 @@ runtime-evaluated-base-classes = ["git_metadata_extractor.models.DataModel", "gi
 #          a name imported only under TYPE_CHECKING raises NameError on model
 #          construction. The enumerations are load-bearing, not just hints.
 "git_metadata_extractor/schema/generated/*.py" = ["N815", "COM812", "TC001", "TC003"]
+# Generated from the agent and strict JSON Schemas by
+# scripts/v2/generate_v2_models.py. N815 for the same reason: field names mirror
+# the schemas' property names, so every new schema field added one.
+"git_metadata_extractor/schema/models/*.py" = ["N815"]
 
 [tool.pytest.ini_options]
 markers = [

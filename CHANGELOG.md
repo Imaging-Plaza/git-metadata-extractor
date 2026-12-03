@@ -19,6 +19,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **A canonical Person lists the articles they wrote**
   (`pulse:hasAuthoredArticle`), stated from each article's `schema:author`,
   whose declared inverse it is. The raw layer is unchanged.
+- **A contribution carries the name its commits are signed with**
+  (`pulse:gitAuthorName`), from the person's latest commit to the repository.
+  GME already fetched that commit for the contribution dates, so this costs no
+  extra request, and it covers the same first 50 contributors. The name in a
+  commit can differ from the GitHub profile name, which is what makes it worth
+  keeping. The email beside it is personal contact information and is not
+  collected. Agent and strict contribution schemas gain the optional field;
+  `agent.contribution` mapping version 2.
 
 ### Changed
 
@@ -30,6 +38,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **LLM contributions use GitHub's count and dates again.** The LLM
+  contribution agent replaces the model's count and dates with the person's
+  GitHub contributor record, but it compared the bare login in that record with
+  `pulse:githubUsername`, which holds the profile URL since 3.0.0. Nothing
+  matched, so in `agent_runtime=llm` the model's own numbers were kept. The
+  login is now parsed from the URL, as the rule-based agent already did.
 - **An organization is never a unit of itself.** Infoscience units such as
   "SDSC - Administration" came out as their own `org:unitOf` when the parent's
   acronym resolved to the unit. Reconciliation drops such a link, and

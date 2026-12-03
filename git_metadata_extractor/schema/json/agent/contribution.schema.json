@@ -54,6 +54,10 @@
       "type": ["string", "null"],
       "description": "Last contribution datetime. OPTIONAL per SHACL. Format: ISO 8601 datetime (YYYY-MM-DDTHH:MM:SSZ). Example: '2025-01-20T14:45:00Z'"
     },
+    "pulse:gitAuthorName": {
+      "type": ["string", "null"],
+      "description": "The git author name as written in this person's most recent commit to the repository. OPTIONAL per SHACL. Set from GitHub's commit list, never by the model."
+    },
     "schema:author": {
       "type": "string",
       "description": "Reference to PersonShape ID (hierarchical). REQUIRED per SHACL. Example: '0000-0001-2345-6789'"

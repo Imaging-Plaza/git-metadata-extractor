@@ -152,13 +152,32 @@ def _first_non_empty_string(*candidates: Any) -> str | None:
     return None
 
 
+#: Bookend lookup key -> contributor field, for the string-valued facts.
+_BOOKEND_FIELDS = (
+    ("first_date", "firstContributionDate"),
+    ("last_date", "lastContributionDate"),
+    ("author_name", "gitAuthorName"),
+)
+
+
+def _copy_bookends(contributor: dict[str, Any], bookends: dict[str, Any]) -> None:
+    """Fill the contributor's empty fields from one commit-bookend lookup."""
+    for key, field in _BOOKEND_FIELDS:
+        value = bookends.get(key)
+        if isinstance(value, str) and value and not contributor.get(field):
+            contributor[field] = value
+    count = bookends.get("count")
+    if isinstance(count, int) and count > 0 and not contributor.get("contributions"):
+        contributor["contributions"] = count
+
+
 def _enrich_contributors_with_commit_bookends(
     full_name: str,
     contributors: list[dict[str, Any]],
     providers: ProviderSet,
 ) -> str | None:
     """Populate `firstContributionDate` / `lastContributionDate` /
-    `contributions` on each contributor in place.
+    `contributions` / `gitAuthorName` on each contributor in place.
 
     Uses ``GitHubProvider.get_commit_bookends`` (cached, two API calls
     per contributor). Failures degrade silently — the contribution
@@ -192,17 +211,8 @@ def _enrich_contributors_with_commit_bookends(
             bookends = fetcher(full_name, login)
         except Exception:  # noqa: BLE001
             continue
-        if not isinstance(bookends, dict):
-            continue
-        first_date = bookends.get("first_date")
-        last_date = bookends.get("last_date")
-        count = bookends.get("count")
-        if isinstance(first_date, str) and not contributor.get("firstContributionDate"):
-            contributor["firstContributionDate"] = first_date
-        if isinstance(last_date, str) and not contributor.get("lastContributionDate"):
-            contributor["lastContributionDate"] = last_date
-        if isinstance(count, int) and count > 0 and not contributor.get("contributions"):
-            contributor["contributions"] = count
+        if isinstance(bookends, dict):
+            _copy_bookends(contributor, bookends)
 
     skipped = max(0, len(contributors) - top_n)
     if skipped > 0:
