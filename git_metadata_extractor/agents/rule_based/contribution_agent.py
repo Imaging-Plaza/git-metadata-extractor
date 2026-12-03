@@ -139,6 +139,7 @@ def _extract_contributor_signals(repository: dict[str, Any]) -> list[dict[str, A
                         "count": None,
                         "first_date": None,
                         "last_date": None,
+                        "author_name": None,
                     },
                 )
             continue
@@ -172,6 +173,7 @@ def _extract_contributor_signals(repository: dict[str, Any]) -> list[dict[str, A
                     or contributor.get("pulse:lastContributionDate")
                     or contributor.get("last_contribution_date"),
                 ),
+                "author_name": _as_string(contributor.get("gitAuthorName")),
             },
         )
     return signals
@@ -201,6 +203,7 @@ def _build_contribution_payload(  # noqa: PLR0913
     contribution_count: int,
     first_contribution_date: str | None,
     last_contribution_date: str | None,
+    git_author_name: str | None = None,
 ) -> dict[str, Any]:
     return map_fields(
         "agent.contribution",
@@ -212,6 +215,7 @@ def _build_contribution_payload(  # noqa: PLR0913
             "contributionCount": contribution_count,
             "firstContributionDate": first_contribution_date,
             "lastContributionDate": last_contribution_date,
+            "gitAuthorName": git_author_name,
             "author": person_id,
         },
     )
@@ -319,8 +323,11 @@ class ContributionAgentV2:
                         "count": 0,
                         "first_date": None,
                         "last_date": None,
+                        "author_name": None,
                     },
                 )
+                if existing["author_name"] is None:
+                    existing["author_name"] = _as_string(signal.get("author_name"))
                 if isinstance(signal.get("count"), int):
                     existing["count"] = max(int(existing["count"]), int(signal["count"]))
                 existing["first_date"] = _earliest_date(
@@ -367,6 +374,7 @@ class ContributionAgentV2:
                 contribution_count=contribution_count,
                 first_contribution_date=first_date,
                 last_contribution_date=last_date,
+                git_author_name=_as_string(contribution_data.get("author_name")),
             )
             raw_payload = deepcopy(payload)
             validated_payload, validation_warnings = validate_permissive(

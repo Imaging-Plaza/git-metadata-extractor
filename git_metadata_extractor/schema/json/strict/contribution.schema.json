@@ -57,6 +57,11 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
       "description": "Last contribution datetime in ISO 8601 format. Optional per SHACL."
     },
+    "pulse:gitAuthorName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The git author name as written in the person's most recent commit. Optional per SHACL."
+    },
     "schema:author": {
       "type": "string",
       "description": "Reference to PersonShape ID (hierarchical)"

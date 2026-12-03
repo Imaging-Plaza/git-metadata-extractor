@@ -2,7 +2,7 @@
 #   filename:  bundle.schema.json
 # source-schema-sha256:
 # - article.schema.json: ac7f30cdbecc497dbe4834ac22a660309b391cd282d3b9d599c15112c303974d
-# - contribution.schema.json: 39db27096c58d615240bb69152a84eba68ac503fd9f2000d16ee045305f2ef38
+# - contribution.schema.json: 2d037e1f9ac1761355831af41c4f364c99623f6978b88d6a64020451a2074e44
 # - membership.schema.json: c3c9b9e8743bb3e4f199b998cffc9ddf481ce787a7de8f45db6317217581c20d
 # - organization.schema.json: 1ff36af461ea9e065b851b044b95bb522421f204c7d2c6ab7a165eb8b582a40f
 # - person.schema.json: b20e03341139eddf76d146f6f989349bac7f790ba015656b5b8376ff6f26ee2e
@@ -625,6 +625,12 @@ class ContributionModel(BaseModel):
         alias="pulse:lastContributionDate",
         description="Last contribution datetime in ISO 8601 format. Optional per SHACL.",
         pattern="^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+    )
+    pulse_gitAuthorName: str | None = Field(
+        None,
+        alias="pulse:gitAuthorName",
+        description="The git author name as written in the person's most recent commit. Optional per SHACL.",
+        min_length=1,
     )
     schema_author: str = Field(
         ...,

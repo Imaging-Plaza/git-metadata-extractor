@@ -6,10 +6,6 @@ import logging
 from copy import deepcopy
 from typing import Any
 
-from git_metadata_extractor.agents.tool_catalog import ToolContext, resolve_tools
-
-logger = logging.getLogger(__name__)
-
 from pydantic import ValidationError
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
@@ -19,10 +15,14 @@ from git_metadata_extractor.agents.llm.prompt_context import (
 )
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
 from git_metadata_extractor.agents.models import AgentResult, ProviderSet, generate_uuid
+from git_metadata_extractor.agents.tool_catalog import ToolContext, resolve_tools
+from git_metadata_extractor.canonicalization.github import parse_github_user_iri
 from git_metadata_extractor.observation.query_log import stamp_current_agent
 from git_metadata_extractor.providers.cache import ProviderCache
 from git_metadata_extractor.schema.models.agent import AgentContributionShape
 from git_metadata_extractor.schema.models.strict import ContributionModel
+
+logger = logging.getLogger(__name__)
 
 MAX_CONTEXT_ENTITIES = 30
 
@@ -78,13 +78,20 @@ def _person_github_login(person: Any) -> str | None:
     """Best-effort GitHub login for a person entity.
 
     Prefers the explicit `pulse:githubUsername`; falls back to parsing
-    `id` when shaped like `https://github.com/{login}`.
+    `id` when shaped like `https://github.com/{login}`. Returns the bare
+    login: `pulse:githubUsername` holds the profile URL since 3.0.0, and the
+    contributor records it is compared with carry bare logins.
     """
     if not isinstance(person, dict):
         return None
     handle = person.get("pulse:githubUsername")
     if isinstance(handle, str) and handle.strip():
-        return handle.strip()
+        candidate = handle.strip()
+        if not candidate.startswith(("http://", "https://")):
+            return candidate
+        bare = parse_github_user_iri(candidate)
+        if bare:
+            return bare
     identifier = person.get("id")
     if isinstance(identifier, str) and identifier.startswith("https://github.com/"):
         candidate = identifier.removeprefix("https://github.com/").strip("/")
@@ -297,7 +304,13 @@ class LLMContributionAgentV2:
         contributor_record = _find_target_contributor_record(
             target_person, target_repository,
         )
+        # The commit author name is copied from GitHub's commit list or left
+        # out; a name the model wrote is never kept.
+        payload.pop("pulse:gitAuthorName", None)
         if contributor_record is not None:
+            author_name = contributor_record.get("gitAuthorName")
+            if isinstance(author_name, str) and author_name.strip():
+                payload["pulse:gitAuthorName"] = author_name.strip()
             count = contributor_record.get("contributions")
             if isinstance(count, int) and count > 0:
                 payload["pulse:contributionCount"] = count

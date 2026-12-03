@@ -47,6 +47,8 @@ RepositoryClassifierStage = Callable[
 MIN_REPOSITORY_SEGMENTS = 2
 DATE_ONLY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 STRICT_TIMESTAMP_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+# One SPDX license identifier (`MIT`, `LGPL-2.1-or-later`), not an expression.
+SPDX_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+-]*")
 
 
 # Case-insensitive lookups against the repo-root aux file list. Keys are
@@ -186,9 +188,34 @@ def _ensure_repo_handle(context: dict[str, Any]) -> str:
 def _normalize_license_url(spdx_id: Any) -> str | None:
     if not isinstance(spdx_id, str):
         return None
-    if not spdx_id or spdx_id.upper() == "NOASSERTION":
+    candidate = spdx_id.strip()
+    if not SPDX_ID_PATTERN.fullmatch(candidate) or candidate.upper() in {
+        "NOASSERTION",
+        "NONE",
+        "OTHER",
+    }:
         return None
-    return f"https://spdx.org/licenses/{spdx_id}.html"
+    return f"https://spdx.org/licenses/{candidate}.html"
+
+
+def _select_license_url(
+    license_block: Any,
+    citation_cff: dict[str, Any] | None,
+) -> str | None:
+    """The repository's license, from the most exact evidence available.
+
+    GitHub's identifier comes first: it matches the license file exactly or
+    answers `NOASSERTION`. Next the identifier the maintainers declare in
+    CITATION.cff, then GIMIE's closest match of the license file text, which
+    can miss a version qualifier ("-only" for "-or-later").
+    """
+    block = license_block if isinstance(license_block, dict) else {}
+    declared = citation_cff.get("license") if isinstance(citation_cff, dict) else None
+    return (
+        _normalize_license_url(block.get("spdx_id"))
+        or _normalize_license_url(declared)
+        or _normalize_license_url(block.get("detected_spdx_id"))
+    )
 
 
 def _normalize_created_at(value: Any) -> str | None:
@@ -417,11 +444,13 @@ class RepositoryAgentV2:
         github_repo_url = github_repo_iri(full_name)
         owner_handle = repository.get("owner", {}).get("login")
         owner_url = github_user_iri(owner_handle) if owner_handle else None
+        citation_cff = _resolve_citation_cff_payload(compiled_context.get("aux_files"))
 
         return {
             **map_fields("github.repository", repository),
             **_resolve_aux_file_urls(
-                compiled_context.get("aux_files"), full_name=full_name,
+                compiled_context.get("aux_files"),
+                full_name=full_name,
             ),
             **{
                 f"_{k}": v
@@ -497,8 +526,9 @@ class RepositoryAgentV2:
                     "githubRepositoryHandle": github_repo_url,
                     "author": author_ids,
                     "dateCreated": _normalize_created_at(repository.get("created_at")),
-                    "license": _normalize_license_url(
-                        repository.get("license", {}).get("spdx_id"),
+                    "license": _select_license_url(
+                        repository.get("license"),
+                        citation_cff,
                     ),
                     "citation": f"https://doi.org/{doi_value}" if doi_value else None,
                     "project_citations": compiled_context.get("project_citations"),
@@ -508,9 +538,7 @@ class RepositoryAgentV2:
                     "publiccode": _resolve_publiccode_payload(
                         compiled_context.get("aux_files"),
                     ),
-                    "citation_cff": _resolve_citation_cff_payload(
-                        compiled_context.get("aux_files"),
-                    ),
+                    "citation_cff": citation_cff,
                     "releases": repository.get("releases") or None,
                     "latest_version": (repository.get("releases") or [{}])[0].get(
                         "tag_name",
@@ -573,7 +601,8 @@ class RepositoryAgentV2:
                     "has_ci": repository.get("has_ci"),
                     "test_coverage": parse_test_coverage(readme_content),
                     "docker_hub_url": parse_docker_hub_url(
-                        readme_content, compiled_context.get("aux_files"),
+                        readme_content,
+                        compiled_context.get("aux_files"),
                     ),
                 },
             ),

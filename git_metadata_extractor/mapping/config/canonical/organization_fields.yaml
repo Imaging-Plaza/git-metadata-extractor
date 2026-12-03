@@ -1,0 +1,19 @@
+schema_version: 1
+name: canonical.organization_fields
+version: '1'
+source_contract: extractor.v2.entity
+target_contract: canonical.organization
+fields:
+  # v3 renamed the v2 pulse:OrganizationType (capital O) and made it a set.
+  pulse:organizationType:
+    sources: ['pulse:OrganizationType']
+    transform: enum
+    values:
+      pulse:university: [pulse:University]
+      pulse:researchinstitution: [pulse:ResearchInstitution]
+      pulse:governmentagency: [pulse:GovernmentAgency]
+      pulse:softwareproject: [pulse:SoftwareProject]
+      pulse:privatecompany: [pulse:PrivateCompany]
+      pulse:nonprofitorganization: [pulse:NonProfitOrganization]
+      pulse:communityspace: [pulse:CommunitySpace]
+      pulse:otherorganizationtype: [pulse:OtherOrganizationType]
