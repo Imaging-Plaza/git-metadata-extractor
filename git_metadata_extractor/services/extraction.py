@@ -113,7 +113,7 @@ async def execute_extraction(  # noqa: PLR0913 - explicit dependencies
         token = query_log_var.set(None)
         try:
             with sources_scope(providers.sources):
-                if source_mode == "snapshot":
+                if source_mode == "snapshot" or getattr(providers.sources, "snapshot_providers", None):
                     await providers.sources.prepare_snapshots()
                 try:
                     result = await _execute(

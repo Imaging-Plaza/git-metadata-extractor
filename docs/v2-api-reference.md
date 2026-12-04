@@ -198,6 +198,7 @@ concurrency, canonical output, substrate validation) are in
 | `V2_RATE_LIMIT_PER_MINUTE` | unset (off) | See [Rate limiting](#rate-limiting) |
 | `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | Runtime when a request omits `agent_runtime` |
 | `V2_SOURCE_MODE` | `direct` | Source mode when a request omits `source_mode` |
+| `V2_INFOSCIENCE_SOURCE_MODE` | `direct` | `snapshot` reads Infoscience alone from its snapshot in direct mode; see [snapshot sources](snapshot-sources.md#read-only-infoscience-from-its-snapshot) |
 | `V2_USE_MOCK_PROVIDERS` | `true` | Mock GitHub/ORCID/Infoscience/ROR providers; set `false` for live data |
 | `V2_ALLOW_REQUEST_MODEL_OVERRIDE` | unset (off) | Honour `model_override` in `POST` bodies |
 | `V2_SUBSTRATE_ENABLED` | `false` | Return the raw layer as `substrate` |
