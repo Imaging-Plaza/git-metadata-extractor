@@ -54,9 +54,9 @@ from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
 )
 from git_metadata_extractor.pipeline.stages.source_attribution import split_by_source
 from git_metadata_extractor.providers.sources_service import (
-    current_source_mode,
     current_source_snapshots,
     current_sources_version,
+    snapshot_sourced,
 )
 from git_metadata_extractor.validation.metadata import strip_internal_metadata
 
@@ -130,8 +130,8 @@ def source_snapshot_iri(platform: str, version: str) -> str:
 
 def source_snapshot(platform: str) -> dict[str, Any] | None:
     """The `pulse:SourceSnapshot` an output `prov:used`, when there is one."""
-    if current_source_mode() == "snapshot":
-        slug = platform.removeprefix("pulse:").lower()
+    slug = platform.removeprefix("pulse:").lower()
+    if snapshot_sourced(slug):
         candidates = [item for item in current_source_snapshots() if item.source == slug]
         snapshot = candidates[0] if len(candidates) == 1 else None
         if platform not in _INDEX_BACKED or snapshot is None:

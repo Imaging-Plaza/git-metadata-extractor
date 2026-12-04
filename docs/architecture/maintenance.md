@@ -140,7 +140,7 @@ The extraction service reads index state managed by the separate
 [open-pulse-sources](https://github.com/sdsc-ordes/open-pulse-sources) service.
 Search, record hydration, lineage and source lookups all use authenticated HTTP.
 The extractor installs no sources library and opens no index stores. It pairs with
-sources `0.3.0`; `0.1.2` does not provide these operations.
+sources `0.4.0`; `0.1.2` does not provide these operations.
 
 Qdrant supports vector similarity search. DuckDB stores provide indexed records
 that can be fetched for their actual fields. Embeddings help find candidates;

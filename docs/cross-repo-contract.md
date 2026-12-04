@@ -19,7 +19,7 @@ ignored by this Git repository and excluded from the extractor image's build
 context. Work there is committed separately; never stage it as a nested Git
 repository or copy its implementation back into the extractor.
 
-GME 4.2.0 and 4.1.0 pair with sources `0.3.0` (4.0.x paired with `0.2.0`), developed on
+GME 4.3.0 pairs with sources `0.4.0` (4.2.0 and 4.1.0 paired with `0.3.0`, 4.0.x with `0.2.0`), developed on
 the sources `feat/2026-11-refactor` branch. The exact tested revision is recorded in the
 lock. Sources `0.1.2` does not provide the retrieval and auxiliary routes and
 must not be substituted for it.
@@ -62,6 +62,7 @@ writers; it does not make multi-process DuckDB writes safe.
 | `SOURCES_API_TOKEN` | Bearer credential matching the sources service's `API_TOKEN` |
 | `SOURCES_API_TIMEOUT_SECONDS` | HTTP timeout, default 30 seconds, maximum 300 |
 | `V2_SOURCE_MODE` | Default `direct`; `snapshot` selects strict read-only Rete retrieval through sources |
+| `V2_INFOSCIENCE_SOURCE_MODE` | Default `direct`; `snapshot` reads only Infoscience through sources' snapshot API in direct mode |
 
 Compose uses `SOURCES_API_TOKEN`, falling back to `API_TOKEN` if no separate
 credential is supplied. Source-specific tokens, Qdrant URLs, index paths and

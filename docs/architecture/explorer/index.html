@@ -77,8 +77,8 @@ window.MODEL = {
       desc: 'Sidecar wrapping the gimie library: GET /gimie/ttl/{path} returns a repository description as Turtle, which gme-api converts to JSON-LD.',
       notes: ['Errors come back as HTTP 200 with the exception text in output.', 'Without GIMIE_API_URL, gme-api runs gimie in-process.'] },
     { id: 'sources', parent: 'gme', type: 'container', name: 'gme-sources', icon: 'si:fastapi', tag: 'CONTAINER · FASTAPI',
-      sub: 'retrieval · indices · snapshots', tech: ['Python', 'FastAPI', 'open-pulse-sources 0.3.0'],
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/service/app.py#L56',
+      sub: 'retrieval · indices · snapshots', tech: ['Python', 'FastAPI', 'open-pulse-sources 0.4.0'],
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/service/app.py#L56',
       desc: 'The open-pulse-sources service, an independent repository deployed in the same stack. Sole owner of index configuration, ingestion, embedding and storage; gme-api reaches it only over authenticated HTTP.',
       notes: ['Port 8080, one worker (single index writer).', 'Tested revision pinned in config/services/sources.lock.json.', 'Missing or unreachable sources never falls back to an in-process index.'] },
     { id: 'indices', parent: 'gme', type: 'store', name: 'Source indices', icon: 'si:qdrant', tag: 'DATA STORE · QDRANT · DUCKDB',
@@ -194,7 +194,7 @@ window.MODEL = {
       path: 'git_metadata_extractor/pipeline/orchestrator.py', line: 342,
       desc: 'Runs each plan stage in order and returns a PipelineResult with agent results, gathered context, warnings and errors. In the llm runtime a root-stage failure aborts the extraction.' },
     { id: 'gather-context', parent: 'orchestrator', type: 'code', name: 'gather_context()', tag: 'PLAN STAGE · context_gather', sub: 'README · metadata · GIMIE',
-      path: 'git_metadata_extractor/pipeline/stages/context_gather.py', line: 616,
+      path: 'git_metadata_extractor/pipeline/stages/context_gather.py', line: 723,
       desc: 'Collects the repository or account context every agent reads. In the llm runtime the orchestrator then runs context_summary_agent (fail-open).' },
     { id: 'execute-stage', parent: 'orchestrator', type: 'code', name: '_execute_stage()', tag: 'ASYNC METHOD', sub: 'semaphore · retry · gather',
       path: 'git_metadata_extractor/pipeline/orchestrator.py', line: 649,
@@ -246,7 +246,7 @@ window.MODEL = {
       path: 'git_metadata_extractor/pipeline/stages/jsonld_build.py', line: 244,
       desc: 'Builds the v2-shaped graph and keeps a private normalized projection_input for the raw mappings; strips redundant pulse:ror on ROR-identified organizations.' },
     { id: 'canonical-proj', parent: 'stage-impl', type: 'code', name: 'project_canonical()', tag: 'stages/canonical_projection.py', sub: 'v3 canonical shapes',
-      path: 'git_metadata_extractor/pipeline/stages/canonical_projection.py', line: 435,
+      path: 'git_metadata_extractor/pipeline/stages/canonical_projection.py', line: 461,
       desc: 'Projects the intermediate into the v3 canonical shapes (platform profiles, bare identifiers, deposits) and swaps in the generated @context. V2_CANONICAL_OUTPUT_ENABLED, default true.' },
     { id: 'substrate-proj', parent: 'stage-impl', type: 'code', name: 'build_substrate()', tag: 'stages/substrate.py', sub: 'raw slices per platform',
       path: 'git_metadata_extractor/pipeline/stages/substrate.py', line: 238, dashed: true,
@@ -291,7 +291,7 @@ window.MODEL = {
       path: 'git_metadata_extractor/providers/_remote_retrieval.py', line: 17,
       desc: 'Base of the *_rag.py adapters (ORCID, ROR, Infoscience, OpenAlex, Zenodo, EPFL Graph, …). Each can be switched off with V2_<NAME>_RAG_ENABLED.' },
     { id: 'sources-client', parent: 'providers', at: [2, 0], type: 'code', name: 'SourcesClient', tag: 'CLASS · sources_service.py', sub: 'bearer HTTP to sources',
-      path: 'git_metadata_extractor/providers/sources_service.py', line: 194,
+      path: 'git_metadata_extractor/providers/sources_service.py', line: 219,
       desc: 'httpx client for sources (SOURCES_API_URL, SOURCES_API_TOKEN): retrieve, operation, search, manifest, and the snapshot endpoints when source_mode is snapshot. Redirects are not followed.' },
 
     // contracts code
@@ -321,23 +321,23 @@ window.MODEL = {
 
     // sources components (paths in open-pulse-sources at the locked revision)
     { id: 'src-retrieval', parent: 'sources', type: 'component', name: 'Retrieval API', tag: 'POST /v2/retrieval/*', sub: 'search · hydrate · lineage',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/service/retrieval.py#L32',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/service/retrieval.py#L32',
       desc: 'Bounded per-provider search, hydration (fetch_chunks, fetch_records) and lineage, plus federated search. Providers are loaded lazily with their RCP embed and rerank clients.' },
     { id: 'src-extractor', parent: 'sources', type: 'component', name: 'Extractor operations', tag: 'POST /v2/extractor/*', sub: 'lookups · concepts · ingest',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/service/extractor.py#L24',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/service/extractor.py#L24',
       desc: 'Bounded source facts for the extractor: category ancestors, Infoscience acronyms, Zenodo communities, EPFL Graph concepts and related items, and ensure-indexed (202) for GitHub repos, users and orgs.' },
     { id: 'src-indices', parent: 'sources', type: 'component', name: 'Index management', tag: '/v2/indices/*', sub: 'ingest jobs · compact · reset',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/service/api.py#L149',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/service/api.py#L149',
       desc: 'Per-index ingest and search, freshness, compact, stats and reset, with jobs tracked in a SQLite job store.' },
     { id: 'src-pipelines', parent: 'sources', type: 'component', name: 'Index pipelines', tag: 'index/<name>/', sub: 'fetch → DuckDB → embed → Qdrant',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/tree/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/index',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/tree/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/index',
       desc: 'One pipeline per index (about 30): upstream client, DuckDB storage, chunking and embedding, Qdrant collection; read-only .ro.duckdb copies are published for readers.' },
     { id: 'src-snapshots', parent: 'sources', type: 'component', name: 'Snapshot queries', tag: '/v2/snapshots · scholar', sub: 'SPARQL over .rete files',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/service/snapshots.py#L32',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/service/snapshots.py#L32',
       desc: 'Snapshot mode: SPARQL templates over local read-only .rete files (ROR, ORCID, Infoscience), and the scholar catalog (/v2/scholar-snapshots) doing remote range reads, each in a rete subprocess.',
       notes: ['Snapshot mode is strict: never a silent fallback to live scholarly APIs.'] },
     { id: 'src-mcp', parent: 'sources', type: 'component', name: 'MCP server', tag: 'MCP · /mcp/', sub: 'read-only tool catalog',
-      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/f800b8b232422b14af56c025615b82e3c6a98fea/open_pulse_sources/mcp_server/server.py#L80',
+      url: 'https://github.com/sdsc-ordes/open-pulse-sources/blob/57dc161db63e82dd9f26017fc846e9001a741eff/open_pulse_sources/mcp_server/server.py#L80',
       desc: 'Stateless read-only MCP on the same port and bearer token. GME itself keeps using HTTP adapters; MCP is for external agent clients.' },
 
     // unify-cli components
@@ -2407,7 +2407,7 @@ window.MODEL = {
           "type": "string",
           "required": true,
           "desc": "Reference to PersonShape ID (hierarchical)",
-          "line": 60
+          "line": 65
         }
       ],
       "code": "strict-schemas"

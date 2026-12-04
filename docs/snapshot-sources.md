@@ -49,6 +49,41 @@ disabled. LLM/hybrid reasoning remains available, but snapshot mode does not
 turn model-generated claims into verified database facts. Link verification is
 skipped without pruning links that could not be checked.
 
+## Read only Infoscience from its snapshot
+
+`V2_INFOSCIENCE_SOURCE_MODE=snapshot` keeps an extraction in direct mode, with
+live ROR and ORCID, web search and link checks, but reads Infoscience from its
+snapshot. Use it when the live Infoscience API throttles. On 2026-12-02, over
+100 repositories, 1,011 of 2,173 live person searches and 2,054 of 2,368
+organizational-unit searches failed. The 2026-07-18 snapshot answered all 213
+person searches replayed against it, with a median of 0.8 s each.
+
+- **Strict for Infoscience.** As in snapshot mode, nothing falls back to the
+  live API: an unavailable snapshot or an answer without a dataset identity
+  becomes a warning and keeps the run out of the pipeline cache. Without
+  `SOURCES_API_URL`, building the providers fails.
+- **Sources needs the file.** Mount the Infoscience `.rete` (1.42 GB for the
+  2026-07-18 export) with the overlay below and keep its `infoscience` entry
+  in the registry. Sources answers these lookups from local files only.
+- **The data is as old as the export.** People and publications added since
+  the export date are missing until the file is rebuilt.
+- **Name order.** The snapshot matches the whole query inside the stored
+  title, and Infoscience stores 22,653 of its 22,662 people as "Last, First".
+  The adapter therefore searches a person both as given and as "Last, First",
+  and merges the answers. Of the 63 people live search found over the 100
+  repositories, the name as given finds 24 and both orders find 54. A name
+  stored with its particle first, such as "van Beethoven, Ludwig", is still
+  found only through the name as given.
+- **Reporting.** Responses keep `source_mode: direct`. The run report's
+  `source_snapshots` lists the Infoscience snapshot, and the substrate's
+  Infoscience output cites it as its `pulse:SourceSnapshot`. Pipeline cache
+  keys include the snapshot manifest fingerprint, and LLM verdict caching is
+  off, as in snapshot mode.
+
+The setting applies to the whole process, not per request. In snapshot mode
+every scholarly source already comes from snapshots, so the setting has no
+effect there.
+
 ## Configure sources in Docker
 
 Build the paired sources checkout from `config/services/sources.lock.json`.
