@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.3.0] — 2026-12-04
+
+Infoscience can now be read from its snapshot while GitHub, ROR and ORCID
+stay live: set `V2_INFOSCIENCE_SOURCE_MODE=snapshot` with the Infoscience
+`.rete` mounted in sources. Over 100 repositories, the live API failed about
+half of its person searches. The snapshot is searched under both name orders,
+which raises the people it finds from 24 to 54 of 63. This release pairs with
+open-pulse-sources `0.4.0`: deployments set `SOURCES_IMAGE` to it, and an
+empty EPFL Graph index, which gives every repository no discipline, can now
+be filled with its `ingest-rete` command. A direct-mode extraction without
+the new setting behaves as in 4.2.0.
+
 ### Added
 
 - **Paired with open-pulse-sources 0.4.0.** `config/services/sources.lock.json`
