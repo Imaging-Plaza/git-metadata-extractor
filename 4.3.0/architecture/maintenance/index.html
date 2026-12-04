@@ -1,0 +1,1189 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://imaging-plaza.github.io/git-metadata-extractor/docs/4.3.0/architecture/maintenance/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Mapping and ontology maintenance - Git Metadata Extractor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#mapping-and-ontology-maintenance" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Git Metadata Extractor Documentation" class="md-header__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Git Metadata Extractor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Mapping and ontology maintenance
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Git Metadata Extractor Documentation" class="md-nav__button md-logo" aria-label="Git Metadata Extractor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Git Metadata Extractor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Imaging-Plaza/git-metadata-extractor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Imaging-Plaza/git-metadata-extractor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use the API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use the API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../what-gme-tells-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What GME tells you: an example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../v2-api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration-v3-to-v4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration 3.x to 4.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive explorer (C4)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ontology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ontology (interactive)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../v2-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extraction pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cross-repo-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../publishing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docs publishing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../more/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    More
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-contracts-are-separate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The contracts are separate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-a-mapping-change-belongs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a mapping change belongs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-mapping-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A mapping recipe
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#updating-the-ontology-or-schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Updating the ontology or schemas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-records-vectors-and-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source records, vectors and models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keep-the-output-layers-distinct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the output layers distinct
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#observing-an-extraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observing an extraction
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="mapping-and-ontology-maintenance">Mapping and ontology maintenance<a class="headerlink" href="#mapping-and-ontology-maintenance" title="Permanent link">&para;</a></h1>
+<p>The <a href="../../guide/">visual field guide</a> introduces the architecture,
+source families and extraction sequence. This page is the searchable companion
+for changing mappings and ontology contracts. The authoritative detailed guide
+is <a href="https://github.com/Imaging-Plaza/git-metadata-extractor/blob/feat/2026-11-refactor/git_metadata_extractor/mapping/config/README.txt"><code>mapping/config/README.txt</code></a>.</p>
+<h2 id="the-contracts-are-separate">The contracts are separate<a class="headerlink" href="#the-contracts-are-separate" title="Permanent link">&para;</a></h2>
+<p>The HTTP API is <code>/v2</code>. Default canonical output uses the <strong>pinned v3 development
+ontology</strong>, whose generated context identifies <code>v3.0.0-develop</code>. This does not
+mean that a stable v3 ontology release has been published. The source is the
+immutable gitlink at <code>vendor/open-pulse-ontology</code>, with approved changes in
+<code>ontology/patches/</code>. Older agent JSON Schemas remain a separate contract.</p>
+<p>Generation and post-processing also have distinct owners:</p>
+<table>
+<thead>
+<tr>
+<th>Responsibility</th>
+<th>Source of truth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Request, cache and extraction lifecycle</td>
+<td><code>services/extraction.py</code></td>
+</tr>
+<tr>
+<td>Input-specific generation, fan-out and retries</td>
+<td><code>pipeline/orchestrator.py</code>, <code>PLAN_BY_TYPE</code></td>
+</tr>
+<tr>
+<td>Ordered post-agent chains and runtime gates</td>
+<td><code>pipeline/run.py</code></td>
+</tr>
+<tr>
+<td>Field transforms and typed mapping/policy checks</td>
+<td><code>mapping/</code></td>
+</tr>
+<tr>
+<td>Source/entity mappings and shared policies</td>
+<td><code>mapping/config/</code></td>
+</tr>
+<tr>
+<td>Layer-specific validation</td>
+<td><code>validation/layers.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>All paths in this table are relative to <code>git_metadata_extractor/</code>.</p>
+<h2 id="where-a-mapping-change-belongs">Where a mapping change belongs<a class="headerlink" href="#where-a-mapping-change-belongs" title="Permanent link">&para;</a></h2>
+<p>Adapters fetch, normalize and match source records in Python. Source mappings
+enrich fields; agent mappings build payloads from prepared facts. Python stages
+reconcile these payloads before raw and canonical projection mappings read the
+same intermediate. Optional raw projection runs first because canonical
+projection replaces that intermediate.</p>
+<table>
+<thead>
+<tr>
+<th>Configuration location</th>
+<th>Owns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agent/*.yaml</code></td>
+<td>The six rule-based entity payload builders</td>
+</tr>
+<tr>
+<td><code>github/</code>, <code>orcid/</code>, <code>ror/</code>, <code>infoscience/</code></td>
+<td>Source-specific enrichment</td>
+</tr>
+<tr>
+<td><code>raw/</code>, <code>canonical/</code></td>
+<td>Projection fields for their generated contracts</td>
+</tr>
+<tr>
+<td><code>policies/ontology.yaml</code></td>
+<td>Routing, passthrough, IRI coercion and source attribution</td>
+</tr>
+<tr>
+<td><code>policies/extraction.yaml</code></td>
+<td>Classification keywords, defaults and auxiliary filenames</td>
+</tr>
+<tr>
+<td><code>policies/merge.yaml</code></td>
+<td>Store-side identity matching and merge dispositions</td>
+</tr>
+</tbody>
+</table>
+<p>These paths are inside <code>git_metadata_extractor/mapping/config/</code>. The files ship
+in the Python wheel; do not create another copy in repository-level <code>config/</code>.
+YAML does not fetch sources, add pipeline stages or execute arbitrary Python.
+LLM prompts, tools and hybrid refiner logic remain Python concerns.</p>
+<h2 id="a-mapping-recipe">A mapping recipe<a class="headerlink" href="#a-mapping-recipe" title="Permanent link">&para;</a></h2>
+<p>This is an excerpt from <code>raw/repository.yaml</code>, not a complete replacement:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">schema_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">raw.repository</span>
+<span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">'2'</span>
+<span class="nt">source_contract</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">extractor.v2.entity</span>
+<span class="nt">target_contract</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">raw.repository</span>
+<span class="nt">fields</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">pulse:watcherCount</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">sources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">_subscribers_count</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">schema:url</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">sources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">_homepage</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">transform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">web_iri</span>
+</code></pre></div>
+<p>GitHub <code>subscribers_count</code> means watchers, while <code>watchers_count</code> means stars.
+GitHub repository <code>size</code> is KB, not a file count. Fixtures must prove source
+semantics as well as output datatypes.</p>
+<p>Each field declares exactly one of <code>sources</code> or <code>value</code>. The first nonempty
+source wins. Zero and false are data; <code>None</code> is missing. Empty strings, lists
+and dictionaries are normally missing unless <code>empty: preserve</code> is set.
+Missing outputs are omitted unless <code>missing: 'null'</code> is explicit. Dot paths
+traverse nested objects; parent/child target collisions are rejected.</p>
+<p>The <code>web_iri</code> transform requires an explicit HTTP(S) URL, validates it and
+creates an <code>@id</code> reference; invalid links and bare domains are omitted.
+Unknown transforms, duplicate YAML keys and fields absent from generated
+target contracts fail validation. Internal fields are permitted only on agent
+contracts and must start with <code>_</code>; output boundaries strip this metadata.</p>
+<ol>
+<li>Edit the owning YAML and bump its version string.</li>
+<li>Add a source-record or behavior test that demonstrates the intended meaning.</li>
+<li>Validate mappings and run focused tests in the project environment:</li>
+</ol>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>git_metadata_extractor.mapping<span class="w"> </span>--check
+python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/v2/test_yaml_mappings.py<span class="w"> </span>tests/v2/test_full_yaml_migration.py
+</code></pre></div>
+<ol>
+<li>Run affected agent, projection or unifier tests, plus relevant model checks.</li>
+<li>Restart the extractor. Parsed configuration, fingerprints and module-level
+   policy views are cached for the process lifetime; there is no hot reload.</li>
+</ol>
+<p>Inspect the current inventory and aggregate fingerprint with
+<code>python -m git_metadata_extractor.mapping</code>. Use <code>--schema</code> for the mapping and
+policy JSON Schema used by editors. Keep the inventory authoritative rather
+than maintaining another complete field list in documentation.</p>
+<h2 id="updating-the-ontology-or-schemas">Updating the ontology or schemas<a class="headerlink" href="#updating-the-ontology-or-schemas" title="Permanent link">&para;</a></h2>
+<p>For raw/canonical changes, update the vendor pin and approved patches together.
+Use the repository tooling to prepare the ontology and regenerate contracts:</p>
+<div class="highlight"><pre><span></span><code>just<span class="w"> </span>ontology-models-generate
+just<span class="w"> </span>ontology-models-check
+python<span class="w"> </span>-m<span class="w"> </span>git_metadata_extractor.mapping<span class="w"> </span>--check
+</code></pre></div>
+<p>The generation recipe prepares the pinned ontology before generating models.
+Update generated contracts, YAML mappings and semantic fixtures in the same
+change. Run affected projection, unifier and validation tests. A target-property
+check proves that a property exists; JSON Schema and SHACL still check values,
+cardinalities and graph relationships. The extraction SHACL gate is warning-only;
+store validation has layer-specific policy. Inspect <code>validation/layers.py</code>
+before changing enforcement behavior.</p>
+<p>Agent and strict contracts are generated from the authoritative files under
+<code>git_metadata_extractor/schema/json/agent/</code> and <code>schema/json/strict/</code>.
+The current generator reads those sources directly. Files under
+<code>tests/v2/fixtures/schema/</code> are example payloads, not duplicate JSON Schemas;
+the historical promoted-copy directory is absent from this checkout. Do not
+recreate the obsolete three-copy workflow.</p>
+<p>After a schema edit, run <code>just v2-models-generate</code> and <code>just v2-models-check</code>.
+Update affected example payloads and behavior tests as needed. The generator
+and formatter versions are pinned because generated models are compared
+byte-for-byte.</p>
+<p>The <a href="../../releases/ontology-v3.0.0/">historical v3 proposal</a> is a preserved design
+artifact, not the contract for the current pinned v3 models.</p>
+<h2 id="source-records-vectors-and-models">Source records, vectors and models<a class="headerlink" href="#source-records-vectors-and-models" title="Permanent link">&para;</a></h2>
+<p>The extraction service reads index state managed by the separate
+<a href="https://github.com/sdsc-ordes/open-pulse-sources">open-pulse-sources</a> service.
+Search, record hydration, lineage and source lookups all use authenticated HTTP.
+The extractor installs no sources library and opens no index stores. It pairs with
+sources <code>0.4.0</code>; <code>0.1.2</code> does not provide these operations.</p>
+<p>Qdrant supports vector similarity search. DuckDB stores provide indexed records
+that can be fetched for their actual fields. Embeddings help find candidates;
+they do not replace the source records. An embedding model encodes text for
+retrieval; an extraction LLM reasons over supplied context and tools to produce
+structured entities. Their configuration and costs are separate concerns.</p>
+<p>Current Compose assigns <code>gme-data</code> exclusively to sources and keeps extractor
+caches in <code>gme-api-data</code>. Sources uses Qdrant for vectors. S3 is not the
+implemented storage boundary described here. Index
+ingest, embed and reset operations belong to the sources service. See the
+<a href="../../cross-repo-contract/">cross-repo contract</a> before changing the sources
+image; its HTTP operations must satisfy the extractor's contracts.</p>
+<h2 id="keep-the-output-layers-distinct">Keep the output layers distinct<a class="headerlink" href="#keep-the-output-layers-distinct" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Canonical output</td>
+<td>Consumer-facing entity graph in the projected ontology shapes</td>
+</tr>
+<tr>
+<td>Raw substrate</td>
+<td>Optional source-attributed raw entities grouped in named graphs</td>
+</tr>
+<tr>
+<td>Extraction descriptor</td>
+<td><code>pulse:ExtractionRun</code> and software-agent context for a run</td>
+</tr>
+<tr>
+<td>Execution evidence</td>
+<td>Activities, retrievals, citations and mapping identities</td>
+</tr>
+<tr>
+<td>Store selection provenance</td>
+<td>Unifier merge/selection decisions in <code>graph:prov</code></td>
+</tr>
+<tr>
+<td>Run report</td>
+<td>Optional compact summary of observed execution</td>
+</tr>
+</tbody>
+</table>
+<p>Mapping activities record name, version, source/target contracts and the
+aggregate fingerprint, which also includes policies, generated target schemas
+and mapping engine code. Policies do not emit separate execution activities.
+The fingerprint identifies content; it does not archive an old configuration
+or input record. A recorded mapping activity does not establish that every
+output field has a checked source citation.</p>
+<h2 id="observing-an-extraction">Observing an extraction<a class="headerlink" href="#observing-an-extraction" title="Permanent link">&para;</a></h2>
+<p>Add <code>"include_run_report": true</code> to a <code>POST /v2/extract</code> body, or
+<code>include_run_report=true</code> to the synchronous GET query. This is opt-in; it does
+not start extra provider work. The resulting <code>run_report</code> is a response sibling
+of <code>output</code>, not metadata inserted into canonical entity nodes.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"source_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/owner/repository"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"agent_runtime"</span><span class="p">:</span><span class="w"> </span><span class="s2">"rule_based"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"include_run_report"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The report describes stages in observed order, including repeated stage names,
+outcomes and durations; activities and retrievals; validation summaries;
+entity/property change counts; usage subtotals; and attribution counts.
+It excludes raw entity values from change summaries. Runtime names describe a
+configuration, while the report records what actually executed:</p>
+<ul>
+<li><code>rule_based</code> uses deterministic generators and stays LLM-free.</li>
+<li><code>hybrid</code> adds typed refiners and enabled bio-affiliation/GitHub-parent LLM
+  resolution. LLM-only dedup, critic, veracity and organization relationships
+  remain skipped.</li>
+<li><code>llm</code> runs full per-entity model agents and enabled LLM-only stages.</li>
+</ul>
+<p>For a pipeline cache hit, report status is <code>cache_hit</code>: there are no new stage
+executions or model calls to invent. <code>request_run_id</code> and <code>output_run_id</code> can
+identify different runs. Historical evidence is distinguished from current
+activity. Incomplete usage totals are known subtotals, not total cost estimates.</p>
+<p>Retrieval proves access, not derivation. Attribution counts recorded trace
+claims, not final-graph coverage or factual correctness. Stage changes compare
+boundaries and omit intermediate mutations. Consult the report's <code>limitations</code>
+and the typed definitions in <code>observation/run_report_models.py</code> when interpreting it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.sections"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+      
+        <script src="../../assets/javascripts/mermaid-init.js"></script>
+      
+    
+  </body>
+</html>
