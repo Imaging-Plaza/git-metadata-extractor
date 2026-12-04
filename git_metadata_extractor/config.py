@@ -22,6 +22,31 @@ def resolve_source_mode(value: SourceMode | None = None) -> SourceMode:
     return cast("SourceMode", selected)
 
 
+def resolve_infoscience_source_mode() -> SourceMode:
+    """Where a direct-mode extraction reads Infoscience: the live API or its snapshot.
+
+    Snapshot-mode extractions read every scholarly source from snapshots, so
+    this matters only in direct mode. The snapshot side is as strict as
+    snapshot mode: Infoscience never falls back to the live API.
+    """
+    selected = (
+        os.getenv("V2_INFOSCIENCE_SOURCE_MODE", "direct").strip().lower() or "direct"
+    )
+    if selected not in {"direct", "snapshot"}:
+        message = "V2_INFOSCIENCE_SOURCE_MODE must be 'direct' or 'snapshot'"
+        raise ValueError(message)
+    return cast("SourceMode", selected)
+
+
+def direct_snapshot_providers() -> frozenset[str]:
+    """Scholarly providers a direct-mode extraction reads from snapshots."""
+    return (
+        frozenset({"infoscience"})
+        if resolve_infoscience_source_mode() == "snapshot"
+        else frozenset()
+    )
+
+
 def _get_env_bool(name: str, *, default_value: bool) -> bool:
     raw_value = os.getenv(name)
     if raw_value is None:
@@ -147,6 +172,7 @@ class HybridRefinementConfig(InternalModel):
 
 class V2Config(InternalModel):
     V2_SOURCE_MODE: SourceMode = Field(default_factory=resolve_source_mode)
+    V2_INFOSCIENCE_SOURCE_MODE: SourceMode = Field(default_factory=resolve_infoscience_source_mode)
     V2_AGENT_RUNTIME_DEFAULT: AgentRuntime = Field(
         default_factory=lambda: parse_agent_runtime(
             os.getenv("V2_AGENT_RUNTIME_DEFAULT"),

@@ -6,6 +6,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.3.0] — 2026-12-04
+
+Infoscience can now be read from its snapshot while GitHub, ROR and ORCID
+stay live: set `V2_INFOSCIENCE_SOURCE_MODE=snapshot` with the Infoscience
+`.rete` mounted in sources. Over 100 repositories, the live API failed about
+half of its person searches. The snapshot is searched under both name orders,
+which raises the people it finds from 24 to 54 of 63. This release pairs with
+open-pulse-sources `0.4.0`: deployments set `SOURCES_IMAGE` to it, and an
+empty EPFL Graph index, which gives every repository no discipline, can now
+be filled with its `ingest-rete` command. A direct-mode extraction without
+the new setting behaves as in 4.2.0.
+
+### Added
+
+- **Paired with open-pulse-sources 0.4.0.** `config/services/sources.lock.json`
+  moves to the 0.4.0 release commit (`57dc161`), and the documented
+  `SOURCES_IMAGE` to `open-pulse-sources:0.4.0`. Its HTTP API is unchanged from
+  0.3.0; it adds `ingest-rete`, which fills the EPFL Graph index from the
+  published `.rete`.
+
+- **Infoscience can come from its snapshot while everything else stays
+  live** (`V2_INFOSCIENCE_SOURCE_MODE=snapshot`, default `direct`). Over 100
+  repositories the live API failed 1,011 of 2,173 person searches and 2,054
+  of 2,368 organizational-unit searches; the 2026-07-18 snapshot answered all
+  213 person searches replayed against it, at a median 0.8 s. The switch keeps
+  snapshot mode's rules for Infoscience: no live fallback, the snapshot
+  identity in the run report, the substrate and the pipeline cache key, and
+  no LLM verdict caching. Sources must have the Infoscience `.rete` mounted.
+  See [snapshot sources](docs/snapshot-sources.md#read-only-infoscience-from-its-snapshot).
+- **A person is searched in the Infoscience snapshot both as given and as
+  "Last, First"**, the order it stores 22,653 of its 22,662 people in. Sources
+  matches the whole query, so "Ada Lovelace" never found "Lovelace, Ada". Of
+  the 63 people live search found over 100 repositories, the snapshot found
+  24 before and 54 now. This applies to snapshot mode too.
+
+### Changed
+
+- **The EPFL Graph index can be filled outside the EPFL network.**
+  `rule_based_disciplines` reads sources' EPFL Graph index, and an empty one
+  gives every repository no discipline, without an error. Filling it needed
+  graphai, which answers only inside the EPFL network; sources' new
+  `ingest-rete` command fills it from the published `epfl-graph` `.rete`
+  instead, without credentials. On 27 repositories, the number with a
+  discipline went from 0 to 14. The RAG tools page now names the cause and
+  the commands ([failure behaviour](docs/v2-rag-tools.md#failure-behaviour)).
+
 ## [4.2.0] — 2026-12-03
 
 Fixes and fills found by running GME over 100 repositories. Organizations

@@ -102,6 +102,17 @@ when adding caches; individual LLM verdict caching is disabled in snapshot mode
 until historical snapshot observations can be replayed. Missing or conflicting
 dataset identity must prevent caching an extraction as a complete result.
 
+`V2_INFOSCIENCE_SOURCE_MODE=snapshot` reads Infoscience alone from its snapshot
+in a direct-mode extraction; ROR and ORCID stay live. It follows the same rules
+for that one source: the shared `SourcesClient` carries
+`snapshot_providers={"infoscience"}`, the composition binds
+`SnapshotInfoscienceProvider` and never a live fallback, the cache identity and
+manifest fingerprint partition the pipeline cache, verdict caching is off, and
+the Infoscience output's `prov:used` names the observed snapshot. Responses
+still say `source_mode: direct`; the run report's `source_snapshots` lists
+Infoscience. The snapshot adapter also searches a person as "Last, First",
+the order Infoscience stores, because sources matches a query whole.
+
 The scholarly catalog tools (`list/inspect/search/query_scholar_snapshot(s)`)
 also expose the imported remote Rete inventory to snapshot-mode LLM agents and
 hybrid refiners. Sources owns `config/scholar-snapshots.json` and its upstream
@@ -885,9 +896,10 @@ other route must run `verify_token`.
 | `V2_SWISSUBASE_RAG_ENABLED` | `true` | enables the SWISSUbase RAG search tool (collection: `swissubase_entities`; entities: `studies`, `datasets`, `persons`, `institutions`). Ingest is Selenium-driven; default scope embeds only EPFL/ETHZ/SDSC-affiliated studies. |
 | `V2_RENKULAB_RAG_ENABLED` | `true` | enables the RenkuLab RAG search tool (renkulab.io). One Qdrant collection per entity type: `renkulab_projects`, `renkulab_groups`, `renkulab_users`, `renkulab_data_connectors`. The single tool searches across all four by default; the `entity_types` argument scopes to a subset. |
 | `RENKULAB_TOKEN` | unset | optional; without it the indexer can still ingest public projects/groups/data_connectors and harvest users via `/search/query?q=type:User`. With it, set on `https://renkulab.io/api/data` for richer user records. |
-| `V2_EPFL_GRAPH_RAG_ENABLED` | `true` | enables the EPFL Graph disciplines RAG search tool (`search_epfl_graph_disciplines`). Single Qdrant collection `epfl_graph_disciplines` over the curated EPFL Graph academic-discipline ontology (~2226 categories, depth 1..5, embeddings built from `name + canonical Wikipedia lead-section + top anchor concept names`). Wired into the repository, person, organization, and article LLM agents. Refresh with `just epfl-graph-{ingest,enrich-wikipedia,embed}`. See [`docs/epfl-graph-disciplines.md`](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/epfl-graph-disciplines.md). |
-| `EPFL_GRAPH_USERNAME`, `EPFL_GRAPH_PASSWORD` | unset | required by the `epfl-graph-ingest` recipe (the auth handshake against `graphai.epfl.ch`). Not needed at runtime once the index is hydrated — `search_epfl_graph_disciplines` only hits Qdrant + RCP. |
+| `V2_EPFL_GRAPH_RAG_ENABLED` | `true` | enables the EPFL Graph disciplines RAG search tool (`search_epfl_graph_disciplines`). Single Qdrant collection `epfl_graph_disciplines` over the curated EPFL Graph academic-discipline ontology (~2226 categories, depth 1..5, embeddings built from `name + canonical Wikipedia lead-section + top anchor concept names`). Wired into the repository, person, organization, and article LLM agents. Refresh with sources' `just epfl-graph-{ingest,enrich-wikidata,enrich-wikipedia,embed}`; outside the EPFL network `epfl-graph-ingest-rete` replaces `ingest` (no credentials). An empty index gives every repository no discipline. See [`docs/epfl-graph-disciplines.md`](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/epfl-graph-disciplines.md). |
+| `EPFL_GRAPH_USERNAME`, `EPFL_GRAPH_PASSWORD` | unset | required by the `epfl-graph-ingest` recipe (the auth handshake against `graphai.epfl.ch`, EPFL network only); `epfl-graph-ingest-rete` needs neither. Not needed at runtime once the index is hydrated — `search_epfl_graph_disciplines` only hits Qdrant + RCP. |
 | `SOURCES_API_URL` | unset | root of the open-pulse-sources service, which answers the RAG retrieval tools, extractor source facts and snapshot queries. Unset means no retrieval tools and the ROR resolvers skip with a warning; never an in-process fallback. Qdrant and its `INDEX_QDRANT_URL` belong to sources. |
+| `V2_INFOSCIENCE_SOURCE_MODE` | `direct` | `snapshot` reads Infoscience from its sources snapshot in direct-mode extractions (strict, no live fallback; needs `SOURCES_API_URL` and the Infoscience `.rete` mounted in sources). Snapshot-mode extractions read every scholarly source from snapshots anyway. |
 | `SOURCES_API_TOKEN` | unset | bearer token for sources; required when `SOURCES_API_URL` is set and must match the sources service's `API_TOKEN` |
 | `V2_APPLY_CRITIC_PRUNING` | `false` | turn on to enable critic drop suggestions |
 | `V2_MAX_CONCURRENT_AGENTS` | `8` | per-stage fan-out concurrency |

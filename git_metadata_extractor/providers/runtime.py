@@ -12,7 +12,12 @@ from typing import Any, Callable
 from pydantic import Field, PrivateAttr
 
 from git_metadata_extractor.agents import ProviderSet
-from git_metadata_extractor.config import SourceMode, V2Config, resolve_source_mode
+from git_metadata_extractor.config import (
+    SourceMode,
+    V2Config,
+    direct_snapshot_providers,
+    resolve_source_mode,
+)
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.providers.base import (
     GitHubProvider,
@@ -341,20 +346,29 @@ async def close_shared_providers(state) -> None:
         await resources.aclose()
 
 
-def _build_index_providers(state) -> dict:
-    """Compose HTTP adapters; an unconfigured service has no index backend."""
+def _shared_sources_client(state) -> SourcesClient | None:
+    """The state's direct-mode client; None when no sources service is configured."""
     remote = getattr(state, "v2_sources_provider", None)
     _reject_snapshot_provider(remote)
     url = os.getenv("SOURCES_API_URL", "").strip()
     if not url and not isinstance(remote, SourcesClient):
-        return {}
+        return None
     if not isinstance(remote, SourcesClient):
         remote = SourcesClient(
             url, os.getenv("SOURCES_API_TOKEN", ""),
             timeout=float(os.getenv("SOURCES_API_TIMEOUT_SECONDS", "30")),
+            snapshot_providers=direct_snapshot_providers(),
         )
         state.v2_sources_provider = remote
         _shared_resources(state).owned.append(remote)
+    return remote
+
+
+def _build_index_providers(state) -> dict:
+    """Compose HTTP adapters; an unconfigured service has no index backend."""
+    remote = _shared_sources_client(state)
+    if remote is None:
+        return {}
     values = {"sources": remote}
     for spec in RAG_PROVIDERS:
         attribute = f"v2_{spec.name}_provider"
@@ -448,16 +462,15 @@ def build_provider_resources(  # noqa: PLR0913 - provider composition controls
         ),
     }
     owned, values = [], {}
+    snapshot_names = direct_snapshot_providers()
     try:
-        for name, (expected_type, factory) in factories.items():
-            override = getattr(state, f"v2_{name}_provider", None)
-            _reject_snapshot_provider(override)
-            if isinstance(override, expected_type):
-                values[name] = override
-            else:
-                values[name] = factory()
-                if values[name] is not None:
-                    owned.append(values[name])
+        # Snapshot-served providers are bound to the sources client, never live.
+        live = {
+            name: spec for name, spec in factories.items() if name not in snapshot_names
+        }
+        _build_primary_providers(state, live, values, owned)
+        if snapshot_names:
+            values.update(_direct_snapshot_adapters(state, snapshot_names))
         if include_rag:
             values.update(_build_index_providers(state))
     except BaseException:
@@ -465,6 +478,41 @@ def build_provider_resources(  # noqa: PLR0913 - provider composition controls
         close_resources_sync(owned)
         raise
     return ProviderResources(bundle=ProviderSet(**values), owned=owned)
+
+
+def _build_primary_providers(state, factories: dict, values: dict, owned: list) -> None:
+    """Fill ``values`` from state overrides or factories; record what is built."""
+    for name, (expected_type, factory) in factories.items():
+        override = getattr(state, f"v2_{name}_provider", None)
+        _reject_snapshot_provider(override)
+        if isinstance(override, expected_type):
+            values[name] = override
+        else:
+            values[name] = factory()
+            if values[name] is not None:
+                owned.append(values[name])
+
+
+_SNAPSHOT_ADAPTERS = {
+    "ror": SnapshotRORProvider,
+    "orcid": SnapshotORCIDProvider,
+    "infoscience": SnapshotInfoscienceProvider,
+}
+
+
+def _direct_snapshot_adapters(state, names: frozenset[str]) -> dict:
+    """Snapshot adapters for a direct-mode run, bound to the shared client."""
+    remote = _shared_sources_client(state)
+    if remote is None:
+        message = "SOURCES_API_URL is required for V2_INFOSCIENCE_SOURCE_MODE=snapshot"
+        raise ValueError(message)
+    if remote.snapshot_providers != names:
+        message = "The sources client does not serve the snapshots V2_INFOSCIENCE_SOURCE_MODE selects"
+        raise ValueError(message)
+    return {
+        "sources": remote,
+        **{name: _SNAPSHOT_ADAPTERS[name](remote) for name in sorted(names)},
+    }
 
 
 def _reject_snapshot_provider(provider) -> None:
@@ -484,15 +532,9 @@ def validate_provider_source_mode(bundle: ProviderSet, mode: SourceMode) -> None
         message = "Injected provider source_mode does not match the extraction"
         raise ValueError(message)
     if mode != "snapshot":
-        for name in type(bundle).model_fields:
-            _reject_snapshot_provider(getattr(bundle, name))
+        _validate_direct_bundle(bundle, remote)
         return
-    primary_types = {
-        "ror": SnapshotRORProvider,
-        "orcid": SnapshotORCIDProvider,
-        "infoscience": SnapshotInfoscienceProvider,
-    }
-    for name, expected in primary_types.items():
+    for name, expected in _SNAPSHOT_ADAPTERS.items():
         provider = getattr(bundle, name)
         if not isinstance(provider, expected) or provider.client is not remote:
             message = "Injected snapshot source_mode requires matching scholarly snapshot adapters"
@@ -507,6 +549,25 @@ def validate_provider_source_mode(bundle: ProviderSet, mode: SourceMode) -> None
             or provider._client is not remote  # noqa: SLF001 - composition verifies client isolation
         ):
             message = "Injected snapshot source_mode requires matching retrieval clients"
+            raise ValueError(message)
+
+
+def _validate_direct_bundle(bundle: ProviderSet, remote) -> None:
+    """Live providers everywhere except those the client serves from snapshots."""
+    served = frozenset(getattr(remote, "snapshot_providers", ()))
+    if served != direct_snapshot_providers():
+        message = "Provider bundle does not match V2_INFOSCIENCE_SOURCE_MODE"
+        raise ValueError(message)
+    for name in type(bundle).model_fields:
+        provider = getattr(bundle, name)
+        if name not in served:
+            _reject_snapshot_provider(provider)
+        # Strict like snapshot mode: a served provider never reads the live API.
+        elif (
+            not isinstance(provider, _SNAPSHOT_ADAPTERS[name])
+            or provider.client is not remote
+        ):
+            message = f"V2_INFOSCIENCE_SOURCE_MODE=snapshot requires the {name} snapshot adapter"
             raise ValueError(message)
 
 

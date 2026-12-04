@@ -35,6 +35,8 @@ MAX_TIMEOUT_SECONDS = 300
 MAX_VERSION_LENGTH = 100
 _backend: ContextVar[str | None] = ContextVar("sources_backend", default=None)
 _scope: ContextVar[dict | None] = ContextVar("sources_run", default=None)
+#: Primary scholarly providers sources can answer from a snapshot.
+SNAPSHOT_PROVIDERS = frozenset({"ror", "orcid", "infoscience"})
 
 
 class _SnapshotAvailability(SnapshotDescriptor):
@@ -50,6 +52,29 @@ class _SnapshotManifest(DataModel):
 def current_source_mode() -> Literal["direct", "snapshot"]:
     state = _scope.get()
     return state["mode"] if state else "direct"
+
+
+def snapshot_sourced(provider: str) -> bool:
+    """Whether this run reads ``provider`` (``infoscience``, ...) from a snapshot.
+
+    True for every source in snapshot mode, and in direct mode for the
+    providers its sources client serves from snapshots.
+    """
+    state = _scope.get()
+    if not state:
+        return False
+    return state["mode"] == "snapshot" or provider in getattr(
+        state["client"], "snapshot_providers", (),
+    )
+
+
+def uses_snapshots() -> bool:
+    """Whether any of this run's scholarly lookups come from a snapshot."""
+    state = _scope.get()
+    return bool(state) and (
+        state["mode"] == "snapshot"
+        or bool(getattr(state["client"], "snapshot_providers", ()))
+    )
 
 
 def record_source_gap(message: str) -> None:
@@ -192,7 +217,12 @@ class _RetrievalResponse(DataModel):
 
 
 class SourcesClient:
-    """Owns HTTP pools, including a sync snapshot seam; never opens index files."""
+    """Owns HTTP pools, including a sync snapshot seam; never opens index files.
+
+    ``snapshot_providers`` lets a direct-mode client answer those primary
+    providers from snapshots, with the same identity checks as snapshot mode.
+    In snapshot mode every provider is a snapshot one.
+    """
 
     def __init__(  # noqa: PLR0913 - explicit transport configuration
         self,
@@ -203,6 +233,7 @@ class SourcesClient:
         transport: httpx.AsyncBaseTransport | None = None,
         sync_transport: httpx.BaseTransport | None = None,
         source_mode: Literal["direct", "snapshot"] = "direct",
+        snapshot_providers: frozenset[str] | set[str] | tuple[str, ...] = (),
     ) -> None:
         parsed = urlsplit(base_url)
         if (
@@ -230,13 +261,40 @@ class SourcesClient:
             transport=transport,
         )
         self.source_mode = TypeAdapter(Literal["direct", "snapshot"]).validate_python(source_mode)
-        self._identity_seed = base_url.rstrip("/") + (":snapshot" if self.source_mode == "snapshot" else "")
+        selected = frozenset(snapshot_providers)
+        if not selected <= SNAPSHOT_PROVIDERS:
+            message = (
+                f"Unknown snapshot providers: {sorted(selected - SNAPSHOT_PROVIDERS)}"
+            )
+            raise ValueError(message)
+        if self.source_mode == "snapshot" and selected:
+            message = (
+                "snapshot_providers selects snapshots for a direct-mode client only"
+            )
+            raise ValueError(message)
+        self.snapshot_providers = selected
+        self._identity_seed = base_url.rstrip("/") + (
+            ":snapshot"
+            if self.source_mode == "snapshot"
+            else ":snapshot-providers=" + ",".join(sorted(selected))
+            if selected
+            else ""
+        )
         self.cache_identity = sha256(self._identity_seed.encode()).hexdigest()
-        self._sync_client = httpx.Client(
-            base_url=base_url.rstrip("/") + "/",
-            headers={"Authorization": f"Bearer {token}"}, timeout=timeout,
-            follow_redirects=False, transport=sync_transport,
-        ) if self.source_mode == "snapshot" else None
+        self._sync_client = (
+            httpx.Client(
+                base_url=base_url.rstrip("/") + "/",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=timeout,
+                follow_redirects=False,
+                transport=sync_transport,
+            )
+            if self.source_mode == "snapshot" or selected
+            else None
+        )
+
+    def serves_snapshot(self, provider: str) -> bool:
+        return self.source_mode == "snapshot" or provider in self.snapshot_providers
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -270,17 +328,23 @@ class SourcesClient:
                 else:
                     state["snapshots"][source] = snapshot
 
-    def _require_snapshots(self, snapshots: list[SnapshotDescriptor]) -> None:
-        if self.source_mode == "snapshot" and not snapshots:
+    def _require_snapshots(
+        self, snapshots: list[SnapshotDescriptor], *, required: bool = False,
+    ) -> None:
+        if (required or self.source_mode == "snapshot") and not snapshots:
             message = "Snapshot response omitted dataset identity"
             record_source_gap(message)
             raise ValueError(message)
 
     async def prepare_snapshots(self) -> bool:
-        if self.source_mode != "snapshot":
+        if self.source_mode != "snapshot" and not self.snapshot_providers:
             return True
         response = await self._request("GET", "v2/snapshots/manifest")
         if isinstance(response, SourceResult):
+            if self.source_mode != "snapshot":
+                # _request records gaps only in snapshot mode. A shared direct
+                # client would otherwise cache under a stale snapshot identity.
+                record_source_gap("Snapshot manifest unavailable; extraction cache disabled")
             return False
         try:
             parsed = _OperationResponse.model_validate_json(response.content)
@@ -301,8 +365,8 @@ class SourcesClient:
     def snapshot_lookup(self, provider: str, method: str, payload: dict):
         """Synchronous provider seam; callers run blocking providers in worker threads."""
         provider, method = _INDEX.validate_python(provider), _INDEX.validate_python(method)
-        if self._sync_client is None:
-            message = "Snapshot lookup requires snapshot mode"
+        if self._sync_client is None or not self.serves_snapshot(provider):
+            message = f"Snapshot lookup for {provider} requires snapshot mode or a snapshot provider"
             raise ProviderError(message)
         try:
             response = self._sync_client.post(f"v2/snapshots/{provider}/{method}", json=payload)
@@ -311,7 +375,8 @@ class SourcesClient:
                 raise ProviderNotFoundError(message)
             response.raise_for_status()
             parsed = _RetrievalResponse.model_validate_json(response.content)
-            self._require_snapshots(parsed.snapshots)
+            # A snapshot answer must say which snapshot answered, in any mode.
+            self._require_snapshots(parsed.snapshots, required=True)
         except (httpx.HTTPError, ValueError) as exc:
             message = f"Snapshot lookup unavailable: {provider}/{method}"
             record_source_gap(message)

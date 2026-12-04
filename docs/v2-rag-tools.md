@@ -95,6 +95,11 @@ records the snapshot as used, and values are cited through
   need one are left out (a profile that explicitly requires such a tool fails).
   The ROR resolver stages skip, and `rule_based_disciplines` adds a warning.
   There is no in-process fallback; snapshot mode refuses to run without it.
+- **An empty EPFL Graph index**: `rule_based_disciplines` finds no category
+  and every repository gets no discipline, without an error. Fill the index
+  in sources (`ingest`, or `ingest-rete` outside the EPFL network, then
+  `enrich-wikidata`, `enrich-wikipedia` and `embed`); see
+  [the sources guide](https://github.com/sdsc-ordes/open-pulse-sources/blob/main/docs/epfl-graph-disciplines.md).
 - **Invalid configuration** (a URL with credentials, query or fragment, a URL
   without `SOURCES_API_TOKEN`, a timeout outside 0–300 s) raises when the
   providers are built.
