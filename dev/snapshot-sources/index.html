@@ -791,6 +791,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-only-infoscience-from-its-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read only Infoscience from its snapshot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configure-sources-in-docker" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -904,6 +915,39 @@ OpenAlex DOI discovery, Wikipedia tagging and package-registry discovery are
 disabled. LLM/hybrid reasoning remains available, but snapshot mode does not
 turn model-generated claims into verified database facts. Link verification is
 skipped without pruning links that could not be checked.</p>
+<h2 id="read-only-infoscience-from-its-snapshot">Read only Infoscience from its snapshot<a class="headerlink" href="#read-only-infoscience-from-its-snapshot" title="Permanent link">&para;</a></h2>
+<p><code>V2_INFOSCIENCE_SOURCE_MODE=snapshot</code> keeps an extraction in direct mode, with
+live ROR and ORCID, web search and link checks, but reads Infoscience from its
+snapshot. Use it when the live Infoscience API throttles. On 2026-12-02, over
+100 repositories, 1,011 of 2,173 live person searches and 2,054 of 2,368
+organizational-unit searches failed. The 2026-07-18 snapshot answered all 213
+person searches replayed against it, with a median of 0.8 s each.</p>
+<ul>
+<li><strong>Strict for Infoscience.</strong> As in snapshot mode, nothing falls back to the
+  live API: an unavailable snapshot or an answer without a dataset identity
+  becomes a warning and keeps the run out of the pipeline cache. Without
+  <code>SOURCES_API_URL</code>, building the providers fails.</li>
+<li><strong>Sources needs the file.</strong> Mount the Infoscience <code>.rete</code> (1.42 GB for the
+  2026-07-18 export) with the overlay below and keep its <code>infoscience</code> entry
+  in the registry. Sources answers these lookups from local files only.</li>
+<li><strong>The data is as old as the export.</strong> People and publications added since
+  the export date are missing until the file is rebuilt.</li>
+<li><strong>Name order.</strong> The snapshot matches the whole query inside the stored
+  title, and Infoscience stores 22,653 of its 22,662 people as "Last, First".
+  The adapter therefore searches a person both as given and as "Last, First",
+  and merges the answers. Of the 63 people live search found over the 100
+  repositories, the name as given finds 24 and both orders find 54. A name
+  stored with its particle first, such as "van Beethoven, Ludwig", is still
+  found only through the name as given.</li>
+<li><strong>Reporting.</strong> Responses keep <code>source_mode: direct</code>. The run report's
+  <code>source_snapshots</code> lists the Infoscience snapshot, and the substrate's
+  Infoscience output cites it as its <code>pulse:SourceSnapshot</code>. Pipeline cache
+  keys include the snapshot manifest fingerprint, and LLM verdict caching is
+  off, as in snapshot mode.</li>
+</ul>
+<p>The setting applies to the whole process, not per request. In snapshot mode
+every scholarly source already comes from snapshots, so the setting has no
+effect there.</p>
 <h2 id="configure-sources-in-docker">Configure sources in Docker<a class="headerlink" href="#configure-sources-in-docker" title="Permanent link">&para;</a></h2>
 <p>Build the paired sources checkout from <code>config/services/sources.lock.json</code>.
 Its image includes the pinned Rete CLI. Copy its <code>config/snapshots.yaml</code> to an

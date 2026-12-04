@@ -1029,7 +1029,7 @@ longer installs its Python package or opens its index files.</p>
 ignored by this Git repository and excluded from the extractor image's build
 context. Work there is committed separately; never stage it as a nested Git
 repository or copy its implementation back into the extractor.</p>
-<p>GME 4.2.0 and 4.1.0 pair with sources <code>0.3.0</code> (4.0.x paired with <code>0.2.0</code>), developed on
+<p>GME 4.3.0 pairs with sources <code>0.4.0</code> (4.2.0 and 4.1.0 paired with <code>0.3.0</code>, 4.0.x with <code>0.2.0</code>), developed on
 the sources <code>feat/2026-11-refactor</code> branch. The exact tested revision is recorded in the
 lock. Sources <code>0.1.2</code> does not provide the retrieval and auxiliary routes and
 must not be substituted for it.</p>
@@ -1081,6 +1081,10 @@ writers; it does not make multi-process DuckDB writes safe.</p>
 <tr>
 <td><code>V2_SOURCE_MODE</code></td>
 <td>Default <code>direct</code>; <code>snapshot</code> selects strict read-only Rete retrieval through sources</td>
+</tr>
+<tr>
+<td><code>V2_INFOSCIENCE_SOURCE_MODE</code></td>
+<td>Default <code>direct</code>; <code>snapshot</code> reads only Infoscience through sources' snapshot API in direct mode</td>
 </tr>
 </tbody>
 </table>

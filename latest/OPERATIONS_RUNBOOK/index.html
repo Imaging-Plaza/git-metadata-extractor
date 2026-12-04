@@ -1087,6 +1087,11 @@ mode; leave it unset for an API-only run.</p>
 lookups. It never silently falls back to live APIs. Configure the snapshot
 registry in sources, not GME. Preserve observed artifact identity and original
 dataset lineage in the run report and substrate; see <a href="../snapshot-sources/">snapshot sources</a>.</p>
+<p><code>V2_INFOSCIENCE_SOURCE_MODE=snapshot</code> keeps direct mode but reads Infoscience
+from its snapshot, for when the live API throttles: over 100 repositories in
+December 2026, 47% of live person searches and 87% of organizational-unit
+searches failed. Sources needs the Infoscience <code>.rete</code> mounted; see
+<a href="../snapshot-sources/#read-only-infoscience-from-its-snapshot">Read only Infoscience from its snapshot</a>.</p>
 <p>ORCID can use <code>ORCID_CLIENT_ID</code> and <code>ORCID_CLIENT_SECRET</code> for public-read OAuth.
 Infoscience public searches intentionally omit <code>INFOSCIENCE_TOKEN</code>; the token
 is sent only for explicitly authenticated operations. A token does not grant
