@@ -81,6 +81,7 @@ smoke run if the user wants to see it working, and then offer
 | repository extraction fails mentioning gimie | live mode without a sidecar; don't pass an unreachable `--gimie-url` |
 | `401` from smoke | token mismatch: `--api-url` targets another instance and uses `API_TOKEN` from `.env` |
 | `an instance is already running` | `status`, then `down` before `up` again |
+| every repository has no discipline; warning "the EPFL Graph search returned no categories" | the EPFL Graph index of the sources service named by `SOURCES_API_URL` is empty. Fill it there with the four commands in `/gme-prod-instance` step 3, run in that stack's `gme-sources` container (`docker ps --format '{{.Names}}' \| grep sources` names it; `docker exec <name> python -m open_pulse_sources.index.epfl_graph <step>`), then re-run the smoke with `--refresh` |
 
 ## Rules
 
