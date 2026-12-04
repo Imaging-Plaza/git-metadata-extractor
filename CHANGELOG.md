@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Paired with open-pulse-sources 0.4.0.** `config/services/sources.lock.json`
+  moves to the 0.4.0 release commit (`57dc161`), and the documented
+  `SOURCES_IMAGE` to `open-pulse-sources:0.4.0`. Its HTTP API is unchanged from
+  0.3.0; it adds `ingest-rete`, which fills the EPFL Graph index from the
+  published `.rete`.
+
 - **Infoscience can come from its snapshot while everything else stays
   live** (`V2_INFOSCIENCE_SOURCE_MODE=snapshot`, default `direct`). Over 100
   repositories the live API failed 1,011 of 2,173 person searches and 2,054

@@ -127,7 +127,7 @@ cp .env.example .env      # set API_TOKEN and GME_GITHUB_TOKEN (see Minimal conf
 cat >> .env <<'EOF'
 V2_USE_MOCK_PROVIDERS=false
 GME_IMAGE=ghcr.io/imaging-plaza/git-metadata-extractor:4.2.0
-SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.3.0
+SOURCES_IMAGE=ghcr.io/sdsc-ordes/open-pulse-sources:0.4.0
 EOF
 
 python3 scripts/dev/instance.py preflight     # .env, Docker, images, ports; prints no secrets
