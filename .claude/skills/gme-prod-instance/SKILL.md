@@ -1,7 +1,7 @@
 ---
 name: gme-prod-instance
-description: Preflight, bring up, verify, inspect or tear down the production-shaped Docker Compose stack in tools/deploy/docker-compose.yml (gme-api + GIMIE sidecar + open-pulse-sources + Qdrant, optional Oxigraph substrate store and Selenium), locally or on a Docker host. Use for production-like testing, release checks, substrate/unifier work that needs Oxigraph, or deploying the stack.
-argument-hint: "[preflight|up|status|smoke|logs|down] [--snapshots] [--substrate] [--context <docker-context>]"
+description: Preflight, bring up, fill the EPFL Graph disciplines index of, verify, inspect or tear down the production-shaped Docker Compose stack in tools/deploy/docker-compose.yml (gme-api + GIMIE sidecar + open-pulse-sources + Qdrant, optional Oxigraph substrate store and Selenium), locally or on a Docker host. Use for production-like testing, release checks, substrate/unifier work that needs Oxigraph, deploying the stack, or when every repository comes back with no discipline.
+argument-hint: "[preflight|up|fill-epfl-graph|status|smoke|logs|down] [--snapshots] [--substrate] [--context <docker-context>]"
 ---
 
 # GME production-shaped instance
@@ -79,7 +79,52 @@ Snapshot mode (`--snapshots`) needs `SNAPSHOT_DATA_DIR` (existing Rete files)
 and `SNAPSHOT_REGISTRY_FILE` set to host paths. Both are mounted read-only.
 Snapshot mode never falls back to live scholarly APIs; see `docs/snapshot-sources.md`.
 
-## 3. Verify (don't report "up" without this)
+## 3. Fill the EPFL Graph index (new volume, or a new epfl-graph release)
+
+`rule_based_disciplines` picks a repository's disciplines from the EPFL Graph
+index in sources. When that index is empty, every repository gets no
+discipline. The pipeline doesn't fail; it only adds the warning "the EPFL Graph
+search returned no categories". A new `gme-data` volume starts empty, so check
+the index after the first `up`:
+
+```bash
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph status
+```
+
+`"categories": 0` means the index is empty. Fill it from the published
+`epfl-graph` `.rete`. This needs no EPFL network and no graphai credentials,
+and takes about 5 minutes:
+
+```bash
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph ingest-rete       # 2,226 categories, ~1 min
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph enrich-wikidata   # Wikidata QIDs
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph enrich-wikipedia  # Wikipedia extracts
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph embed             # vectors into Qdrant
+COMPOSE exec gme-sources python -m open_pulse_sources.index.epfl_graph search "computational biology" --top-k 3
+```
+
+- **Requirements.** `ingest-rete` needs sources 0.4.0 or later. Inside the
+  EPFL network, `ingest` (graphai, `EPFL_GRAPH_USERNAME` and
+  `EPFL_GRAPH_PASSWORD`) can replace the first step. `embed` and `search` need
+  `RCP_TOKEN` in `.env`, which `gme-sources` reads. Report whether it is set,
+  never its value. The container needs outbound HTTPS to data.graphplaza.com,
+  wikidata.org and wikipedia.org.
+- **Expected result.** 2,226 categories, about 2,225 with a QID, and 2,179
+  embedded points (only depth 3 and deeper is embedded). The final `search`
+  returning categories shows that Qdrant and the embedding credential work.
+- **Re-running is safe.** Every step upserts or fills only what is missing.
+  Run all four again when a new `epfl-graph` `.rete` is published.
+- **Fill before serving extractions.** DuckDB allows one writer, so a
+  discipline lookup made during the fill may fail with a warning.
+- **Cached results stay stale.** Extractions made while the index was empty
+  stay in the pipeline cache with no discipline. Re-extract them with
+  `refresh` (`smoke --refresh`, or `"refresh": true` in the request body).
+  `POST /v2/cache/clear` would also clear them, but it wipes every provider
+  cache too.
+- **Remote host.** The fill writes to that host's volumes: state the host and
+  get a yes first, as for `up`.
+
+## 4. Verify (don't report "up" without this)
 
 ```bash
 COMPOSE ps                                                   # all running, none restarting
@@ -92,7 +137,8 @@ PY scripts/dev/instance.py smoke https://github.com/sdsc-ordes/gimie \
 The smoke step submits a real job with the `.env` token and saves the response
 under `data/dev-instance/`. A healthy process doesn't prove upstream APIs,
 model capacity or particular indices work, so read the smoke summary's warnings
-and validation rows too. With the substrate on, an authenticated
+and validation rows too. "the EPFL Graph search returned no categories" among
+them means the index is empty: go back to step 3. With the substrate on, an authenticated
 `GET /v2/graph/status` shows what the store accumulated.
 
 The image ships the v3 ontology shapes (the pinned submodule plus
@@ -104,7 +150,7 @@ build fails. An image built before 2026-12-02 lacks them and reports spurious
 `pulse:hasOrganizationProfile`: rebuild it rather than reading those as data
 problems.
 
-## 4. Inspect and stop
+## 5. Inspect and stop
 
 ```bash
 COMPOSE logs --tail 200 gme-api            # or gme-sources, gme-gimie-api

@@ -43,7 +43,7 @@ work without Claude.
 | Skill | Purpose | Script |
 |---|---|---|
 | `gme-dev-instance` | local API with reload; mock providers, or live APIs + GIMIE sidecar | `scripts/dev/instance.py` |
-| `gme-prod-instance` | preflight/up/verify/down of `tools/deploy/docker-compose.yml` | `scripts/dev/instance.py preflight` |
+| `gme-prod-instance` | preflight/up/EPFL Graph fill/verify/down of `tools/deploy/docker-compose.yml` | `scripts/dev/instance.py preflight` |
 | `gme-explain-ontology` | HTML explainer of the prepared ontology (layers, shapes, merge policy); `--docs` writes the published copy | `scripts/explain/ontology_page.py` |
 | `gme-explain-data` | HTML explainer of one `/v2/extract` response | `scripts/explain/data_page.py` |
 | `gme-prepare-commit` | scope, hooks, ruff, path-driven CI gates, secret scan, review, trailer-free message | `scripts/dev/prepare_commit.py` |
