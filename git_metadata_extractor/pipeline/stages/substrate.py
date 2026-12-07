@@ -100,7 +100,6 @@ _META_GRAPH_TYPES: frozenset[str] = frozenset(
         "pulse:SourceSnapshot",
         "prov:SoftwareAgent",
         "prov:Entity",
-        "schema:PropertyValue",
     },
 )
 

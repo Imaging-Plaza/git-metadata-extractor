@@ -340,10 +340,6 @@
     "pulse:xetObjectCount": {
       "@type": "xsd:integer"
     },
-    "schema:additionalProperty": {
-      "@type": "@id",
-      "@container": "@set"
-    },
     "schema:author": {
       "@type": "@id",
       "@container": "@set"

@@ -1,3 +1,42 @@
+diff --git a/src/ontology/ontology-definitions-provenance.ttl b/src/ontology/ontology-definitions-provenance.ttl
+index 53cb68b..f7c5f4d 100644
+--- a/src/ontology/ontology-definitions-provenance.ttl
++++ b/src/ontology/ontology-definitions-provenance.ttl
+@@ -89,7 +89,9 @@ pulse:SourceSnapshot
+     rdfs:subClassOf prov:Entity ;
+     skos:prefLabel "Source Snapshot" ;
+     skos:definition "The state of one queried source at the moment a run read it — an index build, a registry dump, an API as of a date. Named separately from the ExtractionOutput because the output is what a run produced from the source, while the snapshot is what the source *was*: two runs a month apart against the same index version share a snapshot and produce different outputs." ;
+-    rdfs:comment "<output> prov:used <snapshot> . The version is the build that produced the index, so a result can be reproduced against the same data rather than merely re-requested." .
++    rdfs:comment """<output> prov:used <snapshot> . <run> prov:used <snapshot> . The version is the build that produced the index, so a result can be reproduced against the same data rather than merely re-requested.
++
++The original export's version and date sit on the prov:Entity the snapshot derives from (<snapshot> prov:wasDerivedFrom <export>), and are never inferred from an upload or conversion timestamp.""" .
+
+ prov:Bundle
+     a rdfs:Class ;
+@@ -126,8 +128,10 @@ prov:SoftwareAgent
+ prov:wasDerivedFrom
+     a rdf:Property ;
+     skos:prefLabel "was derived from" ;
+-    skos:definition "Links a value to the source it was derived from." ;
+-    rdfs:comment "<< ?s ?p ?o >> prov:wasDerivedFrom ?output — the specific ExtractionOutput (one platform's raw graph) this quoted triple's value was read from, not the overall ExtractionRun." .
++    skos:definition "Links a value, or an entity, to the source it was derived from." ;
++    rdfs:comment """<< ?s ?p ?o >> prov:wasDerivedFrom ?output — the specific ExtractionOutput (one platform's raw graph) this quoted triple's value was read from, not the overall ExtractionRun.
++
++<snapshot> prov:wasDerivedFrom <export> : a plain triple, not a quoted-triple annotation. Links a SourceSnapshot to the original upstream export it was converted from (e.g. an Infoscience dump), a prov:Entity that carries the export's own version and date.""" .
+
+ prov:wasGeneratedBy
+     a rdf:Property ;
+@@ -151,7 +155,9 @@ prov:used
+     a rdf:Property ;
+     skos:prefLabel "used" ;
+     skos:definition "Links an Activity or Entity to something it consumed (PROV-O)." ;
+-    rdfs:comment "<output> prov:used <snapshot> — which SourceSnapshot this ExtractionOutput was read from. ExtractionOutputShape is sh:closed, so without this property an output can name its platform but never the version of that platform's data it saw." .
++    rdfs:comment """<output> prov:used <snapshot> — which SourceSnapshot this ExtractionOutput was read from. ExtractionOutputShape is sh:closed, so without this property an output can name its platform but never the version of that platform's data it saw.
++
++<run> prov:used <snapshot> : a run lists every snapshot it read, one per source. A run that reads several sources (e.g. Infoscience and ORCID) names each snapshot, so the whole run can be reproduced against the same data.""" .
+
+ prov:generatedAtTime
+     a rdf:Property ;
 diff --git a/src/ontology/ontology-shapes-provenance.ttl b/src/ontology/ontology-shapes-provenance.ttl
 index 4c3096f..700df5c 100644
 --- a/src/ontology/ontology-shapes-provenance.ttl
@@ -16,19 +55,13 @@ index 4c3096f..700df5c 100644
          sh:path prov:startedAtTime ;
          sh:datatype xsd:dateTime ;
 diff --git a/src/ontology/ontology-shapes-raw.ttl b/src/ontology/ontology-shapes-raw.ttl
-index e9a6485..4f97e2c 100644
+index e9a6485..b7d0bc3 100644
 --- a/src/ontology/ontology-shapes-raw.ttl
 +++ b/src/ontology/ontology-shapes-raw.ttl
-@@ -499,6 +499,18 @@ pulse:SourceSnapshotShape
+@@ -499,6 +499,12 @@ pulse:SourceSnapshotShape
      sh:targetClass pulse:SourceSnapshot ;
      sh:closed true ;
      sh:ignoredProperties ( rdf:type owl:sameAs ) ;
-+    sh:property [
-+        sh:path schema:additionalProperty ;
-+        sh:nodeKind sh:IRI ;
-+        sh:class schema:PropertyValue ;
-+        sh:name "Snapshot Metadata"
-+    ] ;
 +    sh:property [
 +        sh:path prov:wasDerivedFrom ;
 +        sh:nodeKind sh:IRI ;

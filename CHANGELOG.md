@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Removed
+
+- **Snapshot file metadata leaves the graph.** Since 4.3.0 a
+  `pulse:SourceSnapshot` and its original export carried
+  `schema:additionalProperty` → `schema:PropertyValue` name/value nodes for the
+  Rete file's format, engine and HTTP validators (ETag, Last-Modified) and for
+  the evidence behind an export's version and date. The ontology names none of
+  these, so they leave `extraction_run` and the substrate's meta graph. The run
+  report's `source_snapshots` still carries all of them. Ontology patch 10 now
+  matches the ontology's own branch and no longer declares the property.
+
 ### Fixed
 
 - **A slow provider no longer freezes the whole server.** The rule-based

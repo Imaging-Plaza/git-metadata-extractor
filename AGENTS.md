@@ -119,10 +119,12 @@ hybrid refiners. Sources owns `config/scholar-snapshots.json` and its upstream
 metadata; GME uses only authenticated HTTP. Discovery is not record-use evidence.
 Actual queries carry both the observed Rete file identity and original upstream
 dataset/export metadata. Preserve the `ExtractionRun prov:used SourceSnapshot
-prov:wasDerivedFrom prov:Entity` chain, keeping export dates, rebuild timestamps
-and HTTP Last-Modified separate. Remote artifact queries are never pipeline
-cached without revalidating their identities; snapshot LLM/hybrid lookup bypasses
-that cache. See `docs/snapshot-sources.md` and ontology patch 10.
+prov:wasDerivedFrom prov:Entity` chain, keeping export dates and rebuild
+timestamps separate; file metadata (format, engine, HTTP validators) stays in
+the run report, never in a `schema:additionalProperty` bag. Remote artifact
+queries are never pipeline cached without revalidating their identities;
+snapshot LLM/hybrid lookup bypasses that cache. See `docs/snapshot-sources.md`
+and ontology patch 10.
 
 Refiner entrypoints use `agents/llm/refiners/input_budget.py` to bound initial
 evidence, tool returns and accumulated model history. Keep identities and source

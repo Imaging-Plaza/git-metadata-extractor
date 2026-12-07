@@ -56,7 +56,6 @@ _META_GRAPH_TYPES = frozenset(
         "prov:SoftwareAgent",
         "pulse:SourceSnapshot",
         "prov:Entity",
-        "schema:PropertyValue",
     },
 )
 

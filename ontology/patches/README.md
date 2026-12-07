@@ -88,10 +88,11 @@ Suggested branch/commit per patch:
 `10-snapshot-upstream-lineage.patch` extends the current pinned shapes so an
 extraction run can `prov:used` multiple `pulse:SourceSnapshot` nodes, and each
 Rete materialization can `prov:wasDerivedFrom` its original `prov:Entity` export.
-`schema:additionalProperty` links bounded metadata assertions represented as
-`schema:PropertyValue` nodes. These distinguish the Rete format/engine and HTTP
-validators from original dataset versions/dates and the evidence for them.
 No original version is inferred from an object upload or conversion timestamp.
+The file's format, engine and HTTP validators have no ontology property and stay
+in the run report; an earlier draft carried them as `schema:PropertyValue` nodes
+under `schema:additionalProperty`, which this patch no longer adds. It matches
+the ontology's `feat/snapshot-upstream-lineage` branch, definitions included.
 Generated Pydantic models/context and RDF/SHACL regression tests cover the change.
 
 Delete the patch file once its commit is merged. An empty `ontology/patches/`
