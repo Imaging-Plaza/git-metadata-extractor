@@ -352,6 +352,57 @@ def test_profile_detail_lands_on_the_profile_not_the_person() -> None:
     assert person["pulse:hasProfile"] == [{"@id": profile["@id"]}]
 
 
+def test_a_person_url_on_the_profile_host_reaches_the_raw_profile() -> None:
+    """The substrate holds every URL the canonical output puts on a profile.
+
+    Canonical projection moves a person's `schema:url` onto the profile whose
+    host it matches. The raw projection filled the profile's `schema:url` only
+    from the account's homepage (`_blog`), so the store-side canonical graph,
+    built from the substrate, lost the profile URL `/v2/extract` returned.
+    Found on martibosch/lausanne-heat-islands, 2026-12-07.
+    """
+    doc = project_raw(
+        [
+            {
+                "@id": "https://github.com/octocat",
+                "@type": "schema:Person",
+                "pulse:githubUsername": "https://github.com/octocat",
+                "schema:url": [
+                    "https://github.com/octocat",
+                    "https://octocat.example.org",
+                ],
+                "_blog": "https://github.blog",
+            },
+        ],
+        run_id="r1",
+    )
+    profile = _by_type(doc)["pulse:PlatformProfile"][0]
+
+    # The homepage stays; the profile URL joins it; the off-host URL does not.
+    assert profile["schema:url"] == [
+        {"@id": "https://github.blog/"},
+        {"@id": "https://github.com/octocat"},
+    ]
+
+
+def test_a_profile_without_a_person_url_keeps_its_homepage_shape() -> None:
+    """No matching URL: the profile projects exactly as it did before."""
+    doc = project_raw(
+        [
+            {
+                "@id": "https://github.com/octocat",
+                "@type": "schema:Person",
+                "pulse:githubUsername": "https://github.com/octocat",
+                "_blog": "https://github.blog",
+            },
+        ],
+        run_id="r1",
+    )
+    profile = _by_type(doc)["pulse:PlatformProfile"][0]
+
+    assert profile["schema:url"] == {"@id": "https://github.blog/"}
+
+
 # --------------------------------------------------------------------------
 # sufficiency: what the canonical layer needs the substrate to hold
 # --------------------------------------------------------------------------

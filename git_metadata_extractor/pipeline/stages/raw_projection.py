@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any
 
 from git_metadata_extractor.mapping import load_policy, map_fields
 from git_metadata_extractor.pipeline.stages.canonical_projection import (
+    _as_list,
     _host_and_path,
     _is_empty,
     _platform_for,
@@ -47,6 +48,7 @@ from git_metadata_extractor.pipeline.stages.canonical_projection import (
     deposit_iri,
     organization_ror,
     profile_iri,
+    profile_urls,
 )
 from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
     observed_snapshot_lineage,
@@ -195,7 +197,13 @@ def _raw_profile(
     node: Mapping[str, Any],
     organization: bool,
 ) -> dict[str, Any] | None:
-    """A `Raw*ProfileShape` node carrying everything the platform told us."""
+    """A `Raw*ProfileShape` node carrying everything the platform told us.
+
+    A person's profile also takes the person's `schema:url` values on its own
+    host, through the same rule the canonical projection applies
+    (`profile_urls`). Without it the store-side canonical graph, which is built
+    from this layer, could not reproduce the profile URL `/v2/extract` returns.
+    """
     platform, instance, handle = _platform_for(handle_value)
     if platform is None or not handle:
         return None
@@ -224,6 +232,16 @@ def _raw_profile(
         email = node.get("schema:email")
         if not _is_empty(email):
             profile["schema:email"] = email if isinstance(email, list) else [email]
+        own_host = profile_urls(_as_list(node.get("schema:url")), handle_value)
+        if own_host:
+            # Beside, not instead of, the account's own homepage (`_blog`).
+            merged: dict[str, Any] = {}
+            for ref in [*_as_list(profile.get("schema:url")), *own_host]:
+                merged.setdefault(
+                    str(ref.get("@id") if isinstance(ref, dict) else ref),
+                    ref,
+                )
+            profile["schema:url"] = list(merged.values())
 
     if instance:
         profile["pulse:platformInstance"] = {"@id": instance}

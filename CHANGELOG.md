@@ -30,6 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **The store's canonical graph keeps a person's profile URL.** `/v2/extract`
+  puts a person's URL on the matching platform profile (for example
+  `https://github.com/<login>` on the GitHub profile), but the raw layer filled
+  the profile's URL only from the account's homepage. The canonical graph the
+  unifier builds from the raw layer therefore lost it. Both projections now use
+  the same rule.
 - **A slow provider no longer freezes the whole server.** The rule-based
   organization agent called GitHub and ROR directly on the event loop, so one
   slow request stalled every concurrent extraction and every `/v2/jobs` poll
