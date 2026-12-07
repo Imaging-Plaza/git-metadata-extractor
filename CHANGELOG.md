@@ -49,6 +49,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   harvested at the same moment, disagree on a value, the unifier still picks
   one by a stable order but records the choice with rule `tie` instead of
   `most-complete-source`.
+- **The ontology is pinned to its v3.0.0 release.** The submodule moved from
+  `83074e9` on `develop` plus local patches 10 and 11 to the `v3.0.0` tag
+  (`881dfea`), which contains both (sdsc-ordes/open-pulse-ontology#28). The
+  patch files are deleted. The only content difference is `owl:versionInfo`, so
+  the generated context's `context_version` and `ontology_version` now say
+  `v3.0.0` instead of `v3.0.0-develop`, and the models are otherwise unchanged.
 - **Mapping policy versions:** `policies/ontology.yaml` 3 and
   `policies/merge.yaml` 2. The mapping fingerprint is part of the pipeline and
   verdict cache keys, so cached extractions are recomputed once.
@@ -61,8 +67,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   Rete file's format, engine and HTTP validators (ETag, Last-Modified) and for
   the evidence behind an export's version and date. The ontology names none of
   these, so they leave `extraction_run` and the substrate's meta graph. The run
-  report's `source_snapshots` still carries all of them. Ontology patch 10 now
-  matches the ontology's own branch and no longer declares the property.
+  report's `source_snapshots` still carries all of them. The ontology's
+  `v3.0.0` release no longer declares the property either.
 
 ### Fixed
 

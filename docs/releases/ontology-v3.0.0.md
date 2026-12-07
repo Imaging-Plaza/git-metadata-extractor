@@ -1,10 +1,11 @@
 # Historical v3 ontology proposal
 
 !!! warning "Historical design reference"
-    This preserved proposal and its linked generated assets predate the current
-    pinned v3 development ontology. Draft terms listed here are not a statement
-    of today's output contract. The extractor now generates its default canonical
-    output from `vendor/open-pulse-ontology` plus approved repository patches.
+    This preserved proposal and its linked generated assets predate the
+    open-pulse-ontology v3.0.0 release the extractor now pins. Draft terms listed
+    here are not a statement of today's output contract. The extractor generates
+    its default canonical output from `vendor/open-pulse-ontology` plus any
+    approved repository patches.
     Use the [maintenance guide](../architecture/maintenance.md) for current sources
     and regeneration instructions.
 

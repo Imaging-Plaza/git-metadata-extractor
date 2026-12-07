@@ -198,10 +198,10 @@ version and date stay in the run report's `source_snapshots`
 (`include_run_report=true`), where reviewed catalog enrichment is kept alongside
 the explicit source fields from the remote data card.
 
-The ontology extension is tracked in
-`ontology/patches/10-snapshot-upstream-lineage.patch`. Generated models and
-context allow `prov:used` on the run and derivation links on snapshots; the
-canonical entity shapes are unchanged.
+The ontology extension is part of the pinned open-pulse-ontology `v3.0.0`
+release; until then it was ontology patch 10. Generated models and context
+allow `prov:used` on the run and derivation links on snapshots; the canonical
+entity shapes are unchanged.
 
 ## Performance controls
 
