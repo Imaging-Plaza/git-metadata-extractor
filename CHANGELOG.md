@@ -20,6 +20,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dropped connect), the GitHub organization check in `resolve_company_to_ror`
   and the ROR parent search in `github_handle_parents`. A test now fails when
   an agent or a stage calls a provider on the event loop.
+- **The GIMIE sidecar survives dropped connections.** gimie sends its GitHub
+  requests with no timeout and no retry, so each dropped connect blocked for
+  about two minutes and then failed the whole extraction. The sidecar now
+  gives them a 5 s connect timeout, 4 connect retries and a 60 s read timeout,
+  adjustable with `GIMIE_HTTP_CONNECT_TIMEOUT_SECONDS`,
+  `GIMIE_HTTP_CONNECT_RETRIES` and `GIMIE_HTTP_READ_TIMEOUT_SECONDS`. Only
+  connects are retried, so a request is never sent twice. The image tag is now
+  `gme-gimie-api:0.7.2-gme.1`, so existing `0.7.2` images are rebuilt instead
+  of reused.
 
 ## [4.3.0] — 2026-12-04
 

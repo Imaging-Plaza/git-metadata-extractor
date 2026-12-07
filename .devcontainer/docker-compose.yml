@@ -93,7 +93,7 @@ services:
   gme-gimie-api:
     build:
       context: ../tools/gimie-api
-    image: ${GIMIE_API_IMAGE:-gme-gimie-api:0.7.2}
+    image: ${GIMIE_API_IMAGE:-gme-gimie-api:0.7.2-gme.1}
     container_name: gme-gimie-api
     environment:
       # gimie reads GITHUB_TOKEN — a SINGLE PAT (comma pools are normalized

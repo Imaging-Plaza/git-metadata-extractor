@@ -124,6 +124,13 @@ The historical upstream image combined GIMIE 0.6.1 with a 0.7.x application API:
 `Project.serialize` failed and an exception serialized as an empty response.
 Keep the maintained image and verify actual metadata, not only service health.
 The client calls `/gimie/ttl/`; `GIMIE_API_TIMEOUT_SECONDS` bounds its request.
+Inside the sidecar, gimie's own GitHub requests get a connect timeout
+(`GIMIE_HTTP_CONNECT_TIMEOUT_SECONDS`, default 5), connect retries
+(`GIMIE_HTTP_CONNECT_RETRIES`, default 4) and a read timeout
+(`GIMIE_HTTP_READ_TIMEOUT_SECONDS`, default 60). Only failed connects are
+retried, never reads, so no request is sent twice. The image tag carries a
+sidecar revision (`0.7.2-gme.1`); bump it whenever `tools/gimie-api` changes,
+because Compose and the dev helper reuse an existing image with the same tag.
 An unavailable sidecar must be visible as degraded evidence. For the optional
 in-process collector, install the matching GIMIE dependency explicitly.
 
