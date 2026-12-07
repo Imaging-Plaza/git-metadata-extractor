@@ -3,8 +3,11 @@
 Local, reviewable deltas against the pinned `vendor/open-pulse-ontology`
 submodule.
 
-**Active patch:** `10-snapshot-upstream-lineage.patch` records snapshot and
+**Active patches:** `10-snapshot-upstream-lineage.patch` records snapshot and
 original upstream dataset lineage; see [snapshot provenance](../../docs/snapshot-sources.md).
+`11-retrieval-status-and-withdrawal.patch` lets an output say how its source
+answered and documents the withdrawal record the unifier writes. It applies on
+top of 10.
 The series 01–09 below was upstreamed in
 sdsc-ordes/open-pulse-ontology#27 (merged into #25) and is part of `develop`
 since `83074e9` (2026-10-01), which is now the pin. The table stays as the
@@ -54,7 +57,7 @@ Or by hand, in order, from the repo root:
 
 ```bash
 git -C vendor/open-pulse-ontology checkout -- .
-for p in ontology/patches/0*.patch; do
+for p in ontology/patches/[0-9][0-9]-*.patch; do
     git -C vendor/open-pulse-ontology apply "../../$p"
 done
 ```
@@ -94,6 +97,26 @@ in the run report; an earlier draft carried them as `schema:PropertyValue` nodes
 under `schema:additionalProperty`, which this patch no longer adds. It matches
 the ontology's `feat/snapshot-upstream-lineage` branch, definitions included.
 Generated Pydantic models/context and RDF/SHACL regression tests cover the change.
+
+### Retrieval status and withdrawal (patch 11)
+
+`11-retrieval-status-and-withdrawal.patch` adds `pulse:retrievalStatus` to the
+closed `ExtractionOutputShape` (at most one, `sh:class
+pulse:RetrievalStatusEnumeration`) with four members: `pulse:AnsweredRetrieval`,
+`pulse:PartiallyAnsweredRetrieval`, `pulse:RefusedRetrieval` and
+`pulse:SkippedRetrieval`. Before it, an output existed only when its source
+contributed an entity, so a source that refused every call and a source that
+answered it held nothing produced the same substrate: nothing. A consumer
+cannot withdraw a value on an absence it cannot read, so only an *answered*
+output licenses withdrawal.
+
+It also declares `prov:invalidatedAtTime` and `prov:wasInvalidatedBy` in the
+provenance vocabulary, with the tombstone the unifier writes in `graph:prov`
+when a newer answered run no longer asserts a value:
+`<< s p o >> prov:wasDerivedFrom <last output> ; prov:invalidatedAtTime T ;
+prov:wasInvalidatedBy <run>`. Both are PROV-O terms; the patch documents them
+and invents nothing. No shape changes for them: `graph:prov` cannot be
+validated (see the provenance shapes' header).
 
 Delete the patch file once its commit is merged. An empty `ontology/patches/`
 means the submodule pin alone describes the ontology, which is the goal.

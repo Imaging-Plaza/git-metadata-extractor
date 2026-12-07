@@ -33,6 +33,7 @@ checks that against the real TTL rather than trusting this docstring.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
@@ -50,6 +51,7 @@ from git_metadata_extractor.pipeline.stages.canonical_projection import (
     profile_iri,
     profile_urls,
 )
+from git_metadata_extractor.pipeline.stages.retrieval_status import SKIPPED
 from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
     observed_snapshot_lineage,
     snapshot_lineage,
@@ -65,7 +67,7 @@ from git_metadata_extractor.validation.metadata import strip_internal_metadata
 _ONTOLOGY_POLICY = load_policy("policies.ontology")
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -645,13 +647,28 @@ def _output_for(  # noqa: PLR0913 — one keyword per piece of run context
     return output
 
 
-def project_raw(
+def _record_retrieval(
+    retrieval: Mapping[str, str] | None,
+    outputs: dict[str, dict[str, Any]],
+    mint: Callable[[str], dict[str, Any]],
+) -> None:
+    """Give every platform the run asked an output, and every output a status."""
+    if retrieval is None:
+        return
+    for platform in retrieval:
+        mint(platform)
+    for platform, output in outputs.items():
+        output["pulse:retrievalStatus"] = retrieval.get(platform, SKIPPED)
+
+
+def project_raw(  # noqa: PLR0913 — one keyword per piece of run context
     nodes: Iterable[Mapping[str, Any]],
     *,
     run_id: str,
     run_nodes: Iterable[Mapping[str, Any]] = (),
     run_iri: str | None = None,
     generated_at: str | None = None,
+    retrieval: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Project entities into the raw shapes, grouped by extraction output.
 
@@ -673,6 +690,13 @@ def project_raw(
     can only resolve if the run node is in the graph being validated — a
     dangling reference is a violation, not a forward declaration. It is also
     what makes a substrate graph self-describing once loaded into the store.
+
+    `retrieval` is `platform -> pulse:retrievalStatus` for this run, from
+    `retrieval_status.observed_retrieval_statuses`. When given, every platform
+    in it gets an output even if it holds no entity, and every output gets a
+    status (`Skipped` for a platform no call reached). That is what tells a
+    source that refused apart from one that answered it holds nothing. `None`
+    means the run was not observed, and no output claims a status.
     """
     run_nodes = list(run_nodes)
     if run_iri is None:
@@ -729,6 +753,19 @@ def project_raw(
 
         for profile in profiles:
             minted[profile["@id"]] = profile
+
+    _record_retrieval(
+        retrieval,
+        outputs,
+        partial(
+            _output_for,
+            outputs=outputs,
+            snapshots=snapshots,
+            run_id=run_id,
+            run_iri=run_iri,
+            generated_at=generated_at,
+        ),
+    )
 
     if skipped:
         logger.info("raw_projection: skipped unmapped types %s", skipped)

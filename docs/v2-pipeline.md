@@ -120,7 +120,8 @@ non-Person authors), so add the fix upstream when you add a shape.
 - **`substrate`** (opt-in): the same intermediate in the v3 raw shapes, one named
   graph per `pulse:ExtractionOutput` (one platform's slice of one run). An entity
   with two sources is emitted once per source, its properties split between the
-  copies; outputs from versioned sources name their `pulse:SourceSnapshot` via
+  copies; each output carries `prov:generatedAtTime` (when it was projected),
+  and outputs from versioned sources name their `pulse:SourceSnapshot` via
   `prov:used`.
 - **`extraction_run`**: the run as `pulse:ExtractionRun` + `prov:SoftwareAgent`,
   beside `output` rather than inside it. The agent's IRI names its version

@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Each raw-layer output says how its source answered.** A
+  `pulse:ExtractionOutput` now carries `pulse:retrievalStatus`: answered,
+  partially answered, refused or skipped (ontology patch 11). Every source the
+  run asked, and GitHub, ORCID, ROR and Infoscience always, gets an output
+  even when it found nothing. Before, a source that refused every call and a
+  source that answered it held no record both left no trace. A "not found"
+  answer counts as an answer; a rate limit, a permission error or a WAF
+  challenge counts as a refusal.
+- **The provider cache remembers when it fetched each entry.** A cache hit
+  reports that time to the evidence trace as `gme:fetchedAt`, so a run can say
+  how old the data it served was. Entries cached before this release have no
+  fetch time and stay unknown rather than estimated.
+
 ### Changed
 
 - **Each version of GME is its own software agent.** The run description's
@@ -16,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   (`urn:pulse:agent:git-metadata-extractor:4.3.0`), as the ontology's own
   example does. Queries that matched the old IRI need the new pattern; runs
   already stored keep the old one.
+- **Mapping policy version:** `policies/ontology.yaml` 3. The mapping
+  fingerprint is part of the pipeline and verdict cache keys, so cached
+  extractions are recomputed once.
 
 ### Removed
 
@@ -30,6 +48,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Raw-layer outputs say when they were made.** Each
+  `pulse:ExtractionOutput` in the substrate now carries
+  `prov:generatedAtTime`, the moment its slice was projected. It is not the
+  time the source was read: a provider-cache hit can supply data fetched up to
+  30 days earlier. The fetch time is now in the evidence trace (see Added).
 - **The store's canonical graph keeps a person's profile URL.** `/v2/extract`
   puts a person's URL on the matching platform profile (for example
   `https://github.com/<login>` on the GitHub profile), but the raw layer filled

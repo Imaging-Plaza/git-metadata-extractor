@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import sqlite3
 import time
 from pathlib import Path
 
 import pytest
 
+from git_metadata_extractor.observation.evidence import observe_provider
+from git_metadata_extractor.observation.query_log import QueryLog, query_log_var
 from git_metadata_extractor.providers.cache import ProviderCache
 
 
@@ -83,3 +86,106 @@ def test_clear_returns_real_deleted_count(tmp_path: Path) -> None:
     assert cache.clear() == 7
     assert cache.clear() == 0
     assert cache.get("k0") is None
+
+
+# --------------------------------------------------------------------------
+# fetch times
+# --------------------------------------------------------------------------
+
+#: A float round-trip through SQLite and an ISO string, in seconds.
+_SAME_MOMENT = 0.001
+
+
+def _fetched_at(cache: ProviderCache, key: str) -> float | None:
+    with sqlite3.connect(str(cache._db_path)) as conn:  # noqa: SLF001
+        row = conn.execute(
+            "SELECT fetched_at FROM responses WHERE key = ?;",
+            (key,),
+        ).fetchone()
+    return row[0] if row else None
+
+
+def test_an_entry_keeps_the_time_it_was_fetched(tmp_path: Path) -> None:
+    cache = ProviderCache(tmp_path / "p.db")
+    before = time.time()
+    cache.set("k", {"v": 1})
+    fetched = _fetched_at(cache, "k")
+    assert fetched is not None
+    assert before <= fetched <= time.time()
+
+
+def test_a_database_from_before_fetch_times_is_migrated_as_unknown(
+    tmp_path: Path,
+) -> None:
+    """Old rows keep NULL: the expiry minus today's TTL would be a guess."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(str(path)) as conn:
+        conn.executescript(
+            "CREATE TABLE responses (key TEXT PRIMARY KEY, value TEXT NOT NULL,"
+            " expires_at REAL NOT NULL);",
+        )
+        conn.execute(
+            "INSERT INTO responses VALUES ('k', '{\"v\": 1}', ?);",
+            (time.time() + 60,),
+        )
+
+    cache = ProviderCache(path)
+
+    assert cache.get("k") == {"v": 1}
+    assert _fetched_at(cache, "k") is None
+
+
+def test_a_hit_tells_the_evidence_trace_when_it_was_fetched(tmp_path: Path) -> None:
+    cache = ProviderCache(tmp_path / "p.db")
+
+    class Ror:
+        def search_organizations(self, query: str) -> dict[str, str]:
+            return cache.get_or_set(f"ror:{query}", lambda: {"name": query})
+
+    log = QueryLog(run_id="cache-run", extract_full_path="https://github.com/acme/tool")
+    token = query_log_var.set(log)
+    try:
+        ror = observe_provider(Ror(), "ror")
+        ror.search_organizations("EPFL")
+        fetched = _fetched_at(cache, "ror:EPFL")
+        ror.search_organizations("EPFL")
+    finally:
+        query_log_var.reset(token)
+
+    fresh, hit = log.evidence.queries.values()
+    assert fresh["cache_hit"] is False
+    assert fresh["fetched_at"] == fresh["ended"]
+    assert hit["cache_hit"] is True
+    assert fetched is not None
+    assert hit["fetched_at"] is not None
+    assert abs(_epoch(hit["fetched_at"]) - fetched) < _SAME_MOMENT
+    node = next(n for n in log.evidence.document([])["@graph"] if n["@id"] == hit["id"])
+    assert node["gme:fetchedAt"] == hit["fetched_at"]
+
+
+def test_a_hit_on_an_entry_with_no_fetch_time_leaves_it_unknown(tmp_path: Path) -> None:
+    cache = ProviderCache(tmp_path / "p.db")
+    cache.set("k", {"name": "EPFL"})
+    with sqlite3.connect(str(cache._db_path)) as conn:  # noqa: SLF001
+        conn.execute("UPDATE responses SET fetched_at = NULL;")
+
+    class Ror:
+        def search_organizations(self, _query: str) -> dict[str, str]:
+            return cache.get("k")
+
+    log = QueryLog(run_id="cache-run", extract_full_path="https://github.com/acme/tool")
+    token = query_log_var.set(log)
+    try:
+        observe_provider(Ror(), "ror").search_organizations("EPFL")
+    finally:
+        query_log_var.reset(token)
+
+    [query] = log.evidence.queries.values()
+    assert query["cache_hit"] is True
+    assert query["fetched_at"] is None
+
+
+def _epoch(value: str) -> float:
+    from datetime import datetime  # noqa: PLC0415
+
+    return datetime.fromisoformat(value).timestamp()

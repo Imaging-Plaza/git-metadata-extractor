@@ -26,6 +26,20 @@ class PlatformRule(DataModel, frozen=True):
     default_host: bool = True
 
 
+class RetrievalStatusRule(DataModel, frozen=True):
+    """Which source platform each observed provider call asked.
+
+    `platform_by_service` is keyed by the provider name before the first dot of
+    an evidence query's service (`orcid` in `orcid.get_person_by_orcid`). A
+    provider with no entry asks no single platform and gives no status.
+    `always_reported` platforms get a status in every run, `Skipped` when the
+    run made no call to them, so an absent output is never ambiguous for them.
+    """
+
+    platform_by_service: dict[str, str]
+    always_reported: list[str]
+
+
 class ResolverRule(DataModel, frozen=True):
     match_keys: list[str]
     id_priority: list[str] = Field(default_factory=list)
@@ -69,6 +83,7 @@ class OntologyPolicy(PolicyHeader):
     source_url_fields: list[str]
     index_backed_platforms: list[str]
     part_of_run_types: list[str]
+    retrieval_status: RetrievalStatusRule
 
     @model_validator(mode="after")
     def declared_terms(self):
@@ -107,6 +122,8 @@ class OntologyPolicy(PolicyHeader):
             *self.registry_platforms.values(),
             *self.source_by_property.values(),
             *self.index_backed_platforms,
+            *self.retrieval_status.platform_by_service.values(),
+            *self.retrieval_status.always_reported,
         ]:
             _enum_value("raw.repository", "pulse:platform", platform)
         return self

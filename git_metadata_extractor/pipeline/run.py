@@ -1059,7 +1059,22 @@ def _project_substrate(state: PipelineState) -> None:
     `substrate_write` is what folds it into the meta graph. Until then the
     outputs reference the run by its IRI, which `run_iri(run_id)` already
     determines.
+
+    Each output is stamped with `prov:generatedAtTime`, the moment it was
+    projected. That is when the output came to exist, not when its source was
+    read: a provider-cache hit can supply data fetched days earlier. The fetch
+    time of each call is in the evidence trace (`gme:fetchedAt`).
+
+    Each output also carries `pulse:retrievalStatus`, how its source answered
+    this run's calls, and a source the run asked but got nothing from still
+    gets an output. Read from the evidence trace, which is complete by now: no
+    stage after this one calls a provider.
     """
+    from datetime import datetime, timezone  # noqa: PLC0415
+
+    from git_metadata_extractor.pipeline.stages.retrieval_status import (  # noqa: PLC0415
+        observed_retrieval_statuses,
+    )
     from git_metadata_extractor.pipeline.stages.substrate import (  # noqa: PLC0415
         build_substrate,
         named_graph_sizes,
@@ -1075,6 +1090,8 @@ def _project_substrate(state: PipelineState) -> None:
         nodes,
         run_id=state.run_id,
         context=load_generated_context(),
+        generated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        retrieval=observed_retrieval_statuses(),
     )
     sizes = named_graph_sizes(state.substrate)
     state.artifacts.substrate_graph_sizes = sizes

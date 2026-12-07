@@ -546,6 +546,35 @@ def test_the_projection_stage_populates_state_when_enabled(
     assert state.payload["@graph"] == flat_graph
 
 
+def test_the_projection_stage_dates_every_output(
+    monkeypatch: pytest.MonkeyPatch,
+    flat_graph: list[dict[str, Any]],
+) -> None:
+    """Each output says when it was generated, as `ExtractionOutputShape` allows.
+
+    Without it an output could name its platform and its run but not its own
+    time, so a store reader had to go through the run to date a slice.
+    """
+    monkeypatch.setenv("V2_SUBSTRATE_ENABLED", "true")
+    state = _pipeline_state()
+    state.payload = {"@graph": flat_graph}
+    before = datetime.now(timezone.utc)
+
+    _run([_stage("substrate_projection")], state)
+
+    outputs = [
+        node
+        for node in _graphs(state.substrate)[META]
+        if node.get("@type") == "pulse:ExtractionOutput"
+    ]
+    assert outputs
+    for output in outputs:
+        stamped = datetime.fromisoformat(
+            output["prov:generatedAtTime"].replace("Z", "+00:00"),
+        )
+        assert before <= stamped <= datetime.now(timezone.utc)
+
+
 def test_the_write_stage_folds_the_run_descriptor_into_the_meta_graph(
     monkeypatch: pytest.MonkeyPatch,
     flat_graph: list[dict[str, Any]],

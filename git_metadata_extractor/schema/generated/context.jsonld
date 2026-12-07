@@ -309,6 +309,9 @@
       "@type": "@id",
       "@container": "@set"
     },
+    "pulse:retrievalStatus": {
+      "@type": "@id"
+    },
     "pulse:ror": {
       "@container": "@set"
     },

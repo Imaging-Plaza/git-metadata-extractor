@@ -1,0 +1,82 @@
+diff --git a/src/ontology/ontology-definitions-provenance.ttl b/src/ontology/ontology-definitions-provenance.ttl
+index f7c5f4d..e90181d 100644
+--- a/src/ontology/ontology-definitions-provenance.ttl
++++ b/src/ontology/ontology-definitions-provenance.ttl
+@@ -165,6 +165,13 @@ prov:generatedAtTime
+     skos:prefLabel "generated at time" ;
+     skos:definition "The time an Entity was generated." .
+
++pulse:retrievalStatus
++    a rdf:Property ;
++    rdfs:range pulse:RetrievalStatusEnumeration ;
++    skos:prefLabel "retrieval status" ;
++    skos:definition "How the source an ExtractionOutput names responded to the run's lookups: answered, partially answered, refused or skipped." ;
++    rdfs:comment "<output> pulse:retrievalStatus pulse:RefusedRetrieval . An output carries its status even when it holds no entities, so a source that refused is told apart from one that answered it holds nothing. Only a pulse:AnsweredRetrieval output says that a value absent from it is absent from the source, so a consumer withdrawing values on a newer observation should do so on that status alone." .
++
+ pulse:observationKind
+     a rdf:Property ;
+     rdfs:range xsd:string ;
+@@ -207,6 +214,24 @@ pulse:observationCount
+     skos:definition "The number of times this value has been (re-)observed across runs." ;
+     rdfs:comment "<< ?s ?p ?o >> pulse:observationCount 4 — a running counter, upserted, never one triple per observation." .
+
++prov:invalidatedAtTime
++    a rdf:Property ;
++    rdfs:range xsd:dateTime ;
++    skos:prefLabel "invalidated at time" ;
++    skos:definition "The time an Entity ceased to be valid (PROV-O). On a quoted triple: when the triple was withdrawn from graph:canonical." ;
++    rdfs:comment """A withdrawal record (tombstone). The value is no longer asserted by any source, because a newer extraction of the same seed, whose output for that source was pulse:AnsweredRetrieval and still described the entity, no longer asserted it:
++  << :person1 pulse:hasProfile :infoscienceProfile1 >>
++      prov:wasDerivedFrom <raw:run1-infoscience> ;
++      prov:invalidatedAtTime "2026-02-05T02:07:00"^^xsd:dateTime ;
++      prov:wasInvalidatedBy pulse:Run2 .
++prov:wasDerivedFrom names the last output that asserted the value. The quoted triple is not in graph:canonical, so the record is what keeps the withdrawal queryable.""" .
++
++prov:wasInvalidatedBy
++    a rdf:Property ;
++    skos:prefLabel "was invalidated by" ;
++    skos:definition "The Activity that ended an Entity's validity (PROV-O). On a quoted triple: the ExtractionRun whose answer no longer asserted it." ;
++    rdfs:comment "<< ?s ?p ?o >> prov:wasInvalidatedBy ?run — the run, not the output, matching the range of prov:wasGeneratedBy." .
++
+ # ---------------------------------------------------------
+ # PLAIN TRIPLES (not RDF-star annotations)
+ # ---------------------------------------------------------
+diff --git a/src/ontology/ontology-enumerations-raw.ttl b/src/ontology/ontology-enumerations-raw.ttl
+index e5d74cb..dc8fb71 100644
+--- a/src/ontology/ontology-enumerations-raw.ttl
++++ b/src/ontology/ontology-enumerations-raw.ttl
+@@ -23,6 +23,7 @@ pulse:SpaceSdkEnumeration a rdfs:Class ; rdfs:subClassOf schema:Enumeration ; sk
+ pulse:SpaceRuntimeStatusEnumeration a rdfs:Class ; rdfs:subClassOf schema:Enumeration ; skos:prefLabel "Space Runtime Status Enumeration" ; skos:definition "Enumeration of runtime statuses a Hugging Face Space can be in." .
+ pulse:MembershipTypeEnumeration a rdfs:Class ; rdfs:subClassOf schema:Enumeration ; skos:prefLabel "Membership Type Enumeration" ; skos:definition "Enumeration of the kinds of affiliation an org:Membership can represent." .
+ pulse:IdentifierSchemeEnumeration a rdfs:Class ; rdfs:subClassOf schema:Enumeration ; skos:prefLabel "Identifier Scheme Enumeration" ; skos:definition "Enumeration of external identifier registries/schemes." .
++pulse:RetrievalStatusEnumeration a rdfs:Class ; rdfs:subClassOf schema:Enumeration ; skos:prefLabel "Retrieval Status Enumeration" ; skos:definition "Enumeration of how a source responded to the lookups one extraction run made of it." .
+
+ # Enumeration Instances - Visibility
+ pulse:PublicVisibility a pulse:VisibilityEnumeration ; skos:prefLabel "Public"@en ; skos:definition "The repository is visible to anyone."@en .
+@@ -79,3 +80,9 @@ pulse:Image a pulse:PublicationTypeEnumeration ; skos:prefLabel "Image"@en ; sko
+ pulse:Video a pulse:PublicationTypeEnumeration ; skos:prefLabel "Video"@en ; skos:definition "A video or audiovisual deposit."@en .
+ pulse:Workflow a pulse:PublicationTypeEnumeration ; skos:prefLabel "Workflow"@en ; skos:definition "A computational workflow deposit."@en .
+ pulse:PhysicalObject a pulse:PublicationTypeEnumeration ; skos:prefLabel "Physical Object"@en ; skos:definition "A physical object deposit (e.g. a 3D-printable design)."@en .
++
++# Enumeration Instances - Retrieval Status
++pulse:AnsweredRetrieval a pulse:RetrievalStatusEnumeration ; skos:prefLabel "Answered"@en ; skos:definition "The source answered every lookup the run made of it, counting an answer that it holds no such record. A value absent from the output was looked for and not found."@en .
++pulse:PartiallyAnsweredRetrieval a pulse:RetrievalStatusEnumeration ; skos:prefLabel "Partially Answered"@en ; skos:definition "The source answered some lookups and refused or failed others. What the output holds is real, but a value absent from it may be one the source never answered for."@en .
++pulse:RefusedRetrieval a pulse:RetrievalStatusEnumeration ; skos:prefLabel "Refused"@en ; skos:definition "Every lookup the run made of the source failed or was refused (an error, a rate limit, an access challenge). An empty output says nothing about the source's records."@en .
++pulse:SkippedRetrieval a pulse:RetrievalStatusEnumeration ; skos:prefLabel "Skipped"@en ; skos:definition "The run made no lookup of the source: it was disabled, not configured, or there was nothing to ask it. Anything the output holds was attributed to the source from another source's data."@en .
+diff --git a/src/ontology/ontology-shapes-raw.ttl b/src/ontology/ontology-shapes-raw.ttl
+index b7d0bc3..1f111eb 100644
+--- a/src/ontology/ontology-shapes-raw.ttl
++++ b/src/ontology/ontology-shapes-raw.ttl
+@@ -492,6 +492,12 @@ pulse:ExtractionOutputShape
+         sh:class pulse:SourceSnapshot ;
+         sh:maxCount 1 ;
+         sh:name "Used"
++    ] ;
++    sh:property [
++        sh:path pulse:retrievalStatus ;
++        sh:class pulse:RetrievalStatusEnumeration ;
++        sh:maxCount 1 ;
++        sh:name "Retrieval Status"
+     ] .
+
+ pulse:SourceSnapshotShape

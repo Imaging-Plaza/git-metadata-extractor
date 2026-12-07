@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.ontology
-version: '2'
+version: '3'
 raw_passthrough:
   schema:Person:
   - schema:name
@@ -147,3 +147,28 @@ part_of_run_types:
 - schema:Person
 - schema:ScholarlyArticle
 - schema:SoftwareSourceCode
+retrieval_status:
+  # Provider name in an evidence query's service -> the platform it asks.
+  platform_by_service:
+    github: pulse:GitHub
+    github_rag: pulse:GitHub
+    orcid: pulse:ORCID
+    orcid_rag: pulse:ORCID
+    ror: pulse:ROR
+    ror_rag: pulse:ROR
+    infoscience: pulse:Infoscience
+    infoscience_rag: pulse:Infoscience
+    huggingface_rag: pulse:HuggingFace
+    openalex_rag: pulse:OpenAlex
+    zenodo_rag: pulse:Zenodo
+    snsf_rag: pulse:SNSF
+    swissubase_rag: pulse:SWISSUbase
+    renkulab_rag: pulse:RenkuLab
+    epfl_graph_rag: pulse:EPFLGraph
+    ethz_research_collection_rag: pulse:ETHZResearchCollection
+  # The sources every extraction consults; each gets a status in every run.
+  always_reported:
+  - pulse:GitHub
+  - pulse:ORCID
+  - pulse:ROR
+  - pulse:Infoscience

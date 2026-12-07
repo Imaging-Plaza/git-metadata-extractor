@@ -234,13 +234,14 @@ def _claimed_dependents(
     return claimed
 
 
-def build_substrate(
+def build_substrate(  # noqa: PLR0913 — one keyword per piece of run context
     nodes: Iterable[Mapping[str, Any]],
     *,
     run_id: str,
     context: Mapping[str, Any],
     run_nodes: Iterable[Mapping[str, Any]] = (),
     generated_at: str | None = None,
+    retrieval: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Project `nodes` into the raw shapes and group them into named graphs.
 
@@ -252,13 +253,16 @@ def build_substrate(
     Returns a JSON-LD document whose top-level `@graph` holds one named-graph
     entry per `pulse:ExtractionOutput`, plus the meta graph. Empty graphs are
     dropped: a run that found nothing on a platform should not assert that it
-    has an empty slice there.
+    has an empty slice there. The output node itself stays in the meta graph
+    with its `pulse:retrievalStatus`, which says whether that nothing was an
+    answer.
     """
     raw = project_raw(
         nodes,
         run_id=run_id,
         run_nodes=run_nodes,
         generated_at=generated_at,
+        retrieval=retrieval,
     )
     by_graph = group_by_output(raw["@graph"], meta_graph=meta_graph_iri(run_id))
     return {

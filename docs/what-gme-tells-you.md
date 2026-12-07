@@ -596,7 +596,10 @@ fills an article's creation date and keywords when its source gives them.
 communities and curated collections (`pulse:Community`, `pulse:Collection`)
 and identifiers from other systems (`pulse:ExternalIdentifier`) are defined
 for other sources. Every raw record also points with `pulse:partOfRun` to a
-`pulse:ExtractionOutput`, which says which source and which run it came from.
+`pulse:ExtractionOutput`, which says which source and which run it came from,
+and when the output was made (`prov:generatedAtTime`). That is the time of the
+extraction, not necessarily when the source was read: GME may reuse an answer
+it saved earlier, for up to 30 days by default.
 
 ## What GME cannot tell you
 

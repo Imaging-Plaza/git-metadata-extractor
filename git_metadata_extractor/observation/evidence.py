@@ -441,6 +441,10 @@ class EvidenceTrace:
             }
             if query.get("ended"):
                 node["prov:endedAtTime"] = query["ended"]
+            if query.get("outcome"):
+                node["gme:outcome"] = query["outcome"]
+            if query.get("fetched_at"):
+                node["gme:fetchedAt"] = query["fetched_at"]
             if query["activity"]:
                 node["prov:wasInformedBy"] = {"@id": query["activity"]}
             if query.get("result_digest"):
@@ -548,10 +552,50 @@ def activity(
         _active.reset(token)
 
 
-def mark_cache_hit() -> None:
+def mark_cache_hit(*, fetched_at: float | None = None) -> None:
+    """Note that the current query was served from the provider cache.
+
+    `fetched_at` is when the cached response was originally fetched (epoch
+    seconds), or `None` when the cache does not know. Every hit inside one query
+    is kept, because one provider call can read several cached responses.
+    """
     query = _query.get()
     if query is not None:
         query["cache_hit"] = True
+        query.setdefault("cached_fetches", []).append(fetched_at)
+
+
+def _fetched_at(query: dict[str, Any]) -> str | None:
+    """When the data behind a successful query was fetched from its source.
+
+    The call's own end time when nothing came from the cache. Otherwise the
+    oldest cached fetch, since the answer is no fresher than its oldest part,
+    and unknown if any cached part has no recorded fetch time.
+    """
+    cached = query.get("cached_fetches")
+    if not cached:
+        return query.get("ended")
+    if any(moment is None for moment in cached):
+        return None
+    return datetime.fromtimestamp(min(cached), timezone.utc).isoformat()
+
+
+#: Failure outcomes, by provider exception. A not-found is an answer: the
+#: source was asked and holds no such record. The others are not answers.
+_FAILURE_OUTCOMES = (
+    ("ProviderNotFoundError", "not_found"),
+    ("ProviderRateLimitError", "rate_limited"),
+    ("ProviderPermissionError", "denied"),
+)
+
+
+def failure_outcome(error: BaseException) -> str:
+    """Classify a failed provider call. Matched by class name to avoid an import cycle."""
+    names = {kind.__name__ for kind in type(error).__mro__}
+    return next(
+        (outcome for name, outcome in _FAILURE_OUTCOMES if name in names),
+        "error",
+    )
 
 
 class _ObservedProvider:
@@ -586,7 +630,7 @@ class _ObservedProvider:
                 if isinstance(payload, dict) and (
                     payload.get("error") or payload.get("fetched") is False
                 ):
-                    query.update(status="failed", ended=_now())
+                    query.update(status="failed", ended=_now(), outcome="error")
                     return result
                 query.update(
                     status="success",
@@ -595,14 +639,19 @@ class _ObservedProvider:
                     values=sorted({_digest(v) for v in _values(result)}),
                     result_digest=_digest(_plain(result)),
                 )
+                query["fetched_at"] = _fetched_at(query)
                 return result
 
             async def async_call():
                 token = _query.set(query)
                 try:
                     return finish(await method(*args, **kwargs))
-                except BaseException:
-                    query.update(status="failed", ended=_now())
+                except BaseException as error:
+                    query.update(
+                        status="failed",
+                        ended=_now(),
+                        outcome=failure_outcome(error),
+                    )
                     raise
                 finally:
                     _query.reset(token)
@@ -612,8 +661,12 @@ class _ObservedProvider:
             token = _query.set(query)
             try:
                 return finish(method(*args, **kwargs))
-            except BaseException:
-                query.update(status="failed", ended=_now())
+            except BaseException as error:
+                query.update(
+                    status="failed",
+                    ended=_now(),
+                    outcome=failure_outcome(error),
+                )
                 raise
             finally:
                 _query.reset(token)

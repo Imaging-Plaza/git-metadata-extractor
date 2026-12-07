@@ -583,6 +583,20 @@ anchor an output. The EPFL Graph was excluded on the same reading until
 unit and publication records keyed by sciper, and that is entity data this
 service can attribute, so for those it is a source of record like any other.
 
+**Each output says how its source answered** — `pulse:retrievalStatus`, from
+ontology patch 11: `pulse:AnsweredRetrieval`, `PartiallyAnsweredRetrieval`,
+`RefusedRetrieval` or `SkippedRetrieval`. `pipeline/stages/retrieval_status.py`
+derives it from the request's evidence trace, and the `retrieval_status` block
+of `policies/ontology.yaml` maps each provider service to its platform. A
+`ProviderNotFoundError` is an answer ("no such record"), a rate limit, a
+permission error or any other failure is a refusal, and an LLM tool's
+unsettled `attempted` record counts as neither. Every platform the run asked,
+and GitHub, ORCID, ROR and Infoscience always, gets an output in the meta
+graph even when it holds no entity. That is what tells "Infoscience refused"
+apart from "Infoscience has no record". An output with no status (built outside
+a request, or stored before the patch) claims nothing and never licenses a
+withdrawal.
+
 Measured over `data/corpus/baseline` (119 runs): **119/119 conformant** against
 `ontology-shapes-raw.ttl` with **zero stranded entities**, 346 flat nodes →
 1,163 raw nodes across 2-5 named graphs per run — against 954 nodes and 2-4
@@ -998,7 +1012,7 @@ The service owns all index configuration, storage and embedding operations.
 
 Three caches share a single SQLite DB (path: `V2_PROVIDER_CACHE_PATH`):
 
-1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed.
+1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed. Each entry keeps the time it was fetched (`fetched_at`); a hit reports that time to the evidence trace as `gme:fetchedAt`. Rows from before the column stay `NULL`, which reads as unknown and is never estimated from the expiry.
 2. **Agent verdict cache** — LLM agent results keyed on agent name + identity. Skips a repeat LLM call for a known-good payload.
 3. **Pipeline cache** — full `/v2/extract` response for a given source URL.
 
