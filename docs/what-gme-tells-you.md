@@ -527,11 +527,11 @@ how old it is and what produced it.
       "@type": "pulse:ExtractionRun",
       "prov:startedAtTime": "2026-12-02T10:15:03Z",
       "prov:endedAtTime": "2026-12-02T10:15:41Z",
-      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor",
+      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor:4.3.0",
       "pulse:extractionSeed": ["https://github.com/example-imaging-lab/cell-counter"]
     },
     {
-      "@id": "urn:pulse:agent:git-metadata-extractor",
+      "@id": "urn:pulse:agent:git-metadata-extractor:4.3.0",
       "@type": "prov:SoftwareAgent",
       "schema:name": "git-metadata-extractor",
       "schema:softwareVersion": "4.3.0"
@@ -543,7 +543,7 @@ how old it is and what produced it.
 | Field | What it means |
 |---|---|
 | `prov:startedAtTime`, `prov:endedAtTime` | When the run started and finished |
-| `pulse:extractedBy` | The program that did it, described in the second node: its `schema:name` and `schema:softwareVersion` |
+| `pulse:extractedBy` | The program that did it, described in the second node: its `schema:name` and `schema:softwareVersion`. Each version has its own address, so runs made by different versions never share one |
 | `pulse:extractionSeed` | The address GME was asked about |
 | `prov:used` | Which version of each data source the run read, when it read the open-pulse-sources indexes. Each version is a `pulse:SourceSnapshot` node with its name, version, address and date |
 

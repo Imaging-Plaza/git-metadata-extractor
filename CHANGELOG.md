@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **Each version of GME is its own software agent.** The run description's
+  `prov:SoftwareAgent` was always `urn:pulse:agent:git-metadata-extractor`,
+  so a store holding runs from 3.0.0 and 4.3.0 had one agent with two
+  versions, against the shape's one-version limit, and could not say which
+  version made which run. The IRI now names the version
+  (`urn:pulse:agent:git-metadata-extractor:4.3.0`), as the ontology's own
+  example does. Queries that matched the old IRI need the new pattern; runs
+  already stored keep the old one.
+
 ### Removed
 
 - **Snapshot file metadata leaves the graph.** Since 4.3.0 a

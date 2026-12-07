@@ -123,7 +123,8 @@ non-Person authors), so add the fix upstream when you add a shape.
   copies; outputs from versioned sources name their `pulse:SourceSnapshot` via
   `prov:used`.
 - **`extraction_run`**: the run as `pulse:ExtractionRun` + `prov:SoftwareAgent`,
-  beside `output` rather than inside it.
+  beside `output` rather than inside it. The agent's IRI names its version
+  (`urn:pulse:agent:git-metadata-extractor:<version>`).
 
 ## Caching
 
