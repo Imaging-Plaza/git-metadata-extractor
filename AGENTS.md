@@ -1150,6 +1150,9 @@ produce canonical SHACL warnings because the ontology still requires an author.
 - Async agents must offload synchronous provider I/O with `asyncio.to_thread` so
   fan-out and cancellation remain responsive. Preserve request ContextVars;
   cancellation does not forcibly terminate an already running provider thread.
+  The same holds for stages: `run_pipeline` calls a sync stage on the event
+  loop, so a stage that uses providers is async and offloads the calls.
+  `tests/v2/test_offload_provider_io.py` checks both.
 - Contributor coverage is evidence, not an ontology field. Keep partial or
   unavailable results out of the pipeline cache. GIMIE completeness is unknown;
   bounded REST pagination describes linked accounts only. Do not report an

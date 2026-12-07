@@ -13,6 +13,7 @@ Both paths emit the same record shape so callers don't branch.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -132,7 +133,8 @@ def make_query_orcid_tool(
             query, bounded_rows, bounded_start,
         )
         record_query(service="orcid.search_persons", query=query)
-        hits = orcid_provider.search_persons(
+        hits = await asyncio.to_thread(
+            orcid_provider.search_persons,
             query,
             rows=bounded_rows,
             start=bounded_start,

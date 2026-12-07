@@ -22,6 +22,7 @@ Run all three between `apply_link_pruning_to_assembled_output` and
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from copy import deepcopy
@@ -1505,7 +1506,9 @@ async def infer_github_handle_parents(
                 queries.append(extra_query)
         if not queries:
             continue
-        shortlist = _ror_candidate_shortlist(
+        # Blocking ROR HTTP: off the event loop, which serves other requests.
+        shortlist = await asyncio.to_thread(
+            _ror_candidate_shortlist,
             handle=handle,
             org_name=org_name,
             ror_provider=ror_provider,

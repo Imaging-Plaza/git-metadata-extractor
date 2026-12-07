@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A slow provider no longer freezes the whole server.** The rule-based
+  organization agent called GitHub and ROR directly on the event loop, so one
+  slow request stalled every concurrent extraction and every `/v2/jobs` poll
+  until it returned. On a network that drops connections that was long enough
+  for polling clients to time out. Those calls, and the same mistake in the
+  LLM person agent, the LLM `query_orcid` tool and the repository agent's
+  fallback path, now run in a worker thread. So do three post-agent stages'
+  lookups: the GitHub check of `@handle` organization names
+  (`validate_org_github_handles`, which held the server for 136 s on one
+  dropped connect), the GitHub organization check in `resolve_company_to_ror`
+  and the ROR parent search in `github_handle_parents`. A test now fails when
+  an agent or a stage calls a provider on the event loop.
+
 ## [4.3.0] — 2026-12-04
 
 Infoscience can now be read from its snapshot while GitHub, ROR and ORCID

@@ -23,6 +23,7 @@ already true. Shrinking that set is plan phase 8's job.
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
@@ -1439,11 +1440,14 @@ def _guarantee_repo_author(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
-def _validate_org_github_handles(state: PipelineState) -> None:
+async def _validate_org_github_handles(state: PipelineState) -> None:
     # Checks `@handle`-style org names against GitHub before strict
     # validation, so a missing handle gets stamped or a hallucinated entity
-    # gets dropped rather than silently failing `anyOf`.
-    state.reconciled, produced = validate_org_github_handles(
+    # gets dropped rather than silently failing `anyOf`. The lookups are
+    # blocking HTTP, so the stage runs in a worker thread: on the loop, one
+    # slow lookup stalled every concurrent extraction and job poll.
+    state.reconciled, produced = await asyncio.to_thread(
+        validate_org_github_handles,
         state.reconciled,
         state.providers,
     )
