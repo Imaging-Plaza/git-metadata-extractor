@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.4.0] — 2026-12-07
+
+The raw layer now records how each source answered and when, and the
+store-side unifier acts on it: a value that a newer, answered harvest of the
+same source stops asserting leaves `graph:canonical` with a tombstone in
+`graph:prov`, and stars, forks, name, licence and description take the
+latest observed value. Each GME version is now its own `prov:SoftwareAgent`
+(`urn:pulse:agent:git-metadata-extractor:<version>`): queries that matched
+the old fixed IRI need the new pattern. Snapshot file metadata leaves the
+graph and stays in the run report. The ontology is pinned to the
+open-pulse-ontology `v3.0.0` release, which now contains what patches 10 and
+11 added. Cached extractions are recomputed once, because the mapping
+policy versions changed. A slow provider no longer stalls the server, and
+the GIMIE sidecar retries dropped GitHub connections; rebuild its image.
+
 ### Added
 
 - **Each raw-layer output says how its source answered.** A
@@ -42,7 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   so a store holding runs from 3.0.0 and 4.3.0 had one agent with two
   versions, against the shape's one-version limit, and could not say which
   version made which run. The IRI now names the version
-  (`urn:pulse:agent:git-metadata-extractor:4.3.0`), as the ontology's own
+  (`urn:pulse:agent:git-metadata-extractor:4.4.0`), as the ontology's own
   example does. Queries that matched the old IRI need the new pattern; runs
   already stored keep the old one.
 - **A tie is recorded as a tie.** When equally complete records, or records

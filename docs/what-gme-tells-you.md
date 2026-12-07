@@ -527,14 +527,14 @@ how old it is and what produced it.
       "@type": "pulse:ExtractionRun",
       "prov:startedAtTime": "2026-12-02T10:15:03Z",
       "prov:endedAtTime": "2026-12-02T10:15:41Z",
-      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor:4.3.0",
+      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor:4.4.0",
       "pulse:extractionSeed": ["https://github.com/example-imaging-lab/cell-counter"]
     },
     {
-      "@id": "urn:pulse:agent:git-metadata-extractor:4.3.0",
+      "@id": "urn:pulse:agent:git-metadata-extractor:4.4.0",
       "@type": "prov:SoftwareAgent",
       "schema:name": "git-metadata-extractor",
-      "schema:softwareVersion": "4.3.0"
+      "schema:softwareVersion": "4.4.0"
     }
   ]
 }
