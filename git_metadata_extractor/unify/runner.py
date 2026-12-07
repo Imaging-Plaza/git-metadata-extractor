@@ -36,6 +36,7 @@ from git_metadata_extractor.unify.cluster import (
     cluster_records,
     group_by_type,
 )
+from git_metadata_extractor.unify.history import OutputInfo, parse_time
 from git_metadata_extractor.unify.merge import (
     MergedEntity,
     Selection,
@@ -91,6 +92,10 @@ class UnifyReport(InternalModel):
     #: References still pointing at a renamed IRI after the remap pass. Unlike
     #: `dangling`, this must be empty — every entry is broken by construction.
     stale: dict[str, list[str]] = Field(default_factory=dict)
+    #: Records a newer, fully answered run over the same seed replaced.
+    superseded_records: int = 0
+    #: Canonical values no remaining record asserts, recorded as tombstones.
+    withdrawn: int = 0
     #: What the provenance pass wrote, when it ran.
     provenance: Any = None
     #: `property -> how many entities dropped it` because the closed canonical
@@ -108,9 +113,14 @@ class UnifyReport(InternalModel):
             f"{self.clusters} clusters ({self.cross_graph_clusters} cross-run), "
             f"wrote {self.entities_written} entities + {self.aliases_written} aliases "
             f"[{types}] renamed={self.remapped_references} "
-            f"contested={len(self.contested)} dangling={len(self.dangling)}"
+            f"contested={len(self.contested)} dangling={len(self.dangling)} "
+            f"superseded={self.superseded_records} withdrawn={self.withdrawn}"
             + (f" STALE={len(self.stale)}" if self.stale else "")
-            + (f" dropped={sum(self.dropped_properties.values())}" if self.dropped_properties else "")
+            + (
+                f" dropped={sum(self.dropped_properties.values())}"
+                if self.dropped_properties
+                else ""
+            )
             + (f" prov[{self.provenance.summary()}]" if self.provenance else "")
         )
 
@@ -157,6 +167,61 @@ async def read_substrate(store: OxigraphStore) -> list[Record]:
     return list(by_key.values())
 
 
+async def read_outputs(store: OxigraphStore) -> dict[str, OutputInfo]:
+    """Every `pulse:ExtractionOutput`'s time, status, platform and run seeds.
+
+    The outputs, their runs and their snapshots share the run's meta graph, so
+    one graph pattern binds them without crossing graphs. The time is the
+    harvest time: the snapshot's when the output used one, else the output's
+    own, else the run's start (see `unify.history`).
+    """
+    rows = await store.select(
+        """
+        PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>
+        PREFIX prov: <http://www.w3.org/ns/prov#>
+        SELECT ?out ?run ?platform ?status ?generated ?snapshot ?started ?seed WHERE {
+          GRAPH ?g {
+            ?out a pulse:ExtractionOutput ;
+                 prov:wasGeneratedBy ?run .
+            OPTIONAL { ?out pulse:platform ?platform }
+            OPTIONAL { ?out pulse:retrievalStatus ?status }
+            OPTIONAL { ?out prov:generatedAtTime ?generated }
+            OPTIONAL { ?out prov:used ?snap . ?snap prov:generatedAtTime ?snapshot }
+            OPTIONAL { ?run prov:startedAtTime ?started }
+            OPTIONAL { ?run pulse:extractionSeed ?seed }
+          }
+        }
+        """,
+    )
+    fields: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        output = _binding(row, "out")
+        run = _binding(row, "run")
+        if not (output and run):
+            continue
+        entry = fields.setdefault(output, {"graph": output, "run": run, "seeds": set()})
+        for name in ("platform", "status", "generated", "snapshot", "started"):
+            value = _binding(row, name)
+            if value is not None:
+                entry.setdefault(name, value)
+        seed = _binding(row, "seed")
+        if seed:
+            entry["seeds"].add(seed)
+    return {
+        output: OutputInfo(
+            graph=output,
+            run=entry["run"],
+            platform=entry.get("platform"),
+            status=entry.get("status"),
+            observed_at=parse_time(entry.get("snapshot"))
+            or parse_time(entry.get("generated"))
+            or parse_time(entry.get("started")),
+            seeds=frozenset(entry["seeds"]),
+        )
+        for output, entry in fields.items()
+    }
+
+
 def _binding(row: Mapping[str, Any], name: str) -> str | None:
     entry = row.get(name)
     if not isinstance(entry, dict):
@@ -192,8 +257,13 @@ def unify_records(
     records: Iterable[Record],
     *,
     policy: MergePolicy | None = None,
+    outputs: Mapping[str, OutputInfo] | None = None,
 ) -> tuple[list[MergedEntity], UnifyReport]:
-    """Cluster and merge, with no I/O. The whole decision path, testable."""
+    """Cluster and merge, with no I/O. The whole decision path, testable.
+
+    `outputs` (from `read_outputs`) turns on time: supersession, withdrawals
+    and recency. Without it every record counts, as before.
+    """
     active = policy or default_policy()
     items = list(records)
     report = UnifyReport(
@@ -217,7 +287,7 @@ def unify_records(
         for cluster in clusters:
             if len(cluster.graphs) > 1:
                 report.cross_graph_clusters += 1
-            merged.append(merge_cluster(cluster, active))
+            merged.append(merge_cluster(cluster, active, outputs=outputs))
 
     # A renamed entity leaves every edge that pointed at its old IRI dangling,
     # and `graph:canonical` is validated by closed shapes with `sh:class`
@@ -243,6 +313,8 @@ def unify_records(
     report.aliases_written = sum(len(entity.aliases) for entity in merged)
     report.remapped_references = len(mapping)
     report.contested = contested_selections(merged)
+    report.superseded_records = sum(entity.superseded for entity in merged)
+    report.withdrawn = sum(len(entity.withdrawals) for entity in merged)
     report.dangling = dangling_references(merged)
     for entity in merged:
         for prop in entity.dropped:
@@ -326,7 +398,8 @@ async def unify_store(  # noqa: PLR0913 — one keyword per independent stage
 
     active = policy or default_policy()
     records = await read_substrate(store)
-    merged, report = unify_records(records, policy=active)
+    outputs = await read_outputs(store)
+    merged, report = unify_records(records, policy=active, outputs=outputs)
     if not write:
         logger.info("unify: %s (dry run)", report.summary())
         return report
@@ -353,6 +426,7 @@ __all__ = [
     "CANONICAL_GRAPH",
     "UnifyReport",
     "canonical_document",
+    "read_outputs",
     "read_substrate",
     "unify_records",
     "unify_store",

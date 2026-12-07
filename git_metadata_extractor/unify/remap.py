@@ -111,7 +111,37 @@ def remap_entities(
             _remap_selection(selection, mapping, subject=entity.iri)
             for selection in entity.selections
         )
+        entity.withdrawals = _remap_withdrawals(entity, mapping)
     return items
+
+
+def _remap_withdrawals(entity: Any, mapping: Mapping[str, str]) -> tuple[Any, ...]:
+    """Withdrawals rewritten like selections, minus those the rename dissolved.
+
+    An older record that pointed at `https://github.com/jdoe` and a newer one
+    pointing at `https://orcid.org/...` for the same person disagree only in
+    name. Once the remap makes them one IRI, the "withdrawn" reference is the
+    one canonical still holds, so no tombstone is owed.
+    """
+    out = []
+    for withdrawal in entity.withdrawals:
+        value = (
+            mapping.get(str(withdrawal.value), withdrawal.value)
+            if withdrawal.is_reference
+            else withdrawal.value
+        )
+        held = entity.properties.get(withdrawal.prop)
+        items = held if isinstance(held, list) else [held]
+        if any(
+            (item.get("@id") if isinstance(item, dict) else item) == value
+            for item in items
+            if item is not None
+        ):
+            continue
+        out.append(
+            withdrawal.model_copy(update={"subject": entity.iri, "value": value}),
+        )
+    return tuple(out)
 
 
 def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str) -> Any:

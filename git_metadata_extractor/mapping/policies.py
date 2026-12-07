@@ -135,6 +135,9 @@ class MergeRules(PolicyHeader):
     dispositions: dict[str, Literal["union", "select", "per_run", "max", "min"]]
     resolvers: dict[str, ResolverRule]
     iri_templates: dict[str, str]
+    #: SELECT properties whose value changes over time, so the most recently
+    #: observed value wins over completeness.
+    recency_properties: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def declared_terms(self):
@@ -148,6 +151,7 @@ class MergeRules(PolicyHeader):
             "per-run properties",
         )
         _known(self.iri_templates, fields, "identity templates")
+        _known(self.recency_properties, fields, "recency properties")
         uncapped = set().union(
             *(
                 _properties({kind: model})
@@ -162,6 +166,12 @@ class MergeRules(PolicyHeader):
             if key not in uncapped
         ):
             message = "Always-capped properties cannot use union"
+            raise ValueError(message)
+        if any(
+            self.dispositions.get(prop) not in (None, "select")
+            for prop in self.recency_properties
+        ):
+            message = "Recency applies only to selected (single-valued) properties"
             raise ValueError(message)
         for kind, rule in self.resolvers.items():
             entity_fields = _properties({kind: models[kind]})

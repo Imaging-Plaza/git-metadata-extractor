@@ -698,6 +698,31 @@ function of the substrate, so the writer `DROP`s and rewrites it. Losing it
 costs one re-run; losing the substrate — which is append-only and never
 rewritten — loses data.
 
+**A newer answer replaces an older one** (`unify/history.py`, since
+2026-12-07). `runner.read_outputs` reads each output's platform, status, seeds
+and harvest time: the `prov:generatedAtTime` of the snapshot it used, else its
+own, else the run's `prov:startedAtTime`. Within a cluster a record is
+*superseded* when a later output from the **same platform**, over the **same
+seed set**, with status **answered**, also describes the entity. Values that
+only superseded records asserted leave canonical and get a tombstone in
+`graph:prov` (below). `MAX`/`MIN` and `PER_RUN` properties are never
+withdrawn: 43 after 40 is a newer total, not a withdrawn 40. The same-seed rule
+keeps a run over repository A from withdrawing the contributions to B that
+`UNION` accumulated. Identity still comes from every record in the cluster.
+
+Known limit: an entity a source stops describing altogether is never withdrawn,
+because the substrate cannot yet tell "asked and found nothing" from "never
+asked" at the level of one entity.
+
+**Recency beats completeness for values that drift.** For the
+`recency_properties` in `policies/merge.yaml` (`pulse:repositoryStars`,
+`pulse:repositoryForks`, `schema:name`, `schema:license`, `schema:description`)
+the value with the latest harvest time wins, with rule `latest-observation`.
+Other `SELECT` properties still prefer the most complete record. Two different
+values at the same latest time, or from equally complete records, are recorded
+with rule `tie` and decided by a stable order, so the choice is reproducible
+and visibly arbitrary.
+
 ## Provenance (`graph:prov`, since 2026-09-09)
 
 A value the unifier *chose* is a derived
@@ -720,7 +745,7 @@ repo's: `ontology-definitions-provenance.ttl` documents every annotation
 property with a worked `<< ?s ?p ?o >>` example *and* the query to read it
 back. Nothing here invents a term.
 
-Four rules worth knowing:
+Rules worth knowing:
 
 - **RDF-star is store-only.** rdflib 6.3.2 cannot serialise a quoted triple and
   pyshacl 0.28.1 cannot validate one, so the writer emits `INSERT DATA` text
@@ -738,6 +763,13 @@ Four rules worth knowing:
   carries them forward, so a re-observation bumps the counter and keeps the
   first date. Superseded values are pruned, which discards their history —
   the "cheap corner" the cost profile chooses over a full audit trail.
+- **Withdrawals are tombstones:** `<< s p o >> prov:wasDerivedFrom <the last
+  output that asserted it> ; prov:invalidatedAtTime <the replacing output's
+  harvest time> ; prov:wasInvalidatedBy <its run>`. Both are PROV-O terms,
+  documented in the provenance definitions by patch 11. Tombstones are a pure
+  function of the substrate like canonical: every pass rewrites them, so a value
+  asserted again by a newer answer loses its tombstone. The prune leaves them
+  alone, because a triple missing from canonical is what they record.
 - **`pulse:samePersonAs` / `sameOrganizationAs` live here as plain triples**,
   not on the canonical node. The ontology says so, and the shapes require it:
   `PersonShape` is `sh:closed` and ignores only `( rdf:type owl:sameAs )`, which
@@ -871,9 +903,10 @@ anyone remembering to add a test.
 `/v2/graph/provenance` cannot be JSON-LD: `graph:prov` holds RDF-star quoted
 triples and the pinned rdflib cannot serialise one, so it answers with a flat
 list of records built from SPARQL bindings. That is permanent, not a stopgap.
-An empty `records` list means **no value on that subject was contested**, not
-that provenance is missing — which is what every subject answers on real data
-today.
+An empty `records` list means **no value on that subject was contested or
+withdrawn**, not that provenance is missing — which is what every subject
+answers on real data today. A withdrawn value's record carries `withdrawn_at`
+and `withdrawn_by` instead of an `observation_kind`.
 
 **Auth:** `/v2/extract` and `/v2/jobs/{id}` require
 `Authorization: Bearer <API_TOKEN>` (see the `API_TOKEN` row below). `/`,

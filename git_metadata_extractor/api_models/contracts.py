@@ -272,7 +272,12 @@ class V2GraphEntityResponse(BaseModel):
 
 
 class V2ProvenanceRecord(BaseModel):
-    """One chosen value, and how it was chosen.
+    """One chosen value and how it was chosen, or one withdrawn value.
+
+    A withdrawn value has `withdrawn_at` and `withdrawn_by` and no
+    `observation_kind`: it is not in `graph:canonical` any more, because a
+    newer answer from the same source no longer asserted it. `derived_from` and
+    `run` then name the last output and run that did assert it.
 
     Flat rather than JSON-LD because it describes an RDF-star quoted triple,
     and the pinned rdflib cannot serialise one — so this is built from SPARQL
@@ -293,14 +298,20 @@ class V2ProvenanceRecord(BaseModel):
     first_observed_on: str | None = None
     last_confirmed_on: str | None = None
     observed_on: str | None = None
+    #: When the value was withdrawn: the harvest time of the newer output that
+    #: no longer asserted it (`prov:invalidatedAtTime`).
+    withdrawn_at: str | None = None
+    #: The run whose answer withdrew it (`prov:wasInvalidatedBy`).
+    withdrawn_by: str | None = None
 
 
 class V2GraphProvenanceResponse(BaseModel):
-    """Why each chosen value for one subject won.
+    """Why each chosen value for one subject won, and which values were withdrawn.
 
-    An empty `records` list means no value on this subject was *contested* —
-    not that provenance is missing. A single-source value is already attributed
-    by the named graph it sits in, so nothing is recorded for it.
+    An empty `records` list means no value on this subject was *contested* or
+    withdrawn — not that provenance is missing. A single-source value is
+    already attributed by the named graph it sits in, so nothing is recorded
+    for it.
     """
 
     subject: str

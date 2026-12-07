@@ -16,6 +16,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   source that answered it held no record both left no trace. A "not found"
   answer counts as an answer; a rate limit, a permission error or a WAF
   challenge counts as a refusal.
+- **The store-side unifier withdraws what a source stops asserting.** When a
+  newer run over the same seed gets an *answered* output from a source that
+  still describes the entity, values only the older records asserted leave
+  `graph:canonical`. Each gets a tombstone in `graph:prov`
+  (`prov:invalidatedAtTime`, `prov:wasInvalidatedBy`, and the last output that
+  asserted it). Refused, partial and skipped outputs withdraw nothing, nor do
+  outputs stored before this release. Running totals and extremes
+  (`pulse:contributionCount`, contribution dates) are never withdrawn. An
+  entity a source stops describing altogether is not withdrawn yet.
+- **The latest harvest wins for values that drift.** Stars, forks, name,
+  licence and description now take the most recently observed value (rule
+  `latest-observation`) instead of the one from the most complete record.
+  The time is the snapshot's when the output used one, else the output's, else
+  the run start.
 - **The provider cache remembers when it fetched each entry.** A cache hit
   reports that time to the evidence trace as `gme:fetchedAt`, so a run can say
   how old the data it served was. Entries cached before this release have no
@@ -31,9 +45,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   (`urn:pulse:agent:git-metadata-extractor:4.3.0`), as the ontology's own
   example does. Queries that matched the old IRI need the new pattern; runs
   already stored keep the old one.
-- **Mapping policy version:** `policies/ontology.yaml` 3. The mapping
-  fingerprint is part of the pipeline and verdict cache keys, so cached
-  extractions are recomputed once.
+- **A tie is recorded as a tie.** When equally complete records, or records
+  harvested at the same moment, disagree on a value, the unifier still picks
+  one by a stable order but records the choice with rule `tie` instead of
+  `most-complete-source`.
+- **Mapping policy versions:** `policies/ontology.yaml` 3 and
+  `policies/merge.yaml` 2. The mapping fingerprint is part of the pipeline and
+  verdict cache keys, so cached extractions are recomputed once.
 
 ### Removed
 
