@@ -187,7 +187,7 @@ class OrganizationAgentV2:
 
         github_org: dict[str, Any] = {}
         if github_lookup_enabled:
-            github_org = providers.github.get_organization(org_name)
+            github_org = await asyncio.to_thread(providers.github.get_organization, org_name)
 
         # Profile README (`<org>/.github/profile/README.md`) — the richest
         # free-text "what is this org" text GitHub exposes. Fetched directly
@@ -196,7 +196,8 @@ class OrganizationAgentV2:
         org_profile_readme: str | None = None
         if github_lookup_enabled:
             try:
-                readme = providers.github.get_profile_readme(
+                readme = await asyncio.to_thread(
+                    providers.github.get_profile_readme,
                     org_name,
                     is_organization=True,
                 )
@@ -240,7 +241,7 @@ class OrganizationAgentV2:
             ror_id_hint = context.get("ror_id")
             try:
                 if isinstance(ror_id_hint, str) and ror_id_hint:
-                    ror_record = providers.ror.get_organization(ror_id_hint)
+                    ror_record = await asyncio.to_thread(providers.ror.get_organization, ror_id_hint)
                 else:
                     ror_query = (
                         context.get("ror_query")
@@ -248,7 +249,10 @@ class OrganizationAgentV2:
                         or github_org.get("login")
                         or org_name
                     )
-                    ror_matches = providers.ror.search_organizations(str(ror_query))
+                    ror_matches = await asyncio.to_thread(
+                        providers.ror.search_organizations,
+                        str(ror_query),
+                    )
                     if ror_matches:
                         ror_record = _select_ror_match(
                             ror_matches,

@@ -30,10 +30,11 @@ from rdflib import Dataset, URIRef
 from git_metadata_extractor.agents.runtime import AgentRuntime
 from git_metadata_extractor.pipeline.run import PAYLOAD_CHAIN
 from git_metadata_extractor.pipeline.runner import Stage, run_pipeline
+from git_metadata_extractor.pipeline.settings import PACKAGE_NAME, PACKAGE_VERSION
 from git_metadata_extractor.pipeline.stages.extraction_run import (
-    SOFTWARE_AGENT_IRI,
     build_extraction_run,
     run_iri,
+    software_agent_iri,
 )
 from git_metadata_extractor.pipeline.stages.raw_projection import (
     extraction_output_iri,
@@ -320,7 +321,8 @@ def test_the_run_node_can_be_carried_so_the_reference_resolves(
     )
     doc = _substrate(flat_graph, run_nodes=run_doc["@graph"])
 
-    assert {run_iri(RUN_ID), SOFTWARE_AGENT_IRI} <= _ids(_graphs(doc)[META])
+    agent = software_agent_iri("git-metadata-extractor", "3.0.0")
+    assert {run_iri(RUN_ID), agent} <= _ids(_graphs(doc)[META])
 
 
 # --------------------------------------------------------------------------
@@ -544,6 +546,35 @@ def test_the_projection_stage_populates_state_when_enabled(
     assert state.payload["@graph"] == flat_graph
 
 
+def test_the_projection_stage_dates_every_output(
+    monkeypatch: pytest.MonkeyPatch,
+    flat_graph: list[dict[str, Any]],
+) -> None:
+    """Each output says when it was generated, as `ExtractionOutputShape` allows.
+
+    Without it an output could name its platform and its run but not its own
+    time, so a store reader had to go through the run to date a slice.
+    """
+    monkeypatch.setenv("V2_SUBSTRATE_ENABLED", "true")
+    state = _pipeline_state()
+    state.payload = {"@graph": flat_graph}
+    before = datetime.now(timezone.utc)
+
+    _run([_stage("substrate_projection")], state)
+
+    outputs = [
+        node
+        for node in _graphs(state.substrate)[META]
+        if node.get("@type") == "pulse:ExtractionOutput"
+    ]
+    assert outputs
+    for output in outputs:
+        stamped = datetime.fromisoformat(
+            output["prov:generatedAtTime"].replace("Z", "+00:00"),
+        )
+        assert before <= stamped <= datetime.now(timezone.utc)
+
+
 def test_the_write_stage_folds_the_run_descriptor_into_the_meta_graph(
     monkeypatch: pytest.MonkeyPatch,
     flat_graph: list[dict[str, Any]],
@@ -563,7 +594,8 @@ def test_the_write_stage_folds_the_run_descriptor_into_the_meta_graph(
     )
 
     assert state.substrate is not None
-    assert {run_iri(RUN_ID), SOFTWARE_AGENT_IRI} <= _ids(_graphs(state.substrate)[META])
+    agent = software_agent_iri(PACKAGE_NAME, PACKAGE_VERSION)
+    assert {run_iri(RUN_ID), agent} <= _ids(_graphs(state.substrate)[META])
     # No store configured: projected and returned, written nowhere.
     assert "substrate_quads_written" not in state.extras
     assert state.warnings == []
@@ -840,4 +872,3 @@ def test_a_profile_follows_its_own_platform_not_its_subjects_first_graph() -> No
     profile = "urn:pulse:profile:github:jdoe"
     assert profile in _ids(graphs[f"urn:pulse:output:{RUN_ID}:github"])
     assert profile not in _ids(graphs[f"urn:pulse:output:{RUN_ID}:orcid"])
-

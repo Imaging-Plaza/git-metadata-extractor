@@ -3,13 +3,12 @@
 Local, reviewable deltas against the pinned `vendor/open-pulse-ontology`
 submodule.
 
-**Active patch:** `10-snapshot-upstream-lineage.patch` records snapshot and
-original upstream dataset lineage; see [snapshot provenance](../../docs/snapshot-sources.md).
-The series 01–09 below was upstreamed in
-sdsc-ordes/open-pulse-ontology#27 (merged into #25) and is part of `develop`
-since `83074e9` (2026-10-01), which is now the pin. The table stays as the
-record of why each change exists: code, tests and docs still refer to them as
-"patch NN".
+**Active patches:** none. The pin is the ontology's `v3.0.0` release
+(`881dfea`, 2026-12-07). The series 01–09 below was upstreamed in
+sdsc-ordes/open-pulse-ontology#27 (merged into #25); patches 10 and 11 in
+sdsc-ordes/open-pulse-ontology#28, released in `v3.0.0`. The table and the
+sections below stay as the record of why each change exists: code, tests and
+docs still refer to them as "patch NN".
 
 The mechanism stands for future deltas. The submodule stays on an **immutable
 upstream commit**; patches are applied at model-generation time, never
@@ -54,7 +53,7 @@ Or by hand, in order, from the repo root:
 
 ```bash
 git -C vendor/open-pulse-ontology checkout -- .
-for p in ontology/patches/0*.patch; do
+for p in ontology/patches/[0-9][0-9]-*.patch; do
     git -C vendor/open-pulse-ontology apply "../../$p"
 done
 ```
@@ -83,16 +82,37 @@ Suggested branch/commit per patch:
 | 07 | `feat/source-platform-enumerations` | `feat(enumerations): add the five indexed sources that had no platform term` |
 | 08 | `feat/source-snapshot` | `feat(shapes): let an ExtractionOutput name the source version it read` |
 
-### Snapshot lineage (patch 10)
+### Snapshot lineage (patch 10, upstreamed in v3.0.0)
 
-`10-snapshot-upstream-lineage.patch` extends the current pinned shapes so an
+`10-snapshot-upstream-lineage.patch` extended the pinned shapes so an
 extraction run can `prov:used` multiple `pulse:SourceSnapshot` nodes, and each
 Rete materialization can `prov:wasDerivedFrom` its original `prov:Entity` export.
-`schema:additionalProperty` links bounded metadata assertions represented as
-`schema:PropertyValue` nodes. These distinguish the Rete format/engine and HTTP
-validators from original dataset versions/dates and the evidence for them.
 No original version is inferred from an object upload or conversion timestamp.
+The file's format, engine and HTTP validators have no ontology property and stay
+in the run report; an earlier draft carried them as `schema:PropertyValue` nodes
+under `schema:additionalProperty`, which the upstreamed version does not
+add.
 Generated Pydantic models/context and RDF/SHACL regression tests cover the change.
+
+### Retrieval status and withdrawal (patch 11, upstreamed in v3.0.0)
+
+`11-retrieval-status-and-withdrawal.patch` added `pulse:retrievalStatus` to the
+closed `ExtractionOutputShape` (at most one, `sh:class
+pulse:RetrievalStatusEnumeration`) with four members: `pulse:AnsweredRetrieval`,
+`pulse:PartiallyAnsweredRetrieval`, `pulse:RefusedRetrieval` and
+`pulse:SkippedRetrieval`. Before it, an output existed only when its source
+contributed an entity, so a source that refused every call and a source that
+answered it held nothing produced the same substrate: nothing. A consumer
+cannot withdraw a value on an absence it cannot read, so only an *answered*
+output licenses withdrawal.
+
+It also declares `prov:invalidatedAtTime` and `prov:wasInvalidatedBy` in the
+provenance vocabulary, with the tombstone the unifier writes in `graph:prov`
+when a newer answered run no longer asserts a value:
+`<< s p o >> prov:wasDerivedFrom <last output> ; prov:invalidatedAtTime T ;
+prov:wasInvalidatedBy <run>`. Both are PROV-O terms; the patch documents them
+and invents nothing. No shape changes for them: `graph:prov` cannot be
+validated (see the provenance shapes' header).
 
 Delete the patch file once its commit is merged. An empty `ontology/patches/`
 means the submodule pin alone describes the ontology, which is the goal.

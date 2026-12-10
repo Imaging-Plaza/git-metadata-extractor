@@ -24,6 +24,7 @@ from git_metadata_extractor.schema.generated.enumerations import (
     OrganizationType,
     Platform,
     RepositoryType,
+    RetrievalStatus,
     SpaceRuntimeStatus,
     SpaceSdk,
     Visibility,
@@ -121,6 +122,9 @@ class ExtractionOutputModel(BaseModel):
     )
     pulse_platform: Platform | None = Field(
         None, alias="pulse:platform", description="Platform"
+    )
+    pulse_retrievalStatus: RetrievalStatus | None = Field(
+        None, alias="pulse:retrievalStatus", description="Retrieval Status"
     )
 
 
@@ -708,9 +712,6 @@ class SourceSnapshotModel(BaseModel):
     pulse_platform: Platform | None = Field(
         None, alias="pulse:platform", description="Platform"
     )
-    schema_additionalProperty: list[str] | None = Field(
-        None, alias="schema:additionalProperty", description="Snapshot Metadata"
-    )
     schema_name: str | None = Field(None, alias="schema:name", description="Name")
     schema_softwareVersion: str | None = Field(
         None, alias="schema:softwareVersion", description="Version"
@@ -750,7 +751,13 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
         {"pulse:identifierScheme", "schema:identifier"}
     ),
     "pulse:ExtractionOutput": frozenset(
-        {"prov:generatedAtTime", "prov:used", "prov:wasGeneratedBy", "pulse:platform"}
+        {
+            "prov:generatedAtTime",
+            "prov:used",
+            "prov:wasGeneratedBy",
+            "pulse:platform",
+            "pulse:retrievalStatus",
+        }
     ),
     "pulse:Funding": frozenset({"schema:funder", "time:hasEnd"}),
     "schema:ScholarlyArticle": frozenset(

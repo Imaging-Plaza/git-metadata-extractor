@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.merge
-version: '1'
+version: '2'
 per_run_properties:
 - pulse:partOfRun
 dispositions:
@@ -79,3 +79,11 @@ iri_templates:
   pulse:orcidIdentifier: https://orcid.org/{}
   pulse:doi: https://doi.org/{}
   pulse:ror: '{}'
+# Values that change over time: the most recently observed one wins, and a tie
+# at the latest time is recorded as a tie.
+recency_properties:
+- pulse:repositoryStars
+- pulse:repositoryForks
+- schema:name
+- schema:license
+- schema:description

@@ -183,21 +183,25 @@ The `extraction_run` graph and optional substrate preserve this chain:
 flowchart LR
     Run[Extraction run] -->|prov:used| Rete[Rete snapshot actually queried]
     Rete -->|prov:wasDerivedFrom| Original[Original upstream dataset/export]
-    Rete --> Details[URL, observed revision, format, engine, build timestamp]
-    Original --> Metadata[Original URL, version, as-of/export date, metadata evidence]
+    Rete --> Details[URL, observed revision, build timestamp]
+    Original --> Metadata[Original URL, version, as-of/export date]
 ```
 
-The Rete build timestamp, HTTP Last-Modified value and original export date are
-separate facts. An as-of date uses `dcterms:date`, not a guessed publication date.
-Unknown upstream versions and dates remain absent. Reviewed catalog enrichment
-is retained alongside explicit source fields from the actual remote data card.
-Multiple files from one dataset can be used in one run; they keep separate
-identities and can point to the same original export without losing evidence.
+The Rete build timestamp and original export date are separate facts. An as-of
+date uses `dcterms:date`, not a guessed publication date. Unknown upstream
+versions and dates remain absent. Multiple files from one dataset can be used in
+one run; they keep separate identities and point to the same original export.
 
-The ontology extension is tracked in
-`ontology/patches/10-snapshot-upstream-lineage.patch`. Generated models and
-context allow `prov:used` on the run and derivation/metadata links on snapshots;
-the canonical entity shapes are unchanged.
+The graph carries only what the ontology names. The file's format and engine,
+its HTTP validators (ETag, Last-Modified) and the evidence behind an export's
+version and date stay in the run report's `source_snapshots`
+(`include_run_report=true`), where reviewed catalog enrichment is kept alongside
+the explicit source fields from the remote data card.
+
+The ontology extension is part of the pinned open-pulse-ontology `v3.0.0`
+release; until then it was ontology patch 10. Generated models and context
+allow `prov:used` on the run and derivation links on snapshots; the canonical
+entity shapes are unchanged.
 
 ## Performance controls
 

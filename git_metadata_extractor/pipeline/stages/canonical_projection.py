@@ -187,6 +187,21 @@ def _platform_for(value: Any) -> tuple[str | None, str | None, str | None]:
     return rule.platform, instance, segments[rule.username_index]
 
 
+def profile_urls(urls: Iterable[Any], handle_value: Any) -> list[dict[str, str]]:
+    """A person's `schema:url` values that belong on one platform profile.
+
+    A person's `schema:url` has no slot on the closed PersonShape, so it lands
+    on the profile whose host it matches. Anything else is dropped, recorded as
+    a known loss in the module docstring rather than forced into a property
+    that does not mean it. Shared with `raw_projection`, so the substrate holds
+    every URL the canonical output puts on a profile: the store-side canonical
+    graph is built from the substrate and can only carry what it holds.
+    """
+    host = _host_and_path(handle_value)[0]
+    matching = [u for u in urls if _host_and_path(u)[0] == host]
+    return [{"@id": iri} for iri in (_iri(u) for u in matching) if iri]
+
+
 def _platform_profile(
     *,
     handle_value: Any,
@@ -210,15 +225,9 @@ def _platform_profile(
     if instance:
         profile["pulse:platformInstance"] = {"@id": instance}
 
-    # A person's `schema:url` has no slot on the closed PersonShape, so it
-    # lands on the profile whose host it matches. Anything else is dropped —
-    # recorded as a known loss in the module docstring rather than forced into
-    # a property that does not mean it.
-    matching = [
-        u for u in urls if _host_and_path(u)[0] == _host_and_path(handle_value)[0]
-    ]
+    matching = profile_urls(urls, handle_value)
     if matching:
-        profile["schema:url"] = [{"@id": _iri(u)} for u in matching if _iri(u)]
+        profile["schema:url"] = matching
     return profile
 
 
@@ -499,5 +508,6 @@ __all__ = [
     "bare_orcid",
     "deposit_iri",
     "profile_iri",
+    "profile_urls",
     "project_canonical",
 ]

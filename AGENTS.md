@@ -119,10 +119,12 @@ hybrid refiners. Sources owns `config/scholar-snapshots.json` and its upstream
 metadata; GME uses only authenticated HTTP. Discovery is not record-use evidence.
 Actual queries carry both the observed Rete file identity and original upstream
 dataset/export metadata. Preserve the `ExtractionRun prov:used SourceSnapshot
-prov:wasDerivedFrom prov:Entity` chain, keeping export dates, rebuild timestamps
-and HTTP Last-Modified separate. Remote artifact queries are never pipeline
-cached without revalidating their identities; snapshot LLM/hybrid lookup bypasses
-that cache. See `docs/snapshot-sources.md` and ontology patch 10.
+prov:wasDerivedFrom prov:Entity` chain, keeping export dates and rebuild
+timestamps separate; file metadata (format, engine, HTTP validators) stays in
+the run report, never in a `schema:additionalProperty` bag. Remote artifact
+queries are never pipeline cached without revalidating their identities;
+snapshot LLM/hybrid lookup bypasses that cache. See `docs/snapshot-sources.md`
+and ontology patch 10.
 
 Refiner entrypoints use `agents/llm/refiners/input_budget.py` to bound initial
 evidence, tool returns and accumulated model history. Keep identities and source
@@ -581,6 +583,20 @@ anchor an output. The EPFL Graph was excluded on the same reading until
 unit and publication records keyed by sciper, and that is entity data this
 service can attribute, so for those it is a source of record like any other.
 
+**Each output says how its source answered** — `pulse:retrievalStatus`, from
+ontology patch 11: `pulse:AnsweredRetrieval`, `PartiallyAnsweredRetrieval`,
+`RefusedRetrieval` or `SkippedRetrieval`. `pipeline/stages/retrieval_status.py`
+derives it from the request's evidence trace, and the `retrieval_status` block
+of `policies/ontology.yaml` maps each provider service to its platform. A
+`ProviderNotFoundError` is an answer ("no such record"), a rate limit, a
+permission error or any other failure is a refusal, and an LLM tool's
+unsettled `attempted` record counts as neither. Every platform the run asked,
+and GitHub, ORCID, ROR and Infoscience always, gets an output in the meta
+graph even when it holds no entity. That is what tells "Infoscience refused"
+apart from "Infoscience has no record". An output with no status (built outside
+a request, or stored before the patch) claims nothing and never licenses a
+withdrawal.
+
 Measured over `data/corpus/baseline` (119 runs): **119/119 conformant** against
 `ontology-shapes-raw.ttl` with **zero stranded entities**, 346 flat nodes →
 1,163 raw nodes across 2-5 named graphs per run — against 954 nodes and 2-4
@@ -682,6 +698,31 @@ function of the substrate, so the writer `DROP`s and rewrites it. Losing it
 costs one re-run; losing the substrate — which is append-only and never
 rewritten — loses data.
 
+**A newer answer replaces an older one** (`unify/history.py`, since
+2026-12-07). `runner.read_outputs` reads each output's platform, status, seeds
+and harvest time: the `prov:generatedAtTime` of the snapshot it used, else its
+own, else the run's `prov:startedAtTime`. Within a cluster a record is
+*superseded* when a later output from the **same platform**, over the **same
+seed set**, with status **answered**, also describes the entity. Values that
+only superseded records asserted leave canonical and get a tombstone in
+`graph:prov` (below). `MAX`/`MIN` and `PER_RUN` properties are never
+withdrawn: 43 after 40 is a newer total, not a withdrawn 40. The same-seed rule
+keeps a run over repository A from withdrawing the contributions to B that
+`UNION` accumulated. Identity still comes from every record in the cluster.
+
+Known limit: an entity a source stops describing altogether is never withdrawn,
+because the substrate cannot yet tell "asked and found nothing" from "never
+asked" at the level of one entity.
+
+**Recency beats completeness for values that drift.** For the
+`recency_properties` in `policies/merge.yaml` (`pulse:repositoryStars`,
+`pulse:repositoryForks`, `schema:name`, `schema:license`, `schema:description`)
+the value with the latest harvest time wins, with rule `latest-observation`.
+Other `SELECT` properties still prefer the most complete record. Two different
+values at the same latest time, or from equally complete records, are recorded
+with rule `tie` and decided by a stable order, so the choice is reproducible
+and visibly arbitrary.
+
 ## Provenance (`graph:prov`, since 2026-09-09)
 
 A value the unifier *chose* is a derived
@@ -704,7 +745,7 @@ repo's: `ontology-definitions-provenance.ttl` documents every annotation
 property with a worked `<< ?s ?p ?o >>` example *and* the query to read it
 back. Nothing here invents a term.
 
-Four rules worth knowing:
+Rules worth knowing:
 
 - **RDF-star is store-only.** rdflib 6.3.2 cannot serialise a quoted triple and
   pyshacl 0.28.1 cannot validate one, so the writer emits `INSERT DATA` text
@@ -722,6 +763,13 @@ Four rules worth knowing:
   carries them forward, so a re-observation bumps the counter and keeps the
   first date. Superseded values are pruned, which discards their history —
   the "cheap corner" the cost profile chooses over a full audit trail.
+- **Withdrawals are tombstones:** `<< s p o >> prov:wasDerivedFrom <the last
+  output that asserted it> ; prov:invalidatedAtTime <the replacing output's
+  harvest time> ; prov:wasInvalidatedBy <its run>`. Both are PROV-O terms,
+  documented in the provenance definitions by patch 11. Tombstones are a pure
+  function of the substrate like canonical: every pass rewrites them, so a value
+  asserted again by a newer answer loses its tombstone. The prune leaves them
+  alone, because a triple missing from canonical is what they record.
 - **`pulse:samePersonAs` / `sameOrganizationAs` live here as plain triples**,
   not on the canonical node. The ontology says so, and the shapes require it:
   `PersonShape` is `sh:closed` and ignores only `( rdf:type owl:sameAs )`, which
@@ -855,9 +903,10 @@ anyone remembering to add a test.
 `/v2/graph/provenance` cannot be JSON-LD: `graph:prov` holds RDF-star quoted
 triples and the pinned rdflib cannot serialise one, so it answers with a flat
 list of records built from SPARQL bindings. That is permanent, not a stopgap.
-An empty `records` list means **no value on that subject was contested**, not
-that provenance is missing — which is what every subject answers on real data
-today.
+An empty `records` list means **no value on that subject was contested or
+withdrawn**, not that provenance is missing — which is what every subject
+answers on real data today. A withdrawn value's record carries `withdrawn_at`
+and `withdrawn_by` instead of an `observation_kind`.
 
 **Auth:** `/v2/extract` and `/v2/jobs/{id}` require
 `Authorization: Bearer <API_TOKEN>` (see the `API_TOKEN` row below). `/`,
@@ -996,7 +1045,7 @@ The service owns all index configuration, storage and embedding operations.
 
 Three caches share a single SQLite DB (path: `V2_PROVIDER_CACHE_PATH`):
 
-1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed.
+1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed. Each entry keeps the time it was fetched (`fetched_at`); a hit reports that time to the evidence trace as `gme:fetchedAt`. Rows from before the column stay `NULL`, which reads as unknown and is never estimated from the expiry.
 2. **Agent verdict cache** — LLM agent results keyed on agent name + identity. Skips a repeat LLM call for a known-good payload.
 3. **Pipeline cache** — full `/v2/extract` response for a given source URL.
 
@@ -1150,6 +1199,9 @@ produce canonical SHACL warnings because the ontology still requires an author.
 - Async agents must offload synchronous provider I/O with `asyncio.to_thread` so
   fan-out and cancellation remain responsive. Preserve request ContextVars;
   cancellation does not forcibly terminate an already running provider thread.
+  The same holds for stages: `run_pipeline` calls a sync stage on the event
+  loop, so a stage that uses providers is async and offloads the calls.
+  `tests/v2/test_offload_provider_io.py` checks both.
 - Contributor coverage is evidence, not an ontology field. Keep partial or
   unavailable results out of the pipeline cache. GIMIE completeness is unknown;
   bounded REST pagination describes linked accounts only. Do not report an

@@ -538,7 +538,12 @@ async def run_resolve_company_to_ror_stage(
         github_handles: set[str] = set()
         if github_provider is not None:
             for handle in _extract_at_handles(person):
-                meta = _github_org_iri_and_name(github_provider, handle, gh_cache)
+                meta = await asyncio.to_thread(
+                    _github_org_iri_and_name,
+                    github_provider,
+                    handle,
+                    gh_cache,
+                )
                 if meta is None:
                     continue
                 iri, name = meta

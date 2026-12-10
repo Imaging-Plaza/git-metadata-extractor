@@ -33,6 +33,21 @@ storage for what the substrate already holds. Only `Selection.contested` ones
 are written — which is also why the ontology's example kind `"single-source"`
 never appears here.
 
+**Tombstones for withdrawn values.** When a newer answer withdraws a value
+(`unify.history`), the triple leaves `graph:canonical` and this writer records
+it, using the PROV-O terms ontology patch 11 documents for a quoted triple:
+
+    << <https://orcid.org/0000-...> pulse:hasProfile <...infoscience...> >>
+        prov:wasDerivedFrom    <urn:pulse:output:run-a:infoscience> ;
+        prov:invalidatedAtTime "2026-12-14T09:00:00+00:00"^^xsd:dateTime ;
+        prov:wasInvalidatedBy  <urn:pulse:run:run-b> .
+
+`prov:wasDerivedFrom` is the last output that asserted it. Like the
+annotations, tombstones are a pure function of the substrate: each pass clears
+and rewrites them, and a value that is asserted again simply loses its
+tombstone. The prune step, which drops annotations on non-canonical triples,
+leaves them alone, since describing a non-canonical triple is their job.
+
 **No `pulse:observationConfidence`.** The ontology declares it and it is left
 empty on purpose. The only thing this pipeline could derive it from is the
 selection rule, which `pulse:observationKind` already states — so a confidence
@@ -62,6 +77,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from git_metadata_extractor.store.oxigraph import OxigraphStore
+    from git_metadata_extractor.unify.history import Withdrawal
     from git_metadata_extractor.unify.merge import MergedEntity
     from git_metadata_extractor.unify.policy import MergePolicy
 
@@ -76,6 +92,8 @@ PULSE = "https://open-pulse.epfl.ch/ontology#"
 PROV = "http://www.w3.org/ns/prov#"
 
 WAS_DERIVED_FROM = f"{PROV}wasDerivedFrom"
+INVALIDATED_AT = f"{PROV}invalidatedAtTime"
+INVALIDATED_BY = f"{PROV}wasInvalidatedBy"
 OBSERVATION_KIND = f"{PULSE}observationKind"
 OBSERVED_ON = f"{PULSE}observedOn"
 FIRST_OBSERVED_ON = f"{PULSE}firstObservedOn"
@@ -145,13 +163,15 @@ class ProvenanceReport(InternalModel):
     inserted: int = 0
     reconfirmed: int = 0
     same_as: int = 0
+    withdrawn: int = 0
     pruned: bool = False
     statements: list[str] = Field(default_factory=list)
 
     def summary(self) -> str:
         return (
             f"{self.inserted} new annotations, {self.reconfirmed} reconfirmed, "
-            f"{self.same_as} sameAs edges, pruned={self.pruned}"
+            f"{self.same_as} sameAs edges, {self.withdrawn} tombstones, "
+            f"pruned={self.pruned}"
         )
 
 
@@ -230,11 +250,32 @@ _term = term
 _timestamp = datetime_term
 
 
-def quoted_triple(annotation: Annotation) -> str:
+def quoted_triple(annotation: Annotation | Withdrawal) -> str:
     subject = _iri(annotation.subject)
     predicate = _iri(_expand(annotation.prop))
     obj = _term(annotation.value, is_reference=annotation.is_reference)
     return f"<< {subject} {predicate} {obj} >>"
+
+
+def tombstones_for(entities: Iterable[MergedEntity]) -> list[Withdrawal]:
+    """Every withdrawal the merge recorded, one per quoted triple."""
+    seen: dict[tuple[str, str, str, bool], Withdrawal] = {}
+    for entity in entities:
+        for withdrawal in entity.withdrawals:
+            seen.setdefault(withdrawal.key, withdrawal)
+    return list(seen.values())
+
+
+def _tombstone_statement(withdrawal: Withdrawal) -> str:
+    lines = [
+        f"    {quoted_triple(withdrawal)} <{WAS_DERIVED_FROM}> {_iri(withdrawal.source_graph)} ;",
+    ]
+    if withdrawal.invalidated_at is not None:
+        lines.append(
+            f"        <{INVALIDATED_AT}> {_timestamp(withdrawal.invalidated_at.isoformat())} ;",
+        )
+    lines.append(f"        <{INVALIDATED_BY}> {_iri(withdrawal.invalidated_by)} .")
+    return "\n".join(lines)
 
 
 #: Shared with the query API and the unifier, from `store/terms.py`. There were
@@ -327,6 +368,7 @@ def build_statements(
     existing: Mapping[tuple[str, str, str, bool], ExistingAnnotation],
     *,
     now: str,
+    withdrawals: Sequence[Withdrawal] = (),
 ) -> list[str]:
     """The SPARQL Update statements for one provenance pass, in order.
 
@@ -368,6 +410,15 @@ WHERE {{ GRAPH <{PROV_GRAPH}> {{ ?s ?p ?o }} FILTER(?p IN ({same_as_list})) }}""
             f"{_PREFIX_BLOCK}\nINSERT DATA {{\n  GRAPH <{PROV_GRAPH}> {{\n{body}\n  }}\n}}",
         )
 
+    for start in range(0, len(withdrawals), INSERT_CHUNK):
+        body = "\n".join(
+            _tombstone_statement(item)
+            for item in withdrawals[start : start + INSERT_CHUNK]
+        )
+        statements.append(
+            f"{_PREFIX_BLOCK}\nINSERT DATA {{\n  GRAPH <{PROV_GRAPH}> {{\n{body}\n  }}\n}}",
+        )
+
     for start in range(0, len(same_as), INSERT_CHUNK):
         edges = same_as[start : start + INSERT_CHUNK]
         body = "\n".join(
@@ -393,12 +444,15 @@ def prune_statement(canonical_graph: str) -> str:
     "cheap corner" the architecture's cost profile chooses — derived-only,
     upsert, no append — as against an `Observation`-per-observation audit
     trail. Worth knowing if a value flaps: its counter restarts.
+
+    Tombstones are exempt: a triple that is not canonical is what they record.
     """
     return f"""{_PREFIX_BLOCK}
 DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }} }}
 WHERE {{
   GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }}
   FILTER(isTRIPLE(?t))
+  FILTER NOT EXISTS {{ GRAPH <{PROV_GRAPH}> {{ ?t prov:invalidatedAtTime ?withdrawn }} }}
   FILTER NOT EXISTS {{
     GRAPH <{canonical_graph}> {{ ?s ?p ?o . FILTER(?t = TRIPLE(?s, ?p, ?o)) }}
   }}
@@ -418,9 +472,16 @@ async def write_provenance(
     moment = (now or datetime.now(timezone.utc)).isoformat()
     annotations = annotations_for(items)
     same_as = same_as_edges(items, policy)
+    withdrawals = tombstones_for(items)
     existing = await read_existing(store)
 
-    statements = build_statements(annotations, same_as, existing, now=moment)
+    statements = build_statements(
+        annotations,
+        same_as,
+        existing,
+        now=moment,
+        withdrawals=withdrawals,
+    )
     for statement in statements:
         await store.update(statement)
     await store.update(prune_statement(canonical_graph))
@@ -429,6 +490,7 @@ async def write_provenance(
         inserted=sum(1 for item in annotations if item.key not in existing),
         reconfirmed=sum(1 for item in annotations if item.key in existing),
         same_as=len(same_as),
+        withdrawn=len(withdrawals),
         pruned=True,
         statements=statements,
     )
@@ -439,6 +501,8 @@ async def write_provenance(
 __all__ = [
     "FIRST_OBSERVED_ON",
     "INSERT_CHUNK",
+    "INVALIDATED_AT",
+    "INVALIDATED_BY",
     "LAST_CONFIRMED_ON",
     "OBSERVATION_COUNT",
     "OBSERVATION_KIND",
@@ -455,5 +519,6 @@ __all__ = [
     "quoted_triple",
     "read_existing",
     "same_as_edges",
+    "tombstones_for",
     "write_provenance",
 ]

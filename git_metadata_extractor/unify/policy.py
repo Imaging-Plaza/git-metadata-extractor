@@ -135,11 +135,17 @@ RESOLVERS = {
 }
 
 
+#: SELECT properties whose value changes over time (stars, a name, a licence):
+#: the most recently observed value wins, rather than the most complete record's.
+RECENCY_PROPERTIES = frozenset(_MERGE_RULES.recency_properties)
+
+
 class MergePolicy(InternalModel):
     """Everything `unify.merge` needs, assembled once per run."""
 
     dispositions: dict[str, Disposition] = Field(default_factory=dict)
     resolvers: dict[str, TypeResolver] = Field(default_factory=dict)
+    recency: frozenset[str] = frozenset()
 
     def disposition(self, prop: str, *, capped: bool = False) -> Disposition:
         """How to merge `prop`. `capped` is the shape's `sh:maxCount 1`.
@@ -235,11 +241,13 @@ def default_policy() -> MergePolicy:
     return MergePolicy(
         dispositions=dict(UNCAPPED_DISPOSITIONS),
         resolvers=dict(RESOLVERS),
+        recency=RECENCY_PROPERTIES,
     )
 
 
 __all__ = [
     "PER_RUN_PROPERTIES",
+    "RECENCY_PROPERTIES",
     "RESOLVERS",
     "UNCAPPED_DISPOSITIONS",
     "Disposition",

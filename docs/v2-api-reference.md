@@ -15,7 +15,7 @@ run executes is in [the extraction pipeline](v2-pipeline.md) and the
 | `POST` | `/v2/cache/clear` | token | Clear every entry of the shared provider cache |
 | `GET` | `/v2/graph/status` | token | What the graph store holds |
 | `GET` | `/v2/graph/entity` | token | One entity from `graph:canonical` |
-| `GET` | `/v2/graph/provenance` | token | Why each contested value was chosen |
+| `GET` | `/v2/graph/provenance` | token | Why each contested value was chosen, and which values were withdrawn |
 
 ## Authentication
 
@@ -182,7 +182,10 @@ curl -s -H "Authorization: Bearer $API_TOKEN" --get \
 A provenance record gives the property, the chosen value, the
 `pulse:ExtractionOutput` and run it came from, the selection rule and the
 observation counters, as a flat list (`graph:prov` holds RDF-star triples).
-Empty `records` means no value was contested; `same_as` lists
+A withdrawn value, one a newer answer from the same source stopped asserting,
+also appears: it has `withdrawn_at` and `withdrawn_by` (the run that withdrew
+it) instead of a selection rule, and its `run` is the last run that asserted
+it. Empty `records` means no value was contested or withdrawn; `same_as` lists
 `pulse:samePersonAs` and `pulse:sameOrganizationAs` links. No endpoint accepts
 a SPARQL string: queries are fixed text, and IRIs that RDF forbids are refused.
 

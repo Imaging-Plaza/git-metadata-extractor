@@ -1,6 +1,6 @@
 {
-  "context_version": "v3.0.0-develop",
-  "ontology_version": "open-pulse-ontology-v3.0.0-develop",
+  "context_version": "v3.0.0",
+  "ontology_version": "open-pulse-ontology-v3.0.0",
   "_generated": "Generated from the Open Pulse SHACL shapes by scripts/v2/generate_from_ontology.py. Do not edit by hand; run just ontology-models-generate.",
   "@context": {
     "pulse": "https://open-pulse.epfl.ch/ontology#",
@@ -309,6 +309,9 @@
       "@type": "@id",
       "@container": "@set"
     },
+    "pulse:retrievalStatus": {
+      "@type": "@id"
+    },
     "pulse:ror": {
       "@container": "@set"
     },
@@ -339,10 +342,6 @@
     },
     "pulse:xetObjectCount": {
       "@type": "xsd:integer"
-    },
-    "schema:additionalProperty": {
-      "@type": "@id",
-      "@container": "@set"
     },
     "schema:author": {
       "@type": "@id",
