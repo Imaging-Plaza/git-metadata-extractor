@@ -12,7 +12,7 @@ skill when the request matches its description.
 | Skill | What it does | Backed by |
 |---|---|---|
 | `/gme-dev-instance` | start, check, smoke-test and stop a local API (uvicorn + reload; mock providers, or live APIs with a GIMIE sidecar) | `scripts/dev/instance.py` |
-| `/gme-prod-instance` | preflight, bring up, verify and tear down the production-shaped Compose stack, locally or on a Docker host | `tools/deploy/docker-compose.yml`, `scripts/dev/instance.py preflight` |
+| `/gme-prod-instance` | preflight, bring up, fill the EPFL Graph index, verify and tear down the production-shaped Compose stack, locally or on a Docker host | `tools/deploy/docker-compose.yml`, `scripts/dev/instance.py preflight` |
 | `/gme-explain-ontology` | self-contained HTML explainer of the Open Pulse Ontology as GME validates it | `scripts/explain/ontology_page.py` |
 | `/gme-explain-data` | self-contained HTML explainer of one extraction result | `scripts/explain/data_page.py` |
 | `/gme-prepare-release` | choose the version, complete the CHANGELOG, check the sources pairing and gates, bump, preview the exact release notes; publishes only when asked | `scripts/dev/prepare_release.py` |
