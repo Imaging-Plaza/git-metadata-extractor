@@ -123,11 +123,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          # The v3 shapes live in the vendor/open-pulse-ontology submodule.
-          # Without it every test that reads them skips, and the job still
-          # goes green having checked none of them.
-          submodules: true
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -140,10 +135,11 @@ jobs:
         # Sources runs as a separate service; install only the extractor.
         run: python -m pip install -e ".[dev]"
 
-      - name: Prepare the vendored ontology
-        # Apply ontology/patches/ (if any) to the pinned submodule. Before any test
-        # step: the ontology-backed tests skip only when the files are
-        # missing, so against the unpatched TTL they fail instead.
+      - name: Prepare the pinned ontology release
+        # Download the release assets named in config/ontology.lock.json,
+        # verify their checksums and apply ontology/patches/ (if any). Before
+        # any test step: the ontology-backed tests skip when the files are
+        # missing, and the job would go green having checked none of them.
         run: python scripts/v2/prepare_ontology.py
 
       - name: Check generated v2 models freshness

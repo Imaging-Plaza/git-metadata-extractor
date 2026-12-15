@@ -30,10 +30,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          # The image ships the v3 shapes from the vendor/open-pulse-ontology
-          # submodule; the Dockerfile fails without it.
-          submodules: true
+
+      - name: Prepare the pinned ontology release
+        # The image ships the v3 shapes of the release named in
+        # config/ontology.lock.json; the Dockerfile fails without them.
+        run: python3 scripts/v2/prepare_ontology.py
 
       - name: Extract version from pyproject.toml
         id: project_version

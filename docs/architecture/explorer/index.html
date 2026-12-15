@@ -60,7 +60,7 @@ window.MODEL = {
       desc: 'Arbitrary pages loaded through Selenium (link veracity), DuckDuckGo search, package registries (npm, PyPI, crates.io, RubyGems, Go proxy, Maven) and Wikipedia (concept-tagging backend).' },
     { id: 'ontology-upstream', type: 'ext', name: 'Open Pulse Ontology', icon: 'si:github', sub: 'upstream TTL repository',
       url: 'https://github.com/sdsc-ordes/open-pulse-ontology',
-      desc: 'Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Vendored as a git submodule; the gitlink in the superproject is the pin.' },
+      desc: 'Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Consumed as a published release: config/ontology.lock.json names the version and the SHA-256 of each file read from it.' },
 
     // ── Level 2: containers and stores ──────────────────────────────────────
     { id: 'api', parent: 'gme', type: 'container', kind: 'highlight', name: 'gme-api', icon: 'si:fastapi', tag: 'CONTAINER · FASTAPI',
@@ -99,11 +99,11 @@ window.MODEL = {
       notes: ['--dry-run reports without writing; --no-enforce publishes a failing graph; --no-provenance skips graph:prov.', 'Exit 1 store unreachable, 2 stale references, 3 canonical refused.'] },
     { id: 'toolchain', parent: 'gme', type: 'container', name: 'Ontology toolchain', icon: 'terminal', tag: 'CONTAINER · CLI · JUST',
       sub: 'prepare · generate · check', tech: ['just', 'Python', 'pytest', 'ruff'], path: 'justfile', line: 254,
-      desc: 'Developer commands that move the pinned ontology and prove the code still agrees with it: prepare and patch the submodule, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.' },
+      desc: 'Developer commands that move the pinned ontology and prove the code still agrees with it: fetch and patch the release, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.' },
     { id: 'ontology', parent: 'gme', type: 'store', name: 'Pinned ontology', icon: 'tabler:file-code', tag: 'FILES · TURTLE · SHACL',
-      sub: 'vendor submodule + patches', tech: ['Turtle', 'SHACL', 'git submodule'], path: 'vendor/open-pulse-ontology/src/ontology/',
-      desc: 'The open-pulse-ontology submodule at its gitlink pin (v3.0.0-develop), with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time.',
-      notes: ['Shape graphs are cached per process (lru_cache): restart to pick up new TTL.', 'The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.', 'Patches that landed upstream must be deleted in the same commit as the re-pin.'] },
+      sub: 'pinned release + patches', tech: ['Turtle', 'SHACL', 'release assets'], path: 'vendor/open-pulse-ontology/src/ontology/',
+      desc: 'The open-pulse-ontology release pinned in config/ontology.lock.json (v3.0.0), fetched into the ignored vendor/ directory with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time.',
+      notes: ['Shape graphs are cached per process (lru_cache): restart to pick up new TTL.', 'The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails when prepare_ontology.py has not run.', 'Patches that landed in an upstream release must be deleted in the same commit as the re-pin.'] },
 
     // ── gme-api components ──────────────────────────────────────────────────
     { id: 'http-api', parent: 'api', type: 'component', name: 'api/', tag: 'COMPONENT · FASTAPI ROUTER', sub: 'routes · auth · async jobs',
@@ -302,7 +302,7 @@ window.MODEL = {
       path: 'git_metadata_extractor/schema/generated/',
       desc: 'Generated from the pinned ontology by generate_from_ontology.py: context.jsonld, raw.py, canonical.py, provenance.py (MODELS_BY_TARGET_CLASS, SINGLE_VALUED_BY_TARGET_CLASS) and enumerations.py.' },
     { id: 'shape-loaders', parent: 'contracts', type: 'code', name: 'load_canonical_shapes_graph()', tag: 'validation/ontology.py', sub: 'TTL → rdflib, cached',
-      path: 'git_metadata_extractor/validation/ontology.py', line: 115,
+      path: 'git_metadata_extractor/validation/ontology.py', line: 116,
       desc: 'Loads the canonical shape set (4 files) and, through load_raw_shapes_graph (line 100), the raw set (5 files) from the vendored ontology; the v2.1.2 bundle is the fallback.' },
     { id: 'shacl-validator', parent: 'contracts', type: 'code', name: 'SHACLValidator', tag: 'CLASS · pyshacl', sub: 'validate_graph(), rdfs inference',
       path: 'git_metadata_extractor/validation/shacl_validation.py', line: 51,
@@ -369,8 +369,8 @@ window.MODEL = {
 
     // toolchain components
     { id: 'prepare-ontology', parent: 'toolchain', type: 'component', name: 'prepare_ontology.py', tag: 'just ontology-prepare', sub: 'pin · patch · check',
-      path: 'scripts/v2/prepare_ontology.py', line: 104,
-      desc: 'Resets the submodule worktree to the pin and applies ontology/patches/*.patch; --check (just ontology-check) verifies they are applied. Exit 1 when a patch no longer applies.' },
+      path: 'scripts/v2/prepare_ontology.py', line: 203,
+      desc: 'Downloads the release assets named in config/ontology.lock.json, refuses a file whose SHA-256 differs, rewrites the working files from them and applies ontology/patches/*.patch; --check (just ontology-check) verifies the result offline, --pin moves the lock. Exit 1 when a patch no longer applies.' },
     { id: 'generate-models', parent: 'toolchain', type: 'component', name: 'generate_from_ontology.py', tag: 'just ontology-models-generate', sub: 'models · @context · enums',
       path: 'scripts/v2/generate_from_ontology.py', line: 468,
       desc: 'Reads shapes, enumerations and the version from the prepared ontology and writes schema/generated/*, then ruff. --check (just ontology-models-check, run in CI) fails on stale files.' },
@@ -379,13 +379,13 @@ window.MODEL = {
       desc: 'Validates every mapping target against the generated contracts and the three policies against the shapes; prints the fingerprint on success, a traceback on failure.' },
     { id: 'ontology-tests', parent: 'toolchain', type: 'component', name: 'ontology tests', tag: 'PYTEST · just test', sub: 'caps · shapes · context',
       path: 'tests/v2/test_unify_policy.py',
-      desc: 'test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the submodule is missing.' },
+      desc: 'test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the ontology is not prepared.' },
     { id: 'conformance', parent: 'toolchain', type: 'component', name: 'canonical_conformance.py', tag: 'SCRIPT', sub: 'corpus vs layer shapes',
       path: 'scripts/v2/canonical_conformance.py', line: 233,
       desc: 'Re-projects saved job records and validates them with the live validator per layer (canonical, raw, substrate); reports conforming counts, violations and stranded entities.',
       notes: ['Always exits 0: compare with the baselines (120/120 canonical, 119/119 substrate, 0 stranded).'] },
     { id: 'explain-ontology', parent: 'toolchain', type: 'component', name: 'ontology_page.py', tag: 'just explain-ontology', sub: 'HTML explainer',
-      path: 'scripts/explain/ontology_page.py', line: 579,
+      path: 'scripts/explain/ontology_page.py', line: 580,
       desc: 'Writes data/explain/ontology.html: layers, every shape with cardinalities, enumerations, merge dispositions; warns when the ontology is not prepared. With --docs (just docs-ontology) it writes the copy the docs publish, docs/architecture/ontology/index.html, with no timestamp; a test fails while it is stale.' }
   ],
 
@@ -548,7 +548,7 @@ window.MODEL = {
     { from: 'prov-writer', to: 'oxigraph', label: 'INSERT DATA <<s p o>>', summary: 'SPARQL over HTTP' },
 
     // toolchain
-    { from: 'prepare-ontology', to: 'ontology-upstream', label: 'submodule update' },
+    { from: 'prepare-ontology', to: 'ontology-upstream', label: 'download release assets' },
     { from: 'prepare-ontology', to: 'ontology', label: 'apply patches' },
     { from: 'generate-models', to: 'ontology', label: 'read shapes' },
     { from: 'generate-models', to: 'generated', label: 'writes models', dashed: true, summary: 'dev time: code and config' },
@@ -735,19 +735,19 @@ window.MODEL = {
       ] },
 
     { id: 'ontology-debug', name: 'Debugging a new ontology version', icon: 'tabler:bug',
-      desc: 'What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the submodule to seeing SHACL warnings on a live extraction.',
+      desc: 'What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the release to seeing SHACL warnings on a live extraction.',
       actor: 'developer',
-      goal: 'Move to a new ontology commit and find what breaks before it reaches /v2/extract output.',
-      trigger: 'A new upstream open-pulse-ontology commit to pin: checkout in vendor/open-pulse-ontology, then git add the submodule.',
+      goal: 'Move to a new ontology release and find what breaks before it reaches /v2/extract output.',
+      trigger: 'A new upstream open-pulse-ontology release to pin: prepare_ontology.py --pin <version> rewrites config/ontology.lock.json.',
       preconditions: [
-        'The new submodule commit is staged: prepare_ontology.py reads the pin from the index (prepare_ontology.py:72-97).',
+        'The lock names the new release and its checksums: prepare_ontology.py reads the pin from config/ontology.lock.json (prepare_ontology.py:83-97).',
         'Patches that landed upstream are deleted in the same commit (ontology/patches/README.md).'
       ],
       outcome: 'Generated models and @context are in sync (just ontology-models-check passes), the mapping check validates, tests pass, conformance matches the baselines, and the service is restarted so it reloads the cached shapes.',
       steps: [
         { from: 'developer', to: 'prepare-ontology', label: 'just ontology-prepare' },
-        { from: 'prepare-ontology', to: 'ontology-upstream', label: 'git submodule update --init' },
-        { from: 'prepare-ontology', to: 'ontology', label: 'checkout -- . · git apply patches/*' },
+        { from: 'prepare-ontology', to: 'ontology-upstream', label: 'GET release assets · verify SHA-256' },
+        { from: 'prepare-ontology', to: 'ontology', label: 'rewrite files · git apply patches/*' },
         { from: 'developer', to: 'generate-models', label: 'just ontology-models-generate' },
         { from: 'generate-models', to: 'ontology', label: 'read_shapes() · read_enumerations()', reads: ['person', 'software-source-code', 'org-organization'] },
         { from: 'generate-models', to: 'generated', label: 'write context.jsonld, raw/canonical.py' },
@@ -1689,7 +1689,7 @@ window.MODEL = {
       "name": "pulse:SourceSnapshot",
       "iri": "https://open-pulse.epfl.ch/ontology#SourceSnapshot",
       "path": "vendor/open-pulse-ontology/src/ontology/ontology-shapes-raw.ttl",
-      "line": 497,
+      "line": 503,
       "fields": [
         {
           "name": "schema:additionalProperty",
@@ -1697,7 +1697,7 @@ window.MODEL = {
           "many": true,
           "iri": "http://schema.org/additionalProperty",
           "desc": "Snapshot Metadata",
-          "line": 503
+          "line": 509
         },
         {
           "name": "prov:wasDerivedFrom",
@@ -1705,42 +1705,42 @@ window.MODEL = {
           "many": true,
           "iri": "http://www.w3.org/ns/prov#wasDerivedFrom",
           "desc": "Derived From",
-          "line": 509
+          "line": 515
         },
         {
           "name": "schema:name",
           "type": "xsd:string",
           "iri": "http://schema.org/name",
           "desc": "Name",
-          "line": 515
+          "line": 521
         },
         {
           "name": "schema:softwareVersion",
           "type": "xsd:string",
           "iri": "http://schema.org/softwareVersion",
           "desc": "Version",
-          "line": 521
+          "line": 527
         },
         {
           "name": "pulse:platform",
           "type": "pulse:PlatformEnumeration",
           "iri": "https://open-pulse.epfl.ch/ontology#platform",
           "desc": "Platform",
-          "line": 527
+          "line": 533
         },
         {
           "name": "prov:generatedAtTime",
           "type": "xsd:dateTime",
           "iri": "http://www.w3.org/ns/prov#generatedAtTime",
           "desc": "Generated At",
-          "line": 533
+          "line": 539
         },
         {
           "name": "schema:url",
           "type": "IRI",
           "iri": "http://schema.org/url",
           "desc": "URL",
-          "line": 539
+          "line": 545
         }
       ],
       "notes": [

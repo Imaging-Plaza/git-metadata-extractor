@@ -13,10 +13,6 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The extractor image ships the v3 shapes from this submodule, and
-          # the smoke asserts them.
-          submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -24,6 +20,10 @@ jobs:
           # so the cache key follows the extractor's.
           cache: pip
           cache-dependency-path: pyproject.toml
+
+      - name: Prepare the pinned ontology release
+        # The extractor image ships these v3 shapes, and the smoke asserts them.
+        run: python scripts/v2/prepare_ontology.py
 
       - name: Test safe sources bootstrap
         run: python -m unittest discover -s tests/dev -v

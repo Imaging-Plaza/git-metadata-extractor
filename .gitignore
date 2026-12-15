@@ -4,6 +4,10 @@ logs/
 # Local development artifacts and independent checkouts
 /dev/
 
+# The pinned ontology release, fetched by scripts/v2/prepare_ontology.py
+# from config/ontology.lock.json. Never committed.
+/vendor/
+
 # open-pulse-sources migration working clone — separate repo, never commit
 # (would otherwise be picked up as a gitlink/submodule)
 open-pulse-sources/

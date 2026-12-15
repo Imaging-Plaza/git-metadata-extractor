@@ -28,13 +28,13 @@ COPY scripts ./scripts
 COPY pyproject.toml .
 COPY tools/config/gunicorn_conf.py ./gunicorn_conf.py
 
-# The v3 SHACL shapes: the pinned ontology submodule plus ontology/patches/,
-# applied idempotently as scripts/v2/prepare_ontology.py does. Without them
+# The v3 SHACL shapes: the ontology release pinned in config/ontology.lock.json
+# plus ontology/patches/, as scripts/v2/prepare_ontology.py writes them into the
+# ignored vendor/ directory before the build. Without them
 # `canonical_shapes_available()` is false and the shacl_gate validates v3 output
-# against the v2.1.2 bundle. A build from a checkout without the submodule
-# (CI: actions/checkout with `submodules: true`) fails here instead. A Windows
-# checkout has CRLF files and executable modes; normalising to the LF bytes Git
-# stores lets the patches apply and makes the image match a CI build.
+# against the v2.1.2 bundle. A build from a checkout where that script has not
+# run fails here instead. The patch loop re-applies only what is missing, and the
+# line-ending pass keeps an image built on a Windows host identical to a CI one.
 COPY vendor/open-pulse-ontology/src/ontology ./vendor/open-pulse-ontology/src/ontology
 COPY ontology/patches ./ontology/patches
 RUN cd vendor/open-pulse-ontology \
@@ -47,7 +47,7 @@ RUN cd vendor/open-pulse-ontology \
          definitions-canonical definitions-raw definitions-provenance \
          enumerations-canonical enumerations-raw; do \
          test -s "src/ontology/ontology-$layer.ttl" \
-           || { echo "missing ontology-$layer.ttl: check out vendor/open-pulse-ontology" >&2; exit 1; }; \
+           || { echo "missing ontology-$layer.ttl: run scripts/v2/prepare_ontology.py before the build" >&2; exit 1; }; \
        done
 
 # The extractor talks to sources over HTTP; its image contains no index library.

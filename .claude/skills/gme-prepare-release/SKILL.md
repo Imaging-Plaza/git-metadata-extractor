@@ -21,7 +21,7 @@ section 7.
   project's own entry in `uv.lock`. The service reads the installed package
   metadata at runtime, so `/v2/health`, the OpenAPI version and the
   `prov:SoftwareAgent` `schema:softwareVersion` follow it.
-- **Not bumped by a release:** the ontology (submodule plus
+- **Not bumped by a release:** the ontology (`config/ontology.lock.json` plus
   `ontology/patches/`), the sources lock, the `/v2` path, and each mapping
   YAML's own `version`.
 - **A push to `main` is the release.** `publish_image_in_GHCR.yaml` builds the
@@ -114,7 +114,7 @@ PY scripts/dev/prepare_commit.py run --full     # every offline CI gate
   ```
 
   The `gme-prod-instance` skill covers a full stack smoke. The image build
-  needs the `vendor/open-pulse-ontology` submodule checked out: it ships the
+  needs `scripts/v2/prepare_ontology.py` to have run: it ships the
   v3 shapes and fails without them, and the smoke asserts they are present.
 
 ## 5. Bump

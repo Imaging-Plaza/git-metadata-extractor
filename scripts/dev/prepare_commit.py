@@ -182,8 +182,7 @@ def parse_status(output: str) -> list[Change]:
 def changed_files() -> list[Change]:
     """Every change git would let you commit.
 
-    A submodule with edits inside it (the prepared ontology carries its patches
-    that way) is not one: only a moved submodule commit is.
+    A submodule with edits inside it is not one: only a moved submodule commit is.
     """
     return parse_status(
         git(
@@ -331,7 +330,7 @@ DOCS_BUILD = Check(
 )
 
 ONTOLOGY_PATHS = (
-    "vendor/open-pulse-ontology",
+    "config/ontology.lock.json",
     "ontology/",
     "scripts/v2/prepare_ontology.py",
     "scripts/v2/generate_from_ontology.py",

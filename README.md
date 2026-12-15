@@ -54,7 +54,7 @@ Python 3.10–3.13 with [uv](https://docs.astral.sh/uv/) and
 [just](https://just.systems).
 
 ```bash
-git clone --recurse-submodules https://github.com/Imaging-Plaza/git-metadata-extractor.git
+git clone https://github.com/Imaging-Plaza/git-metadata-extractor.git
 cd git-metadata-extractor
 cp .env.example .env      # see Minimal configuration: mock mode needs no keys
 ```

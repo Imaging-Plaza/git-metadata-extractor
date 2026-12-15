@@ -1,7 +1,7 @@
 # ruff: noqa: INP001
 """Render a self-contained HTML explainer of the Open Pulse Ontology as GME uses it.
 
-Reads the *prepared* ontology (pinned submodule + `ontology/patches/`, see
+Reads the *prepared* ontology (pinned release + `ontology/patches/`, see
 `scripts/v2/prepare_ontology.py`) through the same SHACL reader that drives
 model generation, so the page describes exactly the shapes the service
 validates against — not a hand-maintained copy. Adds what only this
@@ -26,6 +26,7 @@ introduction) after the header. It is trusted input: it is inserted verbatim.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import subprocess
 import sys
@@ -52,6 +53,7 @@ from ontology_reader import (  # noqa: E402
 from prepare_ontology import (  # noqa: E402
     DEFINITION_FILES,
     ENUMERATION_FILES,
+    LOCK_FILE,
     ONTOLOGY_DIR,
     PATCH_DIR,
     SHAPE_FILES,
@@ -185,12 +187,11 @@ def read_merge_policy() -> dict[str, Any]:
 
 
 def ontology_status() -> tuple[str, list[str], str | None]:
-    """(pinned SHA, applied patch names, problem or None)."""
-    pin = subprocess.run(
-        ["git", "ls-tree", "HEAD", "vendor/open-pulse-ontology"],  # noqa: S607
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
-    ).stdout.split()
-    sha = pin[2][:12] if len(pin) > 2 else "unknown"  # noqa: PLR2004
+    """(pinned release tag, applied patch names, problem or None)."""
+    try:
+        sha = str(json.loads(LOCK_FILE.read_text(encoding="utf-8"))["tag"])
+    except (OSError, ValueError, KeyError):
+        sha = "unknown"
     patch_names = sorted(p.name for p in PATCH_DIR.glob("*.patch"))
     check = subprocess.run(  # noqa: S603
         [sys.executable, str(REPO_ROOT / "scripts" / "v2" / "prepare_ontology.py"), "--check"],
@@ -649,7 +650,7 @@ winner (<code>schema:name</code> and <code>pulse:owns</code> both lack <code>sh:
     generated = "" if stable else f" {esc(now_utc())}"
     footer = (
         f"Generated{generated} by <code>scripts/explain/ontology_page.py</code> from "
-        f"<code>vendor/open-pulse-ontology</code> @ <code>{esc(sha)}</code>"
+        f"<code>open-pulse-ontology</code> <code>{esc(sha)}</code>"
         + (f" + patches {', '.join(f'<code>{esc(p)}</code>' for p in patch_names)}" if patch_names else "")
         + f" and <code>{esc(MERGE_POLICY.relative_to(REPO_ROOT).as_posix())}</code>."
     )
@@ -692,8 +693,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--docs writes the published copy: no --out or --narrative")
     if not ONTOLOGY_DIR.is_dir():
         print(
-            "error: ontology submodule missing; run `git submodule update --init --recursive` "
-            "and `python scripts/v2/prepare_ontology.py`",
+            "error: ontology files missing; run `python scripts/v2/prepare_ontology.py`",
             file=sys.stderr,
         )
         return 2

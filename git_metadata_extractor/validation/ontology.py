@@ -51,7 +51,8 @@ def ontology_ttl_path() -> Path:
     return _PACKAGED_PATH
 
 
-#: The v3 canonical layer, from the vendored ontology submodule. Four files,
+#: The v3 canonical layer, from the pinned ontology release that
+#: `scripts/v2/prepare_ontology.py` fetches into `vendor/`. Four files,
 #: not one: `sh:class` on every enumerated property needs the enumeration
 #: *instance* triples to resolve, and the raw enumerations file extends
 #: `pulse:PublicationTypeEnumeration` that the canonical shapes reference.

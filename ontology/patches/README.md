@@ -1,28 +1,38 @@
 # Ontology patches
 
-Local, reviewable deltas against the pinned `vendor/open-pulse-ontology`
-submodule.
+Local, reviewable deltas against the pinned open-pulse-ontology **release**.
 
-**Active patch:** `10-snapshot-upstream-lineage.patch` records snapshot and
-original upstream dataset lineage; see [snapshot provenance](../../docs/snapshot-sources.md).
-The series 01–09 below was upstreamed in
-sdsc-ordes/open-pulse-ontology#27 (merged into #25) and is part of `develop`
-since `83074e9` (2026-10-01), which is now the pin. The table stays as the
-record of why each change exists: code, tests and docs still refer to them as
-"patch NN".
+The pin is `config/ontology.lock.json`: a published version (`3.0.0`) and the
+SHA-256 of each of the eight release assets this repository reads.
+`scripts/v2/prepare_ontology.py` downloads them into the ignored
+`vendor/open-pulse-ontology/`, refuses a file whose bytes differ from the lock,
+and applies the patches here on top. There is no submodule. The checksums
+matter because a release asset can be re-uploaded under the same tag.
 
-The mechanism stands for future deltas. The submodule stays on an **immutable
-upstream commit**; patches are applied at model-generation time, never
-committed into the submodule, so:
+**Active patch:** `10-snapshot-upstream-lineage.patch` lets a
+`pulse:SourceSnapshot` carry `schema:additionalProperty`; see
+[snapshot provenance](../../docs/snapshot-sources.md). The rest of what it
+used to add (`prov:used` on a run, `prov:wasDerivedFrom` on a snapshot) is in
+release 3.0.0. The series 01–09 below was upstreamed in
+sdsc-ordes/open-pulse-ontology#27 (merged into #25) and is also part of 3.0.0.
+The table stays as the record of why each change exists: code, tests and docs
+still refer to them as "patch NN".
 
-- CI resolves the same upstream SHA every time
+The mechanism stands for future deltas. The pin stays on a **published
+release**; patches are applied at preparation time, never committed anywhere
+else, so:
+
+- CI resolves the same bytes every time
 - the entire delta from upstream is reviewable in one place
 - each patch maps 1:1 to an upstream commit, with the rationale written up in
   [mapping and ontology maintenance](../../docs/architecture/maintenance.md)
 
-When a patch lands upstream, re-pin the submodule and delete the patch file in
-the same commit — `prepare_ontology.py` cannot re-apply a delta that is already
-there.
+When a patch lands in an upstream release, move the lock with
+`python scripts/v2/prepare_ontology.py --pin <version>` and delete the patch
+file in the same commit — a delta that is already there cannot be re-applied.
+Then prepare, regenerate the models (`just ontology-models-generate`) and the
+published ontology page (`just docs-ontology`). An ontology change that is not
+in a release yet can only be carried as a patch.
 
 ## The upstreamed series (01–09)
 
@@ -47,26 +57,20 @@ evidence behind it. The upstreamed-series table above records the original ratio
 ## Applying
 
 ```bash
-just ontology-prepare      # checkout submodule + apply patches, idempotent
+just ontology-prepare      # fetch the pinned release + apply patches, idempotent
 ```
 
-Or by hand, in order, from the repo root:
-
-```bash
-git -C vendor/open-pulse-ontology checkout -- .
-for p in ontology/patches/0*.patch; do
-    git -C vendor/open-pulse-ontology apply "../../$p"
-done
-```
+Without `just`: `python scripts/v2/prepare_ontology.py` (standard library
+only). `--check` verifies the prepared files without touching the network.
 
 ## Upstreaming
 
-When the generated models are green, each patch becomes one commit on PR #25:
+When the generated models are green, each patch becomes one commit in a clone
+of the ontology repository (the series 01–09 went to PR #25 this way):
 
 ```bash
-cd vendor/open-pulse-ontology
 git checkout -b feat/platform-instance
-git apply ../../ontology/patches/01-platform-instance.patch
+git apply <gme>/ontology/patches/01-platform-instance.patch
 git commit -am "feat(shapes): add pulse:platformInstance for self-hosted platforms"
 ```
 
@@ -85,14 +89,15 @@ Suggested branch/commit per patch:
 
 ### Snapshot lineage (patch 10)
 
-`10-snapshot-upstream-lineage.patch` extends the current pinned shapes so an
-extraction run can `prov:used` multiple `pulse:SourceSnapshot` nodes, and each
-Rete materialization can `prov:wasDerivedFrom` its original `prov:Entity` export.
-`schema:additionalProperty` links bounded metadata assertions represented as
+Release 3.0.0 lets an extraction run `prov:used` multiple
+`pulse:SourceSnapshot` nodes, and each Rete materialization
+`prov:wasDerivedFrom` its original `prov:Entity` export; both began as this
+patch. What `10-snapshot-upstream-lineage.patch` still adds is
+`schema:additionalProperty`, which links bounded metadata assertions represented as
 `schema:PropertyValue` nodes. These distinguish the Rete format/engine and HTTP
 validators from original dataset versions/dates and the evidence for them.
 No original version is inferred from an object upload or conversion timestamp.
 Generated Pydantic models/context and RDF/SHACL regression tests cover the change.
 
-Delete the patch file once its commit is merged. An empty `ontology/patches/`
-means the submodule pin alone describes the ontology, which is the goal.
+Delete the patch file once its commit is released. An empty `ontology/patches/`
+means the release pin alone describes the ontology, which is the goal.

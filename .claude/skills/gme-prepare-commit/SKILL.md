@@ -52,8 +52,8 @@ PY scripts/dev/prepare_commit.py run PATH ...           # add --full before a pu
 **A failing test outside the selection** may come from parallel work, because
 the suite runs on the whole working tree. Check whether the failing test, or
 the code it exercises, is among the *Not selected* paths. To prove the commit
-stands alone, run it in a scratch worktree. Its ontology-backed tests skip,
-because a worktree has no submodule checkout.
+stands alone, run it in a scratch worktree. Its ontology-backed tests skip
+until `scripts/v2/prepare_ontology.py` has run there: `vendor/` is ignored.
 
 ```bash
 git worktree add --detach <scratchpad>/wt HEAD

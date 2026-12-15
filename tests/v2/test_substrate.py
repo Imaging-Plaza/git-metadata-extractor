@@ -771,7 +771,7 @@ def test_the_real_substrate_slice_conforms(
     version of this test failed.
     """
     if not raw_shapes_available():
-        pytest.skip("ontology submodule not prepared")
+        pytest.skip("ontology not prepared (scripts/v2/prepare_ontology.py)")
 
     monkeypatch.setenv("V2_SUBSTRATE_ENABLED", "true")
     monkeypatch.delenv("V2_SUBSTRATE_STORE_URL", raising=False)
@@ -840,4 +840,3 @@ def test_a_profile_follows_its_own_platform_not_its_subjects_first_graph() -> No
     profile = "urn:pulse:profile:github:jdoe"
     assert profile in _ids(graphs[f"urn:pulse:output:{RUN_ID}:github"])
     assert profile not in _ids(graphs[f"urn:pulse:output:{RUN_ID}:orcid"])
-

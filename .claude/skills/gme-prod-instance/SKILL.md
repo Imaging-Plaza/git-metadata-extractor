@@ -141,10 +141,10 @@ and validation rows too. "the EPFL Graph search returned no categories" among
 them means the index is empty: go back to step 3. With the substrate on, an authenticated
 `GET /v2/graph/status` shows what the store accumulated.
 
-The image ships the v3 ontology shapes (the pinned submodule plus
+The image ships the v3 ontology shapes (the pinned release plus
 `ontology/patches/`), so `shacl_gate` validates against the canonical shapes
-as a dev instance does. Building it needs the submodule checked out
-(`git submodule update --init vendor/open-pulse-ontology`); without it the
+as a dev instance does. Building it needs the release files fetched
+(`python scripts/v2/prepare_ontology.py`); without them the
 build fails. An image built before 2026-12-02 lacks them and reports spurious
 "Node ... is closed" violations on `pulse:hasProfile`, `pulse:ror` and
 `pulse:hasOrganizationProfile`: rebuild it rather than reading those as data

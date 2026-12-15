@@ -89,7 +89,7 @@ def _section(target_class: str) -> str:
 
 @pytest.mark.skipif(
     not ONTOLOGY.is_dir(),
-    reason="ontology submodule not checked out (git submodule update --init)",
+    reason="ontology not prepared (scripts/v2/prepare_ontology.py)",
 )
 def test_example_output_conforms_to_the_canonical_shapes() -> None:
     result = validate_layer(_example_output(), Layer.CANONICAL)

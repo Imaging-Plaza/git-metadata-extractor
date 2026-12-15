@@ -41,7 +41,7 @@ CONTEXT_FILE = (
 
 pytestmark = pytest.mark.skipif(
     not ONTOLOGY.is_dir(),
-    reason="ontology submodule not checked out (git submodule update --init)",
+    reason="ontology not prepared (scripts/v2/prepare_ontology.py)",
 )
 
 ORCID = "0000-0002-1825-0097"

@@ -25,7 +25,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "v2"))
 
 pytestmark = pytest.mark.skipif(
     not ONTOLOGY.is_dir(),
-    reason="ontology submodule not checked out (git submodule update --init)",
+    reason="ontology not prepared (scripts/v2/prepare_ontology.py)",
 )
 
 

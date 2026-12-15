@@ -116,7 +116,7 @@ def test_data_page_explains_every_layer_of_the_response() -> None:
     assert "person_agent" in html
 
 
-@pytest.mark.skipif(not ONTOLOGY.is_dir(), reason="ontology submodule not checked out")
+@pytest.mark.skipif(not ONTOLOGY.is_dir(), reason="ontology not prepared (scripts/v2/prepare_ontology.py)")
 def test_ontology_page_covers_every_canonical_shape() -> None:
     import ontology_page  # noqa: PLC0415
     from ontology_reader import read_shapes  # noqa: PLC0415
@@ -128,7 +128,7 @@ def test_ontology_page_covers_every_canonical_shape() -> None:
     assert len(re.findall(r"<script\b", html)) == 2  # noqa: PLR2004
 
 
-@pytest.mark.skipif(not ONTOLOGY.is_dir(), reason="ontology submodule not checked out")
+@pytest.mark.skipif(not ONTOLOGY.is_dir(), reason="ontology not prepared (scripts/v2/prepare_ontology.py)")
 def test_published_ontology_page_is_current() -> None:
     """The docs publish a committed copy; it must match the prepared ontology."""
     import ontology_page  # noqa: PLC0415

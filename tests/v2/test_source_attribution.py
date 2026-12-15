@@ -239,7 +239,7 @@ def raw_shape_properties() -> set[str]:
         if path.exists():
             shapes.parse(path, format="turtle")
     if not len(shapes):
-        pytest.skip("ontology submodule not checked out")
+        pytest.skip("ontology not prepared (scripts/v2/prepare_ontology.py)")
     query = "SELECT DISTINCT ?p WHERE { ?shape <http://www.w3.org/ns/shacl#path> ?p }"
     return {shapes.namespace_manager.normalizeUri(row.p) for row in shapes.query(query)}
 
@@ -268,7 +268,7 @@ def test_every_attributed_platform_is_an_enumeration_member() -> None:
     """
     enumerations = SHAPES / "ontology-enumerations-canonical.ttl"
     if not enumerations.exists():
-        pytest.skip("ontology submodule not checked out")
+        pytest.skip("ontology not prepared (scripts/v2/prepare_ontology.py)")
     declared = Graph().parse(enumerations, format="turtle")
     members = {
         declared.namespace_manager.normalizeUri(row.m)
