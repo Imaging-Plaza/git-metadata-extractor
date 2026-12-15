@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/sdsc-ordes/open-pulse-ontology",
+  "version": "3.0.0",
+  "tag": "v3.0.0",
+  "files": {
+    "ontology-definitions-canonical.ttl": "aab2ca9b8b486b0244da033f2e15b6a8db195fc40f12be2133810ca89d72132a",
+    "ontology-definitions-provenance.ttl": "4bf10ad0bd104aa4602cbbf612a3651f61db4c1681f9fbe3ca99dd76bff40a39",
+    "ontology-definitions-raw.ttl": "f932e36009b66e3a7ecb4d9df85562a4d1ed5edc2ceef0d3a4ca7665b64b21b9",
+    "ontology-enumerations-canonical.ttl": "f2da8398558506da678c61f7c8f48e6033465cb60339de5a29b90ce7a8813d6d",
+    "ontology-enumerations-raw.ttl": "0baaa40c095359457ea3077071db081d87f1a44051e9db88ab8393dd1e52ec4e",
+    "ontology-shapes-canonical.ttl": "580d1cf9f8d8b71f53ad0f98e29b27cebc9c1323bc06ea8f79bba999ae1d06d6",
+    "ontology-shapes-provenance.ttl": "17abd0ec4574620b911107500f9efb01c0da33de92c6e097a4c33254fe7be2ca",
+    "ontology-shapes-raw.ttl": "8284f12e9f88b75f0aa2b01abfa8bce6eaceec465cd1abb62aa97a1fef98cad9"
+  }
+}

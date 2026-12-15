@@ -30,7 +30,7 @@ because the Linux devcontainer shares the checkout and the byte-for-byte checks
 compare LF. CSV data is `-text` and keeps its bytes. A checkout made before the
 rule keeps CRLF files until Git rewrites them; on a clean tree,
 `git rm -r --cached -q . && git reset -q --hard` does that. The rule covers
-this repository only, not the sources checkout or the ontology submodule.
+this repository only, not the sources checkout or the fetched ontology files.
 
 ## Shared Claude Code setup (`.claude/`)
 
@@ -252,6 +252,8 @@ scripts/explain/                 # self-contained HTML explainers (ontology, ext
 scripts/docs/                    # Pages assembly (build_site.py) and the C4 explorer
                                   #   helper (architecture_explorer.py)
 config/services/sources.lock.json # tested sources commit/version; not a Python dependency
+config/ontology.lock.json        # pinned open-pulse-ontology release + SHA-256 per file;
+                                  #   scripts/v2/prepare_ontology.py fetches it into the ignored vendor/
 .claude/                         # shared Claude Code settings + skills (see above)
 ```
 

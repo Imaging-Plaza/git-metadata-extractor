@@ -2,9 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output follows the canonical shapes of the **Open Pulse Ontology** pinned in `vendor/open-pulse-ontology`, and its JSON-LD context is generated from them (`git_metadata_extractor/schema/generated/context.jsonld`).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Output follows the canonical shapes of the **Open Pulse Ontology** release pinned in `config/ontology.lock.json`, and its JSON-LD context is generated from them (`git_metadata_extractor/schema/generated/context.jsonld`).
 
 ## [Unreleased]
+
+### Changed
+
+- **The ontology is a pinned release, not a Git submodule.**
+  `config/ontology.lock.json` names the open-pulse-ontology version (`3.0.0`)
+  and the SHA-256 of each of the eight files read from it.
+  `scripts/v2/prepare_ontology.py` downloads those release assets, refuses a
+  file whose checksum differs, applies `ontology/patches/` and writes the
+  result to the ignored `vendor/open-pulse-ontology/src/ontology/`, the path
+  everything already reads. A clone no longer needs `--recurse-submodules`;
+  run `just ontology-prepare` once (network needed the first time per
+  version). `prepare_ontology.py --pin <version>` moves the lock.
+- **Ontology 3.0.0.** The pin moves from the `develop` commit `83074e9` to the
+  3.0.0 release, which already contains most of patch 10; the patch now adds
+  only `schema:additionalProperty` to `SourceSnapshotShape`. The generated
+  models gain `pulse:retrievalStatus` on extraction outputs (declared, not yet
+  emitted), and the context's `ontology_version` reads
+  `open-pulse-ontology-v3.0.0` instead of `-v3.0.0-develop`.
 
 ## [4.3.0] — 2026-12-04
 

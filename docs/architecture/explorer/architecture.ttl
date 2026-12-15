@@ -145,7 +145,7 @@
 :ontology-upstream a c4:Element, c4:SoftwareSystem, c4:ExternalSystem ;
     rdfs:label "Open Pulse Ontology" ;
     dcterms:identifier "ontology-upstream" ;
-    dcterms:description "Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Vendored as a git submodule; the gitlink in the superproject is the pin." ;
+    dcterms:description "Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Consumed as a published release: config/ontology.lock.json names the version and the SHA-256 of each file read from it." ;
     c4:summary "upstream TTL repository" ;
     c4:level 1 ;
     rdfs:seeAlso <https://github.com/sdsc-ordes/open-pulse-ontology> ;
@@ -304,7 +304,7 @@
 :toolchain a c4:Element, c4:Container ;
     rdfs:label "Ontology toolchain" ;
     dcterms:identifier "toolchain" ;
-    dcterms:description "Developer commands that move the pinned ontology and prove the code still agrees with it: prepare and patch the submodule, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology." ;
+    dcterms:description "Developer commands that move the pinned ontology and prove the code still agrees with it: fetch and patch the release, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology." ;
     c4:summary "prepare · generate · check" ;
     c4:tag "CONTAINER · CLI · JUST" ;
     c4:level 2 ;
@@ -321,16 +321,16 @@
 :ontology a c4:Element, c4:Container, c4:DataStore ;
     rdfs:label "Pinned ontology" ;
     dcterms:identifier "ontology" ;
-    dcterms:description "The open-pulse-ontology submodule at its gitlink pin (v3.0.0-develop), with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time." ;
-    c4:summary "vendor submodule + patches" ;
+    dcterms:description "The open-pulse-ontology release pinned in config/ontology.lock.json (v3.0.0), fetched into the ignored vendor/ directory with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time." ;
+    c4:summary "pinned release + patches" ;
     c4:tag "FILES · TURTLE · SHACL" ;
     c4:level 2 ;
     c4:note "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
-        "Patches that landed upstream must be deleted in the same commit as the re-pin." ;
-    c4v:noteList ( "Shape graphs are cached per process (lru_cache): restart to pick up new TTL." "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule." "Patches that landed upstream must be deleted in the same commit as the re-pin." ) ;
-    c4:technology "Turtle", "SHACL", "git submodule" ;
-    c4v:technologyList ( "Turtle" "SHACL" "git submodule" ) ;
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails when prepare_ontology.py has not run.",
+        "Patches that landed in an upstream release must be deleted in the same commit as the re-pin." ;
+    c4v:noteList ( "Shape graphs are cached per process (lru_cache): restart to pick up new TTL." "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails when prepare_ontology.py has not run." "Patches that landed in an upstream release must be deleted in the same commit as the re-pin." ) ;
+    c4:technology "Turtle", "SHACL", "release assets" ;
+    c4v:technologyList ( "Turtle" "SHACL" "release assets" ) ;
     c4:path "vendor/open-pulse-ontology/src/ontology/" ;
     dcterms:isPartOf :gme ;
     c4v:order 19 ;
@@ -1116,7 +1116,7 @@
     c4:tag "validation/ontology.py" ;
     c4:level 4 ;
     c4:path "git_metadata_extractor/validation/ontology.py" ;
-    c4:line 115 ;
+    c4:line 116 ;
     dcterms:isPartOf :contracts ;
     c4v:order 78 ;
     c4:uses :ontology .
@@ -1350,12 +1350,12 @@
 :prepare-ontology a c4:Element, c4:Component ;
     rdfs:label "prepare_ontology.py" ;
     dcterms:identifier "prepare-ontology" ;
-    dcterms:description "Resets the submodule worktree to the pin and applies ontology/patches/*.patch; --check (just ontology-check) verifies they are applied. Exit 1 when a patch no longer applies." ;
+    dcterms:description "Downloads the release assets named in config/ontology.lock.json, refuses a file whose SHA-256 differs, rewrites the working files from them and applies ontology/patches/*.patch; --check (just ontology-check) verifies the result offline, --pin moves the lock. Exit 1 when a patch no longer applies." ;
     c4:summary "pin · patch · check" ;
     c4:tag "just ontology-prepare" ;
     c4:level 3 ;
     c4:path "scripts/v2/prepare_ontology.py" ;
-    c4:line 104 ;
+    c4:line 203 ;
     dcterms:isPartOf :toolchain ;
     c4v:order 97 ;
     c4:uses :ontology-upstream, :ontology .
@@ -1389,7 +1389,7 @@
 :ontology-tests a c4:Element, c4:Component ;
     rdfs:label "ontology tests" ;
     dcterms:identifier "ontology-tests" ;
-    dcterms:description "test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the submodule is missing." ;
+    dcterms:description "test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the ontology is not prepared." ;
     c4:summary "caps · shapes · context" ;
     c4:tag "PYTEST · just test" ;
     c4:level 3 ;
@@ -1420,7 +1420,7 @@
     c4:tag "just explain-ontology" ;
     c4:level 3 ;
     c4:path "scripts/explain/ontology_page.py" ;
-    c4:line 579 ;
+    c4:line 580 ;
     dcterms:isPartOf :toolchain ;
     c4v:order 102 ;
     c4:uses :ontology, :merge-yaml .
@@ -2259,7 +2259,7 @@
 :rel:132 a c4:Relationship ;
     c4:source :prepare-ontology ;
     c4:target :ontology-upstream ;
-    rdfs:label "submodule update" ;
+    rdfs:label "download release assets" ;
     c4v:order 132 .
 
 :rel:133 a c4:Relationship ;
@@ -3315,14 +3315,14 @@
 :scenario:ontology-debug a c4:Scenario ;
     rdfs:label "Debugging a new ontology version" ;
     dcterms:identifier "ontology-debug" ;
-    dcterms:description "What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the submodule to seeing SHACL warnings on a live extraction." ;
+    dcterms:description "What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the release to seeing SHACL warnings on a live extraction." ;
     dcterms:isPartOf :model:gme-architecture ;
     c4:primaryActor :developer ;
-    c4:goal "Move to a new ontology commit and find what breaks before it reaches /v2/extract output." ;
-    c4:trigger "A new upstream open-pulse-ontology commit to pin: checkout in vendor/open-pulse-ontology, then git add the submodule." ;
-    c4:precondition "The new submodule commit is staged: prepare_ontology.py reads the pin from the index (prepare_ontology.py:72-97).",
+    c4:goal "Move to a new ontology release and find what breaks before it reaches /v2/extract output." ;
+    c4:trigger "A new upstream open-pulse-ontology release to pin: prepare_ontology.py --pin <version> rewrites config/ontology.lock.json." ;
+    c4:precondition "The lock names the new release and its checksums: prepare_ontology.py reads the pin from config/ontology.lock.json (prepare_ontology.py:83-97).",
         "Patches that landed upstream are deleted in the same commit (ontology/patches/README.md)." ;
-    c4v:preconditionList ( "The new submodule commit is staged: prepare_ontology.py reads the pin from the index (prepare_ontology.py:72-97)." "Patches that landed upstream are deleted in the same commit (ontology/patches/README.md)." ) ;
+    c4v:preconditionList ( "The lock names the new release and its checksums: prepare_ontology.py reads the pin from config/ontology.lock.json (prepare_ontology.py:83-97)." "Patches that landed upstream are deleted in the same commit (ontology/patches/README.md)." ) ;
     c4:outcome "Generated models and @context are in sync (just ontology-models-check passes), the mapping check validates, tests pass, conformance matches the baselines, and the service is restarted so it reloads the cached shapes." ;
     c4v:order 5 ;
     c4v:icon "tabler:bug" ;
@@ -3349,14 +3349,14 @@
     schema:position 2 ;
     c4:source :prepare-ontology ;
     c4:target :ontology-upstream ;
-    rdfs:label "git submodule update --init" .
+    rdfs:label "GET release assets · verify SHA-256" .
 
 :step:ontology-debug:3 a c4:Step ;
     c4:inScenario :scenario:ontology-debug ;
     schema:position 3 ;
     c4:source :prepare-ontology ;
     c4:target :ontology ;
-    rdfs:label "checkout -- . · git apply patches/*" .
+    rdfs:label "rewrite files · git apply patches/*" .
 
 :step:ontology-debug:4 a c4:Step ;
     c4:inScenario :scenario:ontology-debug ;
@@ -4671,7 +4671,7 @@
     c4d:definedBy :substrate-proj ;
     c4d:represents <https://open-pulse.epfl.ch/ontology#SourceSnapshot> ;
     c4:path "vendor/open-pulse-ontology/src/ontology/ontology-shapes-raw.ttl" ;
-    c4:line 497 ;
+    c4:line 503 ;
     c4v:order 13 ;
     c4:note "Closed shape: no other properties." .
 
@@ -4683,7 +4683,7 @@
     c4d:isMultiValued true ;
     c4d:represents <http://schema.org/additionalProperty> ;
     dcterms:description "Snapshot Metadata" ;
-    c4:line 503 .
+    c4:line 509 .
 
 :field:pulse-source-snapshot.prov%3AwasDerivedFrom a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4693,7 +4693,7 @@
     c4d:isMultiValued true ;
     c4d:represents <http://www.w3.org/ns/prov#wasDerivedFrom> ;
     dcterms:description "Derived From" ;
-    c4:line 509 .
+    c4:line 515 .
 
 :field:pulse-source-snapshot.schema%3Aname a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4702,7 +4702,7 @@
     c4d:declaredType "xsd:string" ;
     c4d:represents <http://schema.org/name> ;
     dcterms:description "Name" ;
-    c4:line 515 .
+    c4:line 521 .
 
 :field:pulse-source-snapshot.schema%3AsoftwareVersion a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4711,7 +4711,7 @@
     c4d:declaredType "xsd:string" ;
     c4d:represents <http://schema.org/softwareVersion> ;
     dcterms:description "Version" ;
-    c4:line 521 .
+    c4:line 527 .
 
 :field:pulse-source-snapshot.pulse%3Aplatform a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4720,7 +4720,7 @@
     c4d:declaredType "pulse:PlatformEnumeration" ;
     c4d:represents <https://open-pulse.epfl.ch/ontology#platform> ;
     dcterms:description "Platform" ;
-    c4:line 527 .
+    c4:line 533 .
 
 :field:pulse-source-snapshot.prov%3AgeneratedAtTime a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4729,7 +4729,7 @@
     c4d:declaredType "xsd:dateTime" ;
     c4d:represents <http://www.w3.org/ns/prov#generatedAtTime> ;
     dcterms:description "Generated At" ;
-    c4:line 533 .
+    c4:line 539 .
 
 :field:pulse-source-snapshot.schema%3Aurl a c4d:DataItem, c4d:Field ;
     c4d:inEntity :entity:pulse-source-snapshot ;
@@ -4738,7 +4738,7 @@
     c4d:declaredType "IRI" ;
     c4d:represents <http://schema.org/url> ;
     dcterms:description "URL" ;
-    c4:line 539 .
+    c4:line 545 .
 
 :entity:responses a c4d:DataItem, c4d:Entity, c4d:Table ;
     rdfs:label "responses" ;

@@ -201,7 +201,7 @@ def test_an_unknown_namespace_passes_through_unchanged() -> None:
 
 @pytest.mark.skipif(
     not (REPO_ROOT / "vendor" / "open-pulse-ontology" / "src" / "ontology").is_dir(),
-    reason="ontology submodule not checked out",
+    reason="ontology not prepared (scripts/v2/prepare_ontology.py)",
 )
 def test_the_compact_prefixes_are_a_subset_of_the_readers() -> None:
     """The test `unify/runner.py` claimed existed, and did not.

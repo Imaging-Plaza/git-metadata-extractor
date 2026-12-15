@@ -176,9 +176,9 @@ architecture *args:
 # Docker Commands
 # ============================================================================
 
-# Build the Docker image (it ships the v3 shapes from the ontology submodule)
+# Build the Docker image (it ships the v3 shapes of the pinned ontology release)
 docker-build:
-    git submodule update --init vendor/open-pulse-ontology
+    python scripts/v2/prepare_ontology.py
     docker build -t git-metadata-extractor -f tools/image/Dockerfile .
 
 # Run the Docker container in production mode
@@ -260,9 +260,8 @@ ontology-models-check:
     python scripts/v2/prepare_ontology.py --check
     python scripts/v2/generate_from_ontology.py --check
 
-# Check out the pinned ontology submodule and apply ontology/patches/
+# Fetch the ontology release pinned in config/ontology.lock.json and apply ontology/patches/
 ontology-prepare:
-    git submodule update --init --recursive vendor/open-pulse-ontology
     python scripts/v2/prepare_ontology.py
 
 # Verify the ontology is prepared without modifying it (for CI)

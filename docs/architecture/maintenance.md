@@ -102,7 +102,7 @@ than maintaining another complete field list in documentation.
 
 ## Updating the ontology or schemas
 
-For raw/canonical changes, update the vendor pin and approved patches together.
+For raw/canonical changes, update the release pin (`config/ontology.lock.json`) and approved patches together.
 Use the repository tooling to prepare the ontology and regenerate contracts:
 
 ```bash

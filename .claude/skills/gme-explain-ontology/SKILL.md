@@ -22,10 +22,10 @@ optionally to add a short narrative for the requested audience or focus:
 PY scripts/v2/prepare_ontology.py --check
 ```
 
-If it fails, the submodule is missing or unpatched:
-`git submodule update --init --recursive vendor/open-pulse-ontology`, then
-`PY scripts/v2/prepare_ontology.py`. That rewrites the submodule's working tree
-to pin + `ontology/patches/`, which is its normal prepared state. Tell the user.
+If it fails, the release files are missing or unpatched: run
+`PY scripts/v2/prepare_ontology.py`. It downloads the release pinned in
+`config/ontology.lock.json` (once per version, checksums verified) into the
+ignored `vendor/` and applies `ontology/patches/`. Tell the user.
 The page also shows a warning banner when the check fails.
 
 ## 2. Optional: write the narrative
@@ -83,7 +83,7 @@ but ask first.
 ## If the page looks wrong
 
 The page is a view of the ontology, so fix the source rather than the output:
-shapes and definitions come from the submodule plus `ontology/patches/` (see
+shapes and definitions come from the pinned release plus `ontology/patches/` (see
 `ontology/patches/README.md`), dispositions from `merge.yaml`, and the
 identifier text, layer text and diagram positions from constants at the top of
 `scripts/explain/ontology_page.py`. After changing the script, run

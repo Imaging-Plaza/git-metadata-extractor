@@ -510,7 +510,7 @@
       ],
       "name": "Open Pulse Ontology",
       "identifier": "ontology-upstream",
-      "description": "Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Vendored as a git submodule; the gitlink in the superproject is the pin.",
+      "description": "Upstream repository of the ontology (definitions, enumerations, raw/canonical/provenance SHACL shapes). Consumed as a published release: config/ontology.lock.json names the version and the SHA-256 of each file read from it.",
       "summary": "upstream TTL repository",
       "level": 1,
       "seeAlso": "https://github.com/sdsc-ordes/open-pulse-ontology",
@@ -832,7 +832,7 @@
       ],
       "name": "Ontology toolchain",
       "identifier": "toolchain",
-      "description": "Developer commands that move the pinned ontology and prove the code still agrees with it: prepare and patch the submodule, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.",
+      "description": "Developer commands that move the pinned ontology and prove the code still agrees with it: fetch and patch the release, regenerate models and @context, check mappings, run tests, measure conformance, explain the ontology.",
       "summary": "prepare · generate · check",
       "tag": "CONTAINER · CLI · JUST",
       "level": 2,
@@ -871,29 +871,29 @@
       ],
       "name": "Pinned ontology",
       "identifier": "ontology",
-      "description": "The open-pulse-ontology submodule at its gitlink pin (v3.0.0-develop), with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time.",
-      "summary": "vendor submodule + patches",
+      "description": "The open-pulse-ontology release pinned in config/ontology.lock.json (v3.0.0), fetched into the ignored vendor/ directory with ontology/patches/*.patch applied on top. gme-api loads the raw and canonical shape sets from here at validation time.",
+      "summary": "pinned release + patches",
       "tag": "FILES · TURTLE · SHACL",
       "level": 2,
       "note": [
         "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
-        "Patches that landed upstream must be deleted in the same commit as the re-pin."
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails when prepare_ontology.py has not run.",
+        "Patches that landed in an upstream release must be deleted in the same commit as the re-pin."
       ],
       "noteList": [
         "Shape graphs are cached per process (lru_cache): restart to pick up new TTL.",
-        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails without the submodule.",
-        "Patches that landed upstream must be deleted in the same commit as the re-pin."
+        "The production image ships the pinned shapes with ontology/patches/ applied (tools/image/Dockerfile), so shacl_gate validates against the v3 shapes there too; the build fails when prepare_ontology.py has not run.",
+        "Patches that landed in an upstream release must be deleted in the same commit as the re-pin."
       ],
       "technology": [
         "Turtle",
         "SHACL",
-        "git submodule"
+        "release assets"
       ],
       "technologyList": [
         "Turtle",
         "SHACL",
-        "git submodule"
+        "release assets"
       ],
       "path": "vendor/open-pulse-ontology/src/ontology/",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#gme",
@@ -2187,7 +2187,7 @@
       "tag": "validation/ontology.py",
       "level": 4,
       "path": "git_metadata_extractor/validation/ontology.py",
-      "line": 115,
+      "line": 116,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#contracts",
       "order": 78,
       "uses": "https://github.com/Imaging-Plaza/git-metadata-extractor#ontology"
@@ -2547,12 +2547,12 @@
       ],
       "name": "prepare_ontology.py",
       "identifier": "prepare-ontology",
-      "description": "Resets the submodule worktree to the pin and applies ontology/patches/*.patch; --check (just ontology-check) verifies they are applied. Exit 1 when a patch no longer applies.",
+      "description": "Downloads the release assets named in config/ontology.lock.json, refuses a file whose SHA-256 differs, rewrites the working files from them and applies ontology/patches/*.patch; --check (just ontology-check) verifies the result offline, --pin moves the lock. Exit 1 when a patch no longer applies.",
       "summary": "pin · patch · check",
       "tag": "just ontology-prepare",
       "level": 3,
       "path": "scripts/v2/prepare_ontology.py",
-      "line": 104,
+      "line": 203,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#toolchain",
       "order": 97,
       "uses": [
@@ -2607,7 +2607,7 @@
       ],
       "name": "ontology tests",
       "identifier": "ontology-tests",
-      "description": "test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the submodule is missing.",
+      "description": "test_unify_policy (caps vs merge.yaml), test_ontology_reader (the ten canonical shapes, version v3.*), test_generated_jsonld_context, test_generated_enumerations, test_validation_layers. They skip when the ontology is not prepared.",
       "summary": "caps · shapes · context",
       "tag": "PYTEST · just test",
       "level": 3,
@@ -2654,7 +2654,7 @@
       "tag": "just explain-ontology",
       "level": 3,
       "path": "scripts/explain/ontology_page.py",
-      "line": 579,
+      "line": 580,
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#toolchain",
       "order": 102,
       "uses": [
@@ -3778,7 +3778,7 @@
       "@type": "c4:Relationship",
       "source": "https://github.com/Imaging-Plaza/git-metadata-extractor#prepare-ontology",
       "target": "https://github.com/Imaging-Plaza/git-metadata-extractor#ontology-upstream",
-      "name": "submodule update",
+      "name": "download release assets",
       "order": 132
     },
     {
@@ -5324,17 +5324,17 @@
       "@type": "c4:Scenario",
       "name": "Debugging a new ontology version",
       "identifier": "ontology-debug",
-      "description": "What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the submodule to seeing SHACL warnings on a live extraction.",
+      "description": "What a developer runs when the pinned Open Pulse Ontology moves, from re-pinning the release to seeing SHACL warnings on a live extraction.",
       "isPartOf": "https://github.com/Imaging-Plaza/git-metadata-extractor#model:gme-architecture",
       "primaryActor": "https://github.com/Imaging-Plaza/git-metadata-extractor#developer",
-      "goal": "Move to a new ontology commit and find what breaks before it reaches /v2/extract output.",
-      "trigger": "A new upstream open-pulse-ontology commit to pin: checkout in vendor/open-pulse-ontology, then git add the submodule.",
+      "goal": "Move to a new ontology release and find what breaks before it reaches /v2/extract output.",
+      "trigger": "A new upstream open-pulse-ontology release to pin: prepare_ontology.py --pin <version> rewrites config/ontology.lock.json.",
       "precondition": [
-        "The new submodule commit is staged: prepare_ontology.py reads the pin from the index (prepare_ontology.py:72-97).",
+        "The lock names the new release and its checksums: prepare_ontology.py reads the pin from config/ontology.lock.json (prepare_ontology.py:83-97).",
         "Patches that landed upstream are deleted in the same commit (ontology/patches/README.md)."
       ],
       "preconditionList": [
-        "The new submodule commit is staged: prepare_ontology.py reads the pin from the index (prepare_ontology.py:72-97).",
+        "The lock names the new release and its checksums: prepare_ontology.py reads the pin from config/ontology.lock.json (prepare_ontology.py:83-97).",
         "Patches that landed upstream are deleted in the same commit (ontology/patches/README.md)."
       ],
       "outcome": "Generated models and @context are in sync (just ontology-models-check passes), the mapping check validates, tests pass, conformance matches the baselines, and the service is restarted so it reloads the cached shapes.",
@@ -5391,7 +5391,7 @@
       "position": 2,
       "source": "https://github.com/Imaging-Plaza/git-metadata-extractor#prepare-ontology",
       "target": "https://github.com/Imaging-Plaza/git-metadata-extractor#ontology-upstream",
-      "name": "git submodule update --init"
+      "name": "GET release assets · verify SHA-256"
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#step:ontology-debug:3",
@@ -5400,7 +5400,7 @@
       "position": 3,
       "source": "https://github.com/Imaging-Plaza/git-metadata-extractor#prepare-ontology",
       "target": "https://github.com/Imaging-Plaza/git-metadata-extractor#ontology",
-      "name": "checkout -- . · git apply patches/*"
+      "name": "rewrite files · git apply patches/*"
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#step:ontology-debug:4",
@@ -7564,7 +7564,7 @@
         "@id": "https://open-pulse.epfl.ch/ontology#SourceSnapshot"
       },
       "path": "vendor/open-pulse-ontology/src/ontology/ontology-shapes-raw.ttl",
-      "line": 497,
+      "line": 503,
       "order": 13,
       "note": "Closed shape: no other properties."
     },
@@ -7583,7 +7583,7 @@
         "@id": "http://schema.org/additionalProperty"
       },
       "description": "Snapshot Metadata",
-      "line": 503
+      "line": 509
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.prov%3AwasDerivedFrom",
@@ -7600,7 +7600,7 @@
         "@id": "http://www.w3.org/ns/prov#wasDerivedFrom"
       },
       "description": "Derived From",
-      "line": 509
+      "line": 515
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.schema%3Aname",
@@ -7616,7 +7616,7 @@
         "@id": "http://schema.org/name"
       },
       "description": "Name",
-      "line": 515
+      "line": 521
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.schema%3AsoftwareVersion",
@@ -7632,7 +7632,7 @@
         "@id": "http://schema.org/softwareVersion"
       },
       "description": "Version",
-      "line": 521
+      "line": 527
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.pulse%3Aplatform",
@@ -7648,7 +7648,7 @@
         "@id": "https://open-pulse.epfl.ch/ontology#platform"
       },
       "description": "Platform",
-      "line": 527
+      "line": 533
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.prov%3AgeneratedAtTime",
@@ -7664,7 +7664,7 @@
         "@id": "http://www.w3.org/ns/prov#generatedAtTime"
       },
       "description": "Generated At",
-      "line": 533
+      "line": 539
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#field:pulse-source-snapshot.schema%3Aurl",
@@ -7680,7 +7680,7 @@
         "@id": "http://schema.org/url"
       },
       "description": "URL",
-      "line": 539
+      "line": 545
     },
     {
       "@id": "https://github.com/Imaging-Plaza/git-metadata-extractor#entity:responses",

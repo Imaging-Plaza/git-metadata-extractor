@@ -242,7 +242,7 @@ def validate_layer(
             layer=layer,
             conforms=True,
             skipped=True,
-            reason="ontology submodule not prepared",
+            reason="ontology not prepared",
         )
     try:
         if quads:

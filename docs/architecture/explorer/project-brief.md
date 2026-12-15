@@ -65,7 +65,7 @@ graph, with RDF-star provenance.
 | research | Research data sources | OpenAlex, Zenodo, HF, RenkuLab, SNSF, SWISSUbase, ETHZ RC, OA Monitor, EPFL Graph, `.rete` snapshot hosts | out (mostly from sources) | sources `config/index/*.yaml`, `service/scholar_snapshots.py:123` |
 | rcp | EPFL RCP inference | LLM chat for GME agents; embeddings and reranking for sources | out | `agents/llm/model_config.py:50-61`; sources `index/_rcp/embed_client.py:85` |
 | web | Public web | Pages fetched by Selenium, DuckDuckGo, package registries, Wikipedia | out | `agents/llm/agent_tools/selenium_fetch.py:76`, `duckduckgo_search.py:17`, `providers/package_registry_provider.py` |
-| ontology-upstream | Open Pulse Ontology repo | Source of the pinned TTL (git submodule) | in (pulled) | `.gitmodules:1-4`, `scripts/v2/prepare_ontology.py:104` |
+| ontology-upstream | Open Pulse Ontology repo | Source of the pinned TTL (release assets) | in (pulled) | `config/ontology.lock.json`, `scripts/v2/prepare_ontology.py:203` |
 
 ## Containers (C4 level 2)
 
@@ -80,7 +80,7 @@ graph, with RDF-star provenance.
 | selenium | gme-selenium | service | Selenium Firefox | Remote browser for link veracity, ORCID activities, SWISSUbase | compose `gme-selenium` |
 | unify-cli | Unifier CLI | job | Python | Substrate to canonical graph plus provenance | `scripts/v2/unify.py:150` |
 | toolchain | Ontology toolchain | CLI | just, Python, pytest | Prepare, regenerate, check and explain the pinned ontology | `justfile:243-270` |
-| ontology | Pinned ontology | files | Turtle, SHACL | `vendor/open-pulse-ontology` at a gitlink pin, plus `ontology/patches/` | `validation/ontology.py:60-86` |
+| ontology | Pinned ontology | files | Turtle, SHACL | the release pinned in `config/ontology.lock.json`, fetched into the ignored `vendor/open-pulse-ontology`, plus `ontology/patches/` | `validation/ontology.py:60-86` |
 
 ## Components (C4 level 3)
 
@@ -142,8 +142,8 @@ graph, with RDF-star provenance.
 | gimie | github | repository metadata | HTTPS | `tools/gimie-api/main.py:30-43` |
 | unify-cli | oxigraph | `SELECT` substrate; `DROP` + load canonical; `INSERT DATA` prov | HTTP/SPARQL | `unify/runner.py:126,300`, `unify/provenance.py:361` |
 | unify-cli | ontology | canonical shapes before DROP | file | `validation/layers.py:315` |
-| toolchain | ontology-upstream | `git submodule update` | git | `justfile:253-255` |
-| toolchain | ontology | applies patches, reads shapes | file | `prepare_ontology.py:148-159` |
+| toolchain | ontology-upstream | release asset download | HTTPS | `prepare_ontology.py:130-155` |
+| toolchain | ontology | applies patches, reads shapes | file | `prepare_ontology.py:182-196` |
 | toolchain | api (code) | writes `schema/generated/*` | file (dev time) | `generate_from_ontology.py:468` |
 
 ## Data model
@@ -208,7 +208,7 @@ becomes `failed` the next time it is read (`api/jobs.py:57-70`).
    validation, report only) → `POST /store`. Later, `unify.py` runs `read_substrate` →
    cluster/merge/remap → `enforce_canonical` before `DROP` → load canonical →
    `write_provenance`. `/v2/graph/*` then reads it.
-5. **Debugging a new ontology version**: stage the new submodule pin →
+5. **Debugging a new ontology version**: `prepare_ontology.py --pin <version>` →
    `just ontology-prepare` → `just ontology-models-generate` → `mapping --check` →
    `just test` → `canonical_conformance.py` (raw, canonical, substrate) → an extract with
    `include_run_report` (`shacl_gate` warnings) → `just explain-ontology`.

@@ -20,7 +20,7 @@ Everything else in the release is additive and off by default.
 ## The output graph
 
 `output` now follows the **Open Pulse v3 canonical shapes** from the ontology
-pinned in `vendor/open-pulse-ontology`. Its `@context` is generated from those
+pinned in `config/ontology.lock.json`. Its `@context` is generated from those
 shapes.
 
 | 3.x (v2-shaped) | 4.0 (v3 canonical) |
