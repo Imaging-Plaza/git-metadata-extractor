@@ -36,7 +36,7 @@ from contextvars import ContextVar
 from copy import copy, deepcopy
 from dataclasses import asdict, is_dataclass, replace
 from datetime import datetime, timezone
-from functools import wraps
+from functools import lru_cache, wraps
 from hashlib import sha256
 from threading import RLock
 from types import SimpleNamespace
@@ -371,7 +371,37 @@ def _id_forms(text: str) -> list[str]:
     # (`canonicalization.github`): both spellings name one entity.
     if lowered.startswith(("https://github.com/", "http://github.com/")) and lowered != text:
         found.append(lowered)
+    # A handle as profiles write it in free text (`company: "@CuspAI"`).
+    handle = _ACCOUNT_URL.match(text)
+    handle_text = handle[1] if handle else text
+    if _HANDLE.fullmatch(handle_text):
+        found.append("@" + handle_text)
     return found
+
+
+_ACCOUNT_URL = re.compile(r"^https?://github\.com/([^/]+)/?$", re.IGNORECASE)
+_HANDLE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){1,38}")
+
+
+@lru_cache(maxsize=1)
+def _vocabulary_forms() -> dict[str, tuple[str, ...]]:
+    """Ontology terms and the registry labels a step maps onto them.
+
+    A step that turns ROR's `education` into `pulse:University` states a value
+    no lookup returned literally; these labels let the statement cite the
+    lookup that returned the label."""
+    from git_metadata_extractor.mapping import (  # noqa: PLC0415 - avoids import cycle
+        load_policy,
+    )
+
+    try:
+        rules = load_policy("policies.extraction").organization_rules
+    except Exception:  # noqa: BLE001 - evidence must not fail an extraction
+        return {}
+    forms: dict[str, list[str]] = {}
+    for rule in rules:
+        forms.setdefault(rule.value, []).extend(rule.keywords)
+    return {value: tuple(dict.fromkeys(keywords)) for value, keywords in forms.items()}
 
 
 def _path_forms(text: str) -> list[str]:
@@ -458,6 +488,18 @@ def _annotate(claim: dict[str, Any], reason: str | None, confidence: float | Non
         and claim.get("confidence") is None
     ):
         claim["confidence"] = float(confidence)
+
+
+@lru_cache(maxsize=1)
+def _functional_properties() -> frozenset[str]:
+    """Local names (casefolded) of properties the canonical shapes allow once."""
+    from git_metadata_extractor.schema.generated.canonical import (  # noqa: PLC0415
+        SINGLE_VALUED_BY_TARGET_CLASS,
+    )
+
+    return frozenset(
+        _local(prop) for props in SINGLE_VALUED_BY_TARGET_CLASS.values() for prop in props
+    )
 
 
 def _merged(first: list[str], second: list[str]) -> list[str]:
@@ -642,6 +684,7 @@ class EvidenceTrace:
                         "query": cited,
                         "matches": matches,
                     }
+                    self._note_replaced(claim, families[subject], key)
                 self._add_claim(key, claim, item)
             self._attach_evidence(candidates)
 
@@ -698,12 +741,14 @@ class EvidenceTrace:
                             _annotate(existing, why, certainty)
                         continue
                     cited = self.citations.get((scope or "", subject, predicate, digest))
+                    family = self._family(subject)
                     claim = {
                         "activity": activity_id,
                         "kind": "retrieved" if cited else node["kind"],
                         "query": cited,
-                        "matches": self._matches(self._family(subject), item, eligible),
+                        "matches": self._matches(family, item, eligible),
                     }
+                    self._note_replaced(claim, family, key)
                     _annotate(claim, why, certainty)
                     self._add_claim(key, claim, item)
             self._attach_evidence(candidates)
@@ -858,10 +903,50 @@ class EvidenceTrace:
             "query": parent.get("query"),
             "matches": _merged(parent.get("matches", []), matches),
         }
+        if parent.get("derived"):
+            claim["derived"] = list(parent["derived"])
         if via:
             claim["via"] = via
         _annotate(claim, parent.get("reason"), parent.get("confidence"))
         return claim
+
+    def _note_replaced(
+        self, claim: dict[str, Any], family: list[str], key: tuple[str, str, str],
+    ) -> None:
+        """Record the lookups behind the value this claim replaces.
+
+        A step that rewrites a single-valued property (a model trimming a role
+        to its title, a resolver renaming an organization) states a value no
+        lookup returned, but it worked from the value it replaces: the new
+        statement is derived from that value's lookups. A claim that cites or
+        matches a lookup of its own needs none."""
+        subject, predicate, _ = key
+        if (
+            claim.get("query")
+            or claim.get("matches")
+            or _local(predicate) not in _functional_properties()
+        ):
+            return
+        earlier = [
+            candidate
+            for member in dict.fromkeys([subject, *family])
+            for candidate in self._by_subject.get(member, ())
+            if candidate[1] == predicate and candidate != key and self._valid_key(candidate)
+        ]
+        for candidate in sorted(earlier, key=self._order.__getitem__, reverse=True):
+            replaced = self.claims[candidate]
+            found = [
+                q
+                for q in [
+                    replaced.get("query"),
+                    *replaced.get("derived", []),
+                    *replaced.get("matches", []),
+                ]
+                if q
+            ]
+            if found:
+                claim["derived"] = list(dict.fromkeys(found))
+                return
 
     # --- lineage --------------------------------------------------------------
 
@@ -1199,6 +1284,13 @@ class EvidenceTrace:
             hits |= found & self._related_queries(family)
         for form in forms:
             hits |= self._url_queries(form)
+        # A vocabulary term a step read off a registry label (ROR `education`
+        # → University) holds only in that registry's record of this entity.
+        labels = _vocabulary_forms().get(_normal(item)) if isinstance(_normal(item), str) else None
+        if labels and not hits:
+            related = self._related_queries(family)
+            for label in labels:
+                hits |= self._query_values.get(_digest(label), set()) & related
         return sorted(hits, key=self._query_order.__getitem__)
 
     def start_query(
@@ -1417,9 +1509,12 @@ class EvidenceTrace:
         if not claim:
             return node
         node["prov:wasGeneratedBy"] = {"@id": claim["activity"]}
-        if claim.get("query"):
-            node["prov:wasDerivedFrom"] = [{"@id": claim["query"]}]
+        sources = [claim["query"]] if claim.get("query") else []
         seen = {self._query_signature(claim["query"])} if claim.get("query") else set()
+        # A rewritten value comes from the lookups of the value it replaced.
+        sources += self._distinct_queries(claim.get("derived", []), seen)
+        if sources:
+            node["prov:wasDerivedFrom"] = [{"@id": q} for q in sources]
         candidates = self._distinct_queries(
             (q for q in claim.get("matches", []) if q != claim.get("query")), seen,
         )

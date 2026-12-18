@@ -254,7 +254,7 @@ def test_reasons_are_not_percent_encoded() -> None:
 
 def test_github_url_case_variants_share_an_identity_form() -> None:
     assert "https://github.com/biop" in _id_forms("https://github.com/BIOP")
-    assert _id_forms("https://github.com/biop") == []
+    assert not [f for f in _id_forms("https://github.com/biop") if f.startswith("https://")]
 
 
 def test_a_statement_cites_a_repeated_lookup_once() -> None:

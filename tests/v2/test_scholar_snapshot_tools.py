@@ -175,7 +175,9 @@ def test_hybrid_person_refinement_can_use_snapshot_tools():
         try:
             reconciled = ReconciledEntities(entities={"persons": [{"id": "https://github.com/ada", "@type": "schema:Person", "schema:name": "Ada"}]})
             with sources_scope(client):
-                result = await run_refine_with_llm_stage(reconciled=reconciled, gathered_context={}, person_refiner=Refiner(), providers=ProviderSet(github=None, sources=client))
+                # A name is kept only when a source ties it to the account.
+                context = {"repository": {"readme_content": "Maintainer: Ada Lovelace (@ada)"}}
+                result = await run_refine_with_llm_stage(reconciled=reconciled, gathered_context=context, person_refiner=Refiner(), providers=ProviderSet(github=None, sources=client))
             assert result.reconciled.entities["persons"][0]["schema:name"] == "Ada Lovelace"
             assert result.failed_count == 0
         finally:

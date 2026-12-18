@@ -78,7 +78,7 @@ from git_metadata_extractor.canonicalization.github import (
     github_user_iri,
 )
 from git_metadata_extractor.config import HybridRefinementConfig
-from git_metadata_extractor.models import InternalModel
+from git_metadata_extractor.models import DataModel, InternalModel
 from git_metadata_extractor.observation.evidence import (
     Decision,
     activity,
@@ -89,6 +89,12 @@ from git_metadata_extractor.observation.evidence import (
 from git_metadata_extractor.parsers.citation_cff import parse_citation_cff
 from git_metadata_extractor.parsers.publiccode import parse_publiccode
 from git_metadata_extractor.pipeline.stages.models import ReconciledEntities
+from git_metadata_extractor.pipeline.stages.person_name_evidence import (
+    context_texts,
+    git_author_names,
+    name_tied_to_account,
+    person_accounts,
+)
 from git_metadata_extractor.pipeline.stages.reconciliation import (
     normalize_organization_identifiers,
     organization_is_anchored,
@@ -482,6 +488,44 @@ def _normalize_orcid(value: str | None) -> str | None:
     from git_metadata_extractor.canonicalization.orcid import orcid_iri
 
     return orcid_iri(value)
+
+
+def _gate_person_name_patch(
+    *,
+    person: dict[str, Any],
+    patch: dict[str, Any],
+    name_sources: _NameSources,
+) -> tuple[dict[str, Any], list[str]]:
+    """Keep a proposed person name only when a source ties it to the account.
+
+    A handle that resembles an author's name is no evidence that the author
+    owns the account: the name needs a commit the account authored under it,
+    or one entry of the repository's attribution files or README stating it
+    with the account's login, ORCID iD or e-mail."""
+    proposed = patch.get("schema:name")
+    if not isinstance(proposed, str) or not proposed.strip():
+        return patch, []
+    person_id = person.get("id")
+    if name_tied_to_account(
+        proposed,
+        person_accounts(person),
+        name_sources.texts,
+        authored_as=name_sources.authored.get(person_id, ()),
+    ):
+        return patch, []
+    pruned = {k: v for k, v in patch.items() if k != "schema:name"}
+    warning = (
+        f"refine_with_llm: dropped person name {proposed!r} for {person_id!r} — "
+        "no commit or source entry ties the name to the account"
+    )
+    return pruned, [warning]
+
+
+class _NameSources(DataModel, frozen=True):
+    """What may tie a proposed person name to an account."""
+
+    texts: list[str] = Field(default_factory=list)
+    authored: dict[str, set[str]] = Field(default_factory=dict)
 
 
 def _normalize_github_handle(value: str | None) -> str | None:
@@ -2825,8 +2869,9 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
     return warnings, stats
 
 
-def _apply_refinement_results(routing, results, limits):
+def _apply_refinement_results(routing, results, limits, name_sources=None):
     """Accept only permitted patches and preserve failures separately."""
+    name_sources = name_sources or _NameSources()
     warnings: list[str] = []
     by_type: dict[str, dict[str, int]] = {
         "organization": {"refined": 0, "skipped": 0, "failed": 0},
@@ -2851,6 +2896,11 @@ def _apply_refinement_results(routing, results, limits):
             patch = {key: value for key, value in patch.items() if not entity.get(key)}
         if type_label == "organization":
             patch, gate_warnings = _gate_org_type_patch(organization=entity, patch=patch)
+            warnings.extend(gate_warnings)
+        if type_label == "person":
+            patch, gate_warnings = _gate_person_name_patch(
+                person=entity, patch=patch, name_sources=name_sources,
+            )
             warnings.extend(gate_warnings)
         if not patch:
             by_type[type_label]["skipped"] += 1
@@ -3037,7 +3087,11 @@ async def _run_refinement(  # noqa: PLR0913
 
     results = await asyncio.gather(*tasks, return_exceptions=False)
 
-    warnings, by_type = _apply_refinement_results(routing, results, limits)
+    name_sources = _NameSources(
+        texts=context_texts(repo_context_summary),
+        authored=git_author_names(reconciled.contributions),
+    )
+    warnings, by_type = _apply_refinement_results(routing, results, limits, name_sources)
     warnings.extend(selection_warnings)
 
     if limits.extended_enabled:

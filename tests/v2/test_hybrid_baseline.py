@@ -89,9 +89,14 @@ def test_normal_hybrid_does_not_run_broad_passes(monkeypatch):
     for name in ("_run_org_resolver_pass", "_run_rescue_pass", "_run_discovery_pass", "_run_repo_signals_pass"):
         monkeypatch.setattr(stage, name, forbidden)
     result = asyncio.run(stage.run_refine_with_llm_stage(
-        reconciled=ReconciledEntities(entities={"persons": [{
-            "id": "https://github.com/jane", "schema:name": "jane",
-        }]}), gathered_context={}, person_refiner=Refiner(),
+        reconciled=ReconciledEntities(
+            entities={"persons": [{"id": "https://github.com/jane", "schema:name": "jane"}]},
+            # The name the account committed under ties the refined name to it.
+            contributions=[{
+                "schema:author": "https://github.com/jane",
+                "pulse:gitAuthorName": "Documented Name",
+            }],
+        ), gathered_context={}, person_refiner=Refiner(),
     ))
     assert result.reconciled.entities["persons"][0]["schema:name"] == "Documented Name"
 
