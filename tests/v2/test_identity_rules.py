@@ -28,10 +28,16 @@ from git_metadata_extractor.observation.evidence import EvidenceTrace, _id_forms
 from git_metadata_extractor.pipeline.stages.canonical_projection import profile_iri
 from git_metadata_extractor.pipeline.stages.identity_rules import (
     canonicalize_github_accounts,
+    name_infoscience_units,
     name_ror_organizations,
 )
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
-from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import _extract_at_handles
+from git_metadata_extractor.pipeline.stages.refine_with_llm import (
+    _infoscience_unit_name,
+)
+from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
+    _extract_at_handles,
+)
 
 # --- GitHub account IRIs ------------------------------------------------------
 
@@ -267,3 +273,47 @@ def test_a_statement_cites_a_repeated_lookup_once() -> None:
         query["result_digest"] = "same" if query is not other else "different"
     distinct = trace._distinct_queries([first["id"], second["id"], other["id"]], set())
     assert distinct == [first["id"], other["id"]]
+
+
+# --- an Infoscience unit is named by Infoscience ---------------------------------
+
+VITA = "https://infoscience.epfl.ch/entities/orgunit/8e3c94ac-a7ba-4206-9688-a73c59b5fc67"
+
+
+def test_an_infoscience_unit_takes_its_infoscience_name() -> None:
+    unit = {
+        "id": VITA, "type": "org:Organization", "schema:name": "VITA lab at EPFL",
+        "_infoscience_name": "Visual lntelligence for Transportation",
+    }
+    ror_org = {
+        "id": "https://ror.org/02s376052", "type": "org:Organization", "schema:name": "EPFL",
+        "_infoscience_name": "EPFL",
+    }
+    github_org = {
+        "id": "https://github.com/vita-epfl", "type": "org:Organization",
+        "schema:name": "VITA lab at EPFL", "_infoscience_name": "Visual lntelligence for Transportation",
+    }
+    assembled = AssembledOutput(
+        root_entity={"id": "https://github.com/vita-epfl/tool", "type": "schema:SoftwareSourceCode"},
+        related_entities=[unit, ror_org, github_org],
+    )
+    assembled, warnings = name_infoscience_units(assembled)
+    unit, ror_org, github_org = assembled.related_entities
+    # Infoscience's own spelling, typo included: the registry names the unit.
+    assert unit["schema:name"] == "Visual lntelligence for Transportation"
+    assert unit["_original_name"] == "VITA lab at EPFL"
+    # A ROR organization is named by ROR; a GitHub organization keeps its name.
+    assert ror_org["schema:name"] == "EPFL"
+    assert github_org["schema:name"] == "VITA lab at EPFL"
+    assert len(warnings) == 1
+
+
+def test_the_org_resolver_finds_the_unit_name_among_its_lookups() -> None:
+    org = {"identifiers": {"pulse:infoscienceOrganizationIdentifier": VITA}}
+    pre_fetched = {"infoscience_orgunit_hits": [
+        {"name": "Other lab", "infoscienceOrgUnitIdentifier": "00000000-aaaa-4bbb-8ccc-dddddddddddd"},
+        {"name": "Visual lntelligence for Transportation",
+         "infoscienceOrgUnitIdentifier": "8e3c94ac-a7ba-4206-9688-a73c59b5fc67"},
+    ]}
+    assert _infoscience_unit_name(org, pre_fetched) == "Visual lntelligence for Transportation"
+    assert _infoscience_unit_name(org, {"infoscience_orgunit_hits": []}) is None

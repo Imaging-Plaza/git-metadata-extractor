@@ -1,6 +1,6 @@
 """Identity rules the assembled output must meet, whatever produced it.
 
-Two rules, each decided in one place and enforced here as an invariant of the
+Three rules, each decided in one place and enforced here as an invariant of the
 output, after every stage that adds or rewrites entities:
 
 - **GitHub account IRIs are lowercase** (`canonicalization.github`). GitHub
@@ -11,6 +11,9 @@ output, after every stage that adds or rewrites entities:
   to it, and merges the entities that now share an id. The handle *values*
   (`pulse:githubUsername`, `pulse:githubOrganizationHandle`) keep the
   spelling GitHub reports: they are what a profile shows.
+
+- **A registered organization is named by its registry.** An Infoscience
+  unit that is no ROR organization takes the unit's Infoscience name.
 
 - **A ROR organization is named by its ROR record.** Resolvers met the
   organization through search hits whose labels vary (`Meta` from one index,
@@ -177,4 +180,38 @@ async def name_ror_organizations(
     return assembled, warnings
 
 
-__all__ = ["canonicalize_github_accounts", "name_ror_organizations"]
+_INFOSCIENCE_UNIT = re.compile(r"^https://infoscience\.epfl\.ch/entities/orgunit/[0-9a-f-]{36}$")
+
+
+def name_infoscience_units(assembled: AssembledOutput) -> tuple[AssembledOutput, list[str]]:
+    """Give every organization that is an Infoscience unit, and no ROR
+    organization, the unit's own name.
+
+    A GitHub organization that turns out to be an Infoscience unit came with
+    its GitHub display name ("VITA lab at EPFL"); the unit's name is the one
+    Infoscience gives, which the agents carry as ``_infoscience_name``.
+    ``(assembled, warnings)``."""
+    warnings: list[str] = []
+    for entity in [assembled.root_entity, *assembled.related_entities]:
+        if not _is_organization(entity) or _ror_of(entity):
+            continue
+        unit = str(entity.get("id") or "")
+        name = entity.get("_infoscience_name")
+        if (
+            not _INFOSCIENCE_UNIT.match(unit)
+            or not isinstance(name, str)
+            or not name.strip()
+            or entity.get("schema:name") == name.strip()
+        ):
+            continue
+        previous = entity.get("schema:name")
+        if isinstance(previous, str) and previous.strip():
+            entity.setdefault("_original_name", previous)
+        entity["schema:name"] = name.strip()
+        warnings.append(
+            f"identity_rules: named {unit} from Infoscience: {name.strip()!r} (was {previous!r})",
+        )
+    return assembled, warnings
+
+
+__all__ = ["canonicalize_github_accounts", "name_infoscience_units", "name_ror_organizations"]

@@ -608,6 +608,10 @@ class OrganizationAgentV2:
         # `infer_github_handle_parents`), and the decision itself.
         if isinstance(ror_record, dict) and ror_record.get("id"):
             payload["_ror_match"] = ror_record_snapshot(ror_record)
+        # The unit's own name travels with its Infoscience identity, so the
+        # organization keeps it through merges (`identity_rules`).
+        if isinstance(infoscience_match, dict) and isinstance(infoscience_match.get("name"), str):
+            payload["_infoscience_name"] = infoscience_match["name"].strip()
         if ror_parent_candidate:
             payload["_ror_parent_candidate"] = ror_parent_candidate
         if github_ror_relation:

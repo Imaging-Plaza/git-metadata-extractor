@@ -55,6 +55,7 @@ from git_metadata_extractor.pipeline.stages import (
 )
 from git_metadata_extractor.pipeline.stages.identity_rules import (
     canonicalize_github_accounts,
+    name_infoscience_units,
     name_ror_organizations,
 )
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
@@ -1460,6 +1461,9 @@ async def _ror_record_names(state: PipelineState) -> None:
     state.assembled, produced = await name_ror_organizations(
         state.assembled, providers=state.providers,
     )
+    # An Infoscience unit, likewise, by the name Infoscience gives it.
+    state.assembled, units = name_infoscience_units(state.assembled)
+    produced.extend(units)
     _log("ror_record_names", "renamed=%d", len(produced), state=state)
     state.warn_all(produced)
 

@@ -279,3 +279,9 @@ def test_a_shared_word_still_prefers_the_swiss_ror_record() -> None:
     result = _run_org("SDSC", _OrgUnits("SDSC Renku Team"), _SharedAcronymRor())
     assert result.data["id"] == "https://ror.org/02hdt9m26"
     assert result.data["pulse:infoscienceOrganizationIdentifier"] is None
+
+
+def test_an_infoscience_unit_carries_its_own_name() -> None:
+    units = _OrgUnits("Swiss Finance Institute @ EPFL")
+    result = _run_org("Swiss Finance Institute @ EPFL", units)
+    assert result.data["_infoscience_name"] == "Swiss Finance Institute @ EPFL"

@@ -2019,12 +2019,34 @@ async def _settle_org_resolver_patch(
         rename_warning = _take_ror_name(org, ror_name)
         if rename_warning:
             warnings.append(rename_warning)
+    elif applied:
+        unit_name = _infoscience_unit_name(org, pre_fetched)
+        if unit_name:
+            org["_infoscience_name"] = unit_name
+            rename_warning = _take_ror_name(org, unit_name, registry="Infoscience unit")
+            if rename_warning:
+                warnings.append(rename_warning)
     return applied, warnings
 
 
-def _take_ror_name(org: dict[str, Any], ror_name: str) -> str | None:
-    """Name ``org`` after the ROR record it now is; keep the old name as an
-    internal breadcrumb. Returns a warning when the name changed."""
+def _infoscience_unit_name(org: dict[str, Any], pre_fetched: dict[str, Any]) -> str | None:
+    """The name of the Infoscience unit ``org`` now is, from the lookups made for it."""
+    identifiers = org.get("identifiers")
+    unit = identifiers.get("pulse:infoscienceOrganizationIdentifier") if isinstance(identifiers, dict) else None
+    if not isinstance(unit, str) or not unit:
+        return None
+    uuid = unit.rstrip("/").rsplit("/", 1)[-1].casefold()
+    for hit in pre_fetched.get("infoscience_orgunit_hits") or []:
+        found = str(hit.get("infoscienceOrgUnitIdentifier") or "").rstrip("/").rsplit("/", 1)[-1]
+        name = hit.get("name")
+        if found.casefold() == uuid and isinstance(name, str) and name.strip():
+            return name.strip()
+    return None
+
+
+def _take_ror_name(org: dict[str, Any], ror_name: str, *, registry: str = "ROR record") -> str | None:
+    """Name ``org`` after the registry record it now is; keep the old name as
+    an internal breadcrumb. Returns a warning when the name changed."""
     original = org.get("schema:name")
     if original == ror_name:
         return None
@@ -2032,8 +2054,8 @@ def _take_ror_name(org: dict[str, Any], ror_name: str) -> str | None:
         org["_original_name"] = original
     org["schema:name"] = ror_name
     return (
-        f"org_resolver: renamed {original!r} to {ror_name!r}, the name of its ROR "
-        f"record {org.get('schema:identifier')}"
+        f"org_resolver: renamed {original!r} to {ror_name!r}, the name of its {registry} "
+        f"{org.get('schema:identifier') or org.get('id')}"
     )
 
 
