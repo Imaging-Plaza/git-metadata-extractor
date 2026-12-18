@@ -49,6 +49,37 @@ _FILLER = frozenset(
 )
 
 
+# The kind of organisation a word names, in the languages registry names use:
+# "Universität Heidelberg" and "Heidelberg University" name one thing.
+_KIND_WORDS = {
+    **dict.fromkeys(
+        """
+        university universitat universite universita universidad universidade
+        universiteit uniwersytet univerzita universitet
+        """.split(),  # noqa: SIM905 - keep the vocabulary readable
+        "university",
+    ),
+    **dict.fromkeys(["college"], "college"),
+    **dict.fromkeys(["school", "ecole", "scuola", "escuela"], "school"),
+    **dict.fromkeys(
+        ["hospital", "hopital", "ospedale", "klinik", "klinikum", "clinic"], "hospital",
+    ),
+    **dict.fromkeys(["institute", "institut", "istituto", "instituto"], "institute"),
+    **dict.fromkeys(["center", "centre", "centro", "zentrum"], "center"),
+    **dict.fromkeys(["laboratory", "laboratoire", "laboratorio"], "laboratory"),
+}
+
+# A text that names one of these kinds names an organisation of the matching
+# ROR type, or one that carries the kind in its own name: "Universität
+# Heidelberg" is not the company "Heidelberg (Poland)".
+_KIND_TYPES = {
+    "university": frozenset({"education"}),
+    "college": frozenset({"education"}),
+    "school": frozenset({"education"}),
+    "hospital": frozenset({"healthcare"}),
+}
+
+
 def _tokens(value: str) -> set[str]:
     value = re.sub(r"\([^)]*\)", "", value)
     value = re.sub(r"([a-z])([A-Z])", r"\1 \2", value)
@@ -171,17 +202,89 @@ def organization_unexplained_words(record: dict[str, Any], query: str) -> set[st
 
 
 def _base_name(value: Any) -> str:
-    """The name, compacted, without the qualifier ROR adds to tell namesakes apart."""
+    """The name, compacted, without the qualifier ROR adds to tell namesakes apart.
+
+    Numbers stay: "INRAE 1488" is a unit of INRAE, not another name for it."""
     if not isinstance(value, str):
         return ""
-    return _compact(_plain(re.sub(r"\([^)]*\)", "", value)))
+    text = _plain(re.sub(r"\([^)]*\)", "", value)).casefold()
+    return "".join(re.findall(r"[^\W_]+", text))
 
 
 def _name_words(value: str) -> set[str]:
-    return {
-        word for word in _tokens(_plain(value))
-        if len(word) >= _MIN_TOKEN_LENGTH and word not in _FILLER
-    }
+    """Words of a name, with the kind of organisation in one language."""
+    words = {_KIND_WORDS.get(word, word) for word in _tokens(_plain(value))}
+    return {word for word in words if len(word) >= _MIN_TOKEN_LENGTH and word not in _FILLER}
+
+
+def organization_shared_words(record: dict[str, Any], query: str) -> int:
+    """How many words of the text, as written, one of the record's names has.
+
+    Breaks a tie between namesakes: "Universität Heidelberg" shares two words
+    with "Ruprecht-Karls-Universität Heidelberg" and one with the American
+    "Heidelberg University"."""
+    words = _tokens(_plain(query)) - {"of", "the"}
+    return max(
+        (len(words & _tokens(_plain(name))) for name in _record_names(record)), default=0,
+    )
+
+
+def _kinds(value: str) -> set[str]:
+    return {_KIND_WORDS[word] for word in _tokens(_plain(value)) if word in _KIND_WORDS}
+
+
+def organization_kind_conflict(record: dict[str, Any], query: str) -> str | None:
+    """Why the record cannot be the kind of organisation the text names, if so.
+
+    A university, college, school or hospital named in the text has to be one
+    by its ROR type or by its own name."""
+    types = {t.casefold() for t in record.get("types") or [] if isinstance(t, str)}
+    named = set().union(set(), *(_kinds(name) for name in _record_names(record)))
+    for kind in sorted(_kinds(query) & _KIND_TYPES.keys()):
+        if not types & _KIND_TYPES[kind] and kind not in named:
+            return (
+                f"the text names a {kind} and {record.get('name')!r} is none "
+                f"(types {sorted(types)})"
+            )
+    return None
+
+
+def _qualifier(value: Any) -> set[str]:
+    """Words of the parenthesised qualifier ROR gives a national branch."""
+    if not isinstance(value, str):
+        return set()
+    found = re.findall(r"\(([^)]*)\)", value)
+    return set().union(set(), *(_tokens(_plain(part)) for part in found))
+
+
+def namesake_parent(
+    record: dict[str, Any], query: str, *, country: str | None = None,
+) -> dict[str, Any] | None:
+    """The organisation a national branch of the same name belongs to.
+
+    ROR files "BASF (United States)" as a child of "BASF (Germany)". A text
+    that names "BASF" or "BASF SE" without the branch's country names the
+    organisation, not its branch: the parent is returned unless the text names
+    the qualifier or the branch is in ``country`` (a country the context
+    already settled)."""
+    relationships = record.get("relationships")
+    parent = relationships.get("parent") if isinstance(relationships, dict) else None
+    if not isinstance(parent, dict) or not isinstance(parent.get("id"), str):
+        return None
+    own = _base_name(record.get("name"))
+    if not own or _base_name(parent.get("name")) != own:
+        return None
+    qualifier = _qualifier(record.get("name"))
+    if qualifier and qualifier <= _tokens(_plain(query)):
+        return None
+    branch_country = record.get("country")
+    if (
+        country
+        and isinstance(branch_country, dict)
+        and branch_country.get("country_code") == country
+    ):
+        return None
+    return parent
 
 
 def organization_name_distance(record: dict[str, Any], query: str) -> int:

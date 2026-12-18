@@ -110,6 +110,8 @@ class RorNames(BaseModel):
     acronyms: frozenset[str] = frozenset()
     hosts: tuple[str, ...] = ()
     label: str = ""
+    #: Words of the record's country, to recognise it in a GitHub location.
+    country: tuple[str, ...] = ()
 
 
 def _plain(value: str) -> str:
@@ -177,6 +179,7 @@ def ror_names(
     acronyms: Iterable[Any] = (),
     links: Iterable[Any] = (),
     exclude: Iterable[Any] = (),
+    country: Any = None,
 ) -> RorNames:
     """Build the comparison form of a record's names.
 
@@ -215,6 +218,7 @@ def ror_names(
         acronyms=frozenset(acronym_set),
         hosts=tuple(hosts),
         label=label,
+        country=words(country),
     )
 
 
@@ -231,6 +235,9 @@ def ror_names_from_record(
         acronyms=record.get("acronyms") or [],
         links=record.get("links") or [],
         exclude=exclude,
+        country=(record.get("country") or {}).get("country_name")
+        if isinstance(record.get("country"), Mapping)
+        else None,
     )
 
 
@@ -324,13 +331,42 @@ def _description_names(description: Any, ror: RorNames) -> str | None:
     return None
 
 
-def classify_github_organization(
+def _in_country(location: Any, ror: RorNames) -> bool:
+    """Whether a GitHub location names the record's country."""
+    if not ror.country:
+        return False
+    place = f" {' '.join(words(location, drop_parenthetical=False))} "
+    return f" {' '.join(ror.country)} " in place
+
+
+def _acronym_supported(
+    ror: RorNames, *, website_kind: str | None, description: Any, location: Any,
+) -> bool:
+    """Whether something besides the acronym ties the account to the record.
+
+    Many organisations share an acronym: "LINE" is a Japanese company on
+    GitHub and a French laboratory in ROR. A shared website, a description
+    that spells out the record's name, or a location in the record's country
+    is the second signal an acronym needs."""
+    if website_kind in {"unit", "shared"}:
+        return True
+    text = f" {' '.join(words(description, drop_parenthetical=False))} "
+    if any(
+        len(_compact(name)) >= _MIN_EMBEDDED_LENGTH and f" {' '.join(name)} " in text
+        for name in ror.names
+    ):
+        return True
+    return _in_country(location, ror)
+
+
+def classify_github_organization(  # noqa: PLR0911, PLR0913 - one return per relation, one keyword per field
     *,
     handle: Any,
     ror: RorNames,
     display_name: Any = None,
     description: Any = None,
     website: Any = None,
+    location: Any = None,
 ) -> Relation:
     """Decide whether a GitHub organisation is the ROR organisation or a unit of it."""
     handle_text = handle.strip() if isinstance(handle, str) else ""
@@ -340,13 +376,23 @@ def classify_github_organization(
     full_name_words = words(display_name, drop_parenthetical=False)
     website_kind, website_reason = _website_relation(website, ror)
 
-    # A website that contradicts the record leaves only a whole name as
-    # evidence: an acronym alone is shared by too many organisations.
-    acronym_allowed = website_kind != "conflict"
+    # An acronym is shared by too many organisations to be identity alone: it
+    # needs a website, description or location that also points at the record.
+    acronym_allowed = _acronym_supported(
+        ror, website_kind=website_kind, description=description, location=location,
+    )
     for label, form in (("display name", name_words), ("handle", handle_words)):
         reason = _same(form, ror, acronym_allowed=acronym_allowed)
         if reason:
             return Relation(kind=SAME, reason=f"GitHub {label} {reason}")
+    for label, form in (("display name", name_words), ("handle", handle_words)):
+        if not acronym_allowed and _same(form, ror, acronym_allowed=True):
+            return Relation(
+                kind=UNRELATED,
+                reason=f"the GitHub {label} equals only the ROR acronym "
+                f"{_compact(form).upper()!r}, and no website, description or location "
+                "points at the same organisation",
+            )
 
     for label, form in (
         ("display name", full_name_words),

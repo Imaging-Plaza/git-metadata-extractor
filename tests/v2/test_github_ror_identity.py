@@ -157,7 +157,10 @@ PLANET = {
             SAME,
         ),
         ("swissdatasciencecenter", None, None, None, SDSC, SAME),
-        ("epfl", None, None, None, EPFL, SAME),
+        # An acronym alone is not identity: "LINE" is a Japanese company on
+        # GitHub and a French laboratory in ROR.
+        ("epfl", None, None, None, EPFL, UNRELATED),
+        ("epfl", None, None, "https://www.epfl.ch", EPFL, SAME),
         ("epfl", "EPFL", None, "https://www.epfl.ch", EPFL, SAME),
         ("idiap", None, None, None, IDIAP, SAME),
         (
@@ -243,13 +246,42 @@ def test_excluded_search_text_is_not_a_registry_name():
         ror=names,
     )
     assert relation.kind == UNIT
-    # Acronyms are never excluded: github.com/epfl is EPFL.
+    # Acronyms are never excluded: github.com/epfl, at EPFL's website, is EPFL.
     names = ror_names(
         names=["École Polytechnique Fédérale de Lausanne"],
         acronyms=["EPFL"],
+        links=["https://www.epfl.ch"],
         exclude=["epfl"],
     )
-    assert classify_github_organization(handle="epfl", ror=names).kind == SAME
+    relation = classify_github_organization(handle="epfl", website="https://epfl.ch", ror=names)
+    assert relation.kind == SAME
+
+
+LINE_LAB = ror_names(
+    names=["Laboratoire d'Innovation et Numérique pour l'Éducation"],
+    acronyms=["LINE"],
+    country="France",
+)
+
+
+@pytest.mark.parametrize(
+    ("location", "description", "expected"),
+    [
+        # github.com/line is LINE Corporation in Tokyo: nothing but the acronym.
+        ("Tokyo, Japan", "LINE's open source projects", UNRELATED),
+        (None, None, UNRELATED),
+        # A location in the record's country, or a description that spells out
+        # its name, is the second signal.
+        ("Nice, France", None, SAME),
+        (None, "Laboratoire d'Innovation et Numérique pour l'Éducation", SAME),
+    ],
+)
+def test_an_acronym_needs_a_second_signal(location, description, expected):
+    relation = classify_github_organization(
+        handle="line", display_name="LINE", description=description,
+        location=location, ror=LINE_LAB,
+    )
+    assert relation.kind == expected, relation.reason
 
 
 def test_record_snapshot_keeps_identity_names_and_websites():

@@ -19,8 +19,11 @@ from git_metadata_extractor.canonicalization.github_ror_identity import (
     ror_record_snapshot,
 )
 from git_metadata_extractor.canonicalization.organization_evidence import (
+    namesake_parent,
+    organization_kind_conflict,
     organization_name_distance,
     organization_name_matches,
+    organization_shared_words,
     organization_unexplained_words,
     organization_website_matches,
 )
@@ -106,7 +109,7 @@ def _suggests_swiss_organization(results: Any, *, candidate_name: str | None) ->
     )
 
 
-def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
+def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in one place
     ror_matches: list[dict[str, Any]],
     *,
     country_bias: str | None,
@@ -123,7 +126,13 @@ def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
     useful order, so of the qualifying records the one whose name adds the
     fewest words to the query is taken, and a tie between several (records
     sharing a name or the query's acronym) returns nothing unless a website
-    settles it. With ``country_bias``, only qualifying records in that
+    or the text's own words settle it ("Universität Heidelberg" shares a word
+    with the German university's German name, not with the American one).
+    Names compare across languages ("Universität" is "University"); a text
+    that names a university, school or hospital never takes a record that is
+    none (the company "Heidelberg (Poland)"). National branches of one
+    organisation ("BASF (Norway)", "BASF (Canada)") are no tie: the caller
+    lifts the branch to the parent. With ``country_bias``, only qualifying records in that
     country are considered when there are any; when that country has
     candidates and none qualifies, nothing is returned.
     """
@@ -136,8 +145,12 @@ def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
 
     def _qualifies(record: dict[str, Any]) -> bool:
         website = _website(record)
-        if website is False or not organization_name_matches(
-            record, ror_query, allow_generic_exact=website is True,
+        if (
+            website is False
+            or organization_kind_conflict(record, ror_query)
+            or not organization_name_matches(
+                record, ror_query, allow_generic_exact=website is True,
+            )
         ):
             return False
         return website is True or not organization_unexplained_words(record, ror_query)
@@ -184,6 +197,16 @@ def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
     confirmed = [record for record in closest if _website(record) is True]
     if confirmed:
         return confirmed[0]
+    # Namesakes: the one that shares the text's own words, in its language.
+    shared = {id(record): organization_shared_words(record, ror_query) for record in closest}
+    closest = [record for record in closest if shared[id(record)] == max(shared.values())]
+    if len({_namesake_root(record, ror_query) for record in closest}) == 1:
+        # National branches of one organisation ("BASF (Norway)", "BASF
+        # (Canada)"): the caller takes the organisation they belong to.
+        return next(
+            (record for record in closest if namesake_parent(record, ror_query) is None),
+            closest[0],
+        )
     if len({record.get("id") for record in closest}) > 1:
         warnings.append(
             f"ROR records {', '.join(str(record.get('id')) for record in closest[:3])} "
@@ -192,6 +215,39 @@ def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
         )
         return None
     return closest[0]
+
+
+def _namesake_root(record: dict[str, Any], query: str) -> Any:
+    parent = namesake_parent(record, query)
+    return parent.get("id") if parent else record.get("id")
+
+
+async def _lift_to_namesake_parent(
+    ror_record: dict[str, Any],
+    *,
+    providers: Any,
+    ror_query: str,
+    country: str | None,
+    warnings: list[str],
+) -> dict[str, Any]:
+    """The record of the organisation a national branch belongs to, when the
+    text names the organisation and not the branch; the branch otherwise."""
+    parent = namesake_parent(ror_record, ror_query, country=country)
+    if parent is None:
+        return ror_record
+    try:
+        record = await asyncio.to_thread(providers.ror.get_organization, parent["id"])
+    except ProviderError as exc:
+        warnings.append(f"ROR parent {parent['id']} of {ror_record.get('id')} not fetched: {exc}")
+        return ror_record
+    if not isinstance(record, dict) or not record.get("id"):
+        return ror_record
+    warnings.append(
+        f"ROR {ror_record.get('id')} ({ror_record.get('name')}) is a national branch; "
+        f"{ror_query!r} does not name its country, so the organisation is its parent "
+        f"{record.get('id')} ({record.get('name')}).",
+    )
+    return record
 
 
 def _classify_organization_type(ror_types: list[str]) -> str | None:
@@ -219,6 +275,7 @@ def _github_ror_decision(
         display_name=github_org.get("name"),
         description=github_org.get("description"),
         website=github_org.get("blog"),
+        location=github_org.get("location"),
         ror=ror_names_from_record(ror_record),
     )
     stamp = {
@@ -348,6 +405,14 @@ class OrganizationAgentV2:
                             warnings=warnings,
                             ror_query=str(ror_query),
                             homepage=github_org.get("blog"),
+                        )
+                    if isinstance(ror_record, dict):
+                        ror_record = await _lift_to_namesake_parent(
+                            ror_record,
+                            providers=providers,
+                            ror_query=str(ror_query),
+                            country="CH" if swiss_hint else None,
+                            warnings=warnings,
                         )
                     # A record found by name for a GitHub organisation may be
                     # the organisation or the institution one of its labs

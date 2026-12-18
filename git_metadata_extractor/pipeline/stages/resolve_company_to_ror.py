@@ -30,13 +30,16 @@ default).
 Decision rule
 -------------
 Accept the top-1 ROR hit when ALL of:
-  - top-1 score >= ``MIN_SCORE`` (default 0.55) when the record's own name,
-    alias or acronym appears in the query, and >= ``UNCONFIRMED_MIN_SCORE``
-    (default 0.68) otherwise. An ``@handle`` always needs the higher score:
-    a handle that merely contains an institution's name is not that
-    institution, AND
+  - the record's own name, alias or acronym appears in the query: a hit the
+    semantic search finds similar is not named by the text, however high it
+    scores, AND
+  - top-1 score >= ``MIN_SCORE`` (default 0.55). An ``@handle`` needs
+    ``UNCONFIRMED_MIN_SCORE`` (default 0.68): a handle that merely contains an
+    institution's name is not that institution, AND
   - top-1 types intersect ``ACCEPTED_TYPES`` (company / education /
     funder / facility / government / nonprofit), AND
+  - the record is the kind of organisation the query names, if it names one:
+    "Universität Heidelberg" is a university, not a company, AND
   - EITHER (a) score gap to top-2 >= ``MIN_GAP`` (default 0.02),
     OR (b) top-1's name with the country qualifier stripped matches
     the query string exactly (the "OpenAI / ETH Zurich override" —
@@ -92,6 +95,7 @@ from git_metadata_extractor.canonicalization.github import (
     github_org_iri,
 )
 from git_metadata_extractor.canonicalization.organization_evidence import (
+    organization_kind_conflict,
     organization_name_matches,
 )
 from git_metadata_extractor.mapping import load_policy
@@ -400,7 +404,7 @@ def _name_confirmed(hit: dict[str, Any], query: str, *, acronyms: bool = True) -
     )
 
 
-def _accept(
+def _accept(  # noqa: PLR0911 - one return per condition of the gate
     hits: list[dict[str, Any]], query: str, *, is_handle: bool = False,
 ) -> tuple[dict | None, str]:
     """Return (winner_or_None, reason). See module docstring."""
@@ -408,13 +412,21 @@ def _accept(
         return None, "no hits"
     top = hits[0]
     score = float(top.get("score", 0.0))
-    named = not is_handle and _name_confirmed(top, query)
-    minimum = MIN_SCORE if named or score < MIN_SCORE else UNCONFIRMED_MIN_SCORE
+    minimum = UNCONFIRMED_MIN_SCORE if is_handle and score >= MIN_SCORE else MIN_SCORE
     if score < minimum:
         return None, f"top score {score:.2f} < {minimum}"
+    exact = _strip_country(top.get("name", "")).casefold() == query.casefold().strip()
+    if not exact and not _name_confirmed(top, query):
+        return None, f"top hit {top.get('name')!r} is not named in the text"
     types = {(t or "").lower() for t in (top.get("types") or [])}
     if not (types & ACCEPTED_TYPES):
         return None, f"top types {sorted(types)!r} not a research org"
+    conflict = organization_kind_conflict(
+        {"name": top.get("name"), "aliases": _snippet_values(top, "Aliases"), "types": sorted(types)},
+        query,
+    )
+    if conflict:
+        return None, conflict
     gap = score - float(hits[1].get("score", 0.0)) if len(hits) >= 2 else 1.0
     stripped = _strip_country(top.get("name", "")).lower()
     if gap >= MIN_GAP:

@@ -127,7 +127,7 @@ def test_accept_rejects_when_gap_small_and_name_does_not_match():
     ]
     winner, reason = _accept(hits, "google")  # query doesn't match either
     assert winner is None
-    assert "no exact-name match" in reason
+    assert "not named in the text" in reason
 
 
 # ---------------------------------------------------------------------------
@@ -395,11 +395,19 @@ def test_moderate_score_is_accepted_when_the_name_is_in_the_text():
     assert _resolve("Qualcomm AI Research", [qualcomm]) == ["https://ror.org/002zrf773"]
 
 
-def test_moderate_score_is_rejected_without_a_name_match():
+def test_a_hit_the_text_does_not_name_is_rejected_at_any_score():
     other = _hit("Institute of Computer Vision", 0.61, "0000000x1")
     assert _resolve("Freelance vision engineer", [other]) == []
-    other["score"] = 0.70
-    assert _resolve("Freelance vision engineer", [other]) == ["https://ror.org/0000000x1"]
+    other["score"] = 0.95
+    assert _resolve("Freelance vision engineer", [other]) == []
+
+
+def test_a_text_naming_a_university_is_not_a_company_of_that_name():
+    # ROR's "Heidelberg (Poland)" is a company; "Universität Heidelberg" names
+    # a university.
+    company = {**_hit("Heidelberg (Poland)", 0.80, "05xcp0f40"), "types": ["company"]}
+    assert _resolve("Universität Heidelberg", [company]) == []
+    assert _resolve("Heidelberg", [company]) == ["https://ror.org/05xcp0f40"]
 
 
 def test_handle_needs_the_higher_score_even_when_the_name_matches():

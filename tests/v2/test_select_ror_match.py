@@ -9,10 +9,17 @@ leaves `pulse:ror` null so the agent-backed parent selector decides.
 
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+
 import pytest
 
 from git_metadata_extractor.agents.rule_based.organization_agent import (
+    _lift_to_namesake_parent,
     _select_ror_match,
+)
+from git_metadata_extractor.canonicalization.organization_evidence import (
+    namesake_parent,
 )
 
 
@@ -238,3 +245,117 @@ def test_generic_words_of_a_lab_name_still_leave_the_parent() -> None:
     assert _select_ror_match(
         [epfl], country_bias=None, warnings=[], ror_query="EPFL Data Science & AI Lab (dlab)",
     ) is epfl
+
+
+# --- one acceptance rule: names across languages, kinds, numbers, branches -----
+
+HEIDELBERG = {
+    **_ror("Heidelberg University", ror_id="https://ror.org/038t36y30", country="DE"),
+    "aliases": ["University of Heidelberg"],
+    "labels": [{"label": "Ruprecht-Karls-Universität Heidelberg"}],
+    "types": ["education", "funder"],
+}
+HEIDELBERG_OHIO = {
+    **_ror("Heidelberg University", ror_id="https://ror.org/04rcqnp59", country="US"),
+    "aliases": ["Heidelberg College"],
+    "types": ["education"],
+}
+HEIDELBERG_POLAND = {
+    **_ror("Heidelberg (Poland)", ror_id="https://ror.org/05xcp0f40", country="PL"),
+    "types": ["company"],
+}
+
+
+def test_a_university_named_in_another_language_is_that_university() -> None:
+    # The company "Heidelberg (Poland)" was taken for "Universität Heidelberg":
+    # it named fewer words than the university, whose name is in English.
+    records = [HEIDELBERG, HEIDELBERG_OHIO, HEIDELBERG_POLAND]
+    chosen = _select_ror_match(
+        records, country_bias=None, warnings=[], ror_query="Universität Heidelberg",
+    )
+    assert chosen is HEIDELBERG
+
+
+def test_namesakes_the_text_does_not_tell_apart_stay_unresolved() -> None:
+    warnings: list[str] = []
+    records = [HEIDELBERG, HEIDELBERG_OHIO]
+    assert _select_ror_match(
+        records, country_bias=None, warnings=warnings, ror_query="Heidelberg University",
+    ) is None
+    assert warnings
+
+
+def test_a_company_is_not_the_university_a_text_names() -> None:
+    assert _select_ror_match(
+        [HEIDELBERG_POLAND], country_bias=None, warnings=[], ror_query="Universität Heidelberg",
+    ) is None
+
+
+def test_a_numbered_unit_is_not_its_institute() -> None:
+    inrae = {
+        **_ror(
+            "Institut National de Recherche pour l'Agriculture, l'Alimentation et l'Environnement",
+            ror_id="https://ror.org/003vg9w96", country="FR",
+        ),
+        "acronyms": ["INRAE"],
+    }
+    unit = {
+        **_ror("Résistance Induite et Bioprotection des Plantes", ror_id="https://ror.org/00p7v1s94", country="FR"),
+        "aliases": ["EA 4707", "INRAE 1488"],
+        "acronyms": ["RIBP"],
+    }
+    assert _select_ror_match([inrae, unit], country_bias=None, warnings=[], ror_query="INRAE") is inrae
+
+
+def _branch(country: str, ror_id: str, code: str) -> dict:
+    return {
+        **_ror(f"BASF ({country})", ror_id=ror_id, country=code),
+        "types": ["company"],
+        "relationships": {
+            "parent": {"id": "https://ror.org/01q8f6705", "name": "BASF (Germany)"},
+        },
+    }
+
+
+BASF_US = {**_branch("United States", "https://ror.org/002yzpx87", "US"), "aliases": ["BASF SE"]}
+BASF_NO = _branch("Norway", "https://ror.org/03ccpe393", "NO")
+
+
+def test_national_branches_of_one_organisation_are_not_a_tie() -> None:
+    chosen = _select_ror_match([BASF_NO, BASF_US], country_bias=None, warnings=[], ror_query="BASF")
+    assert chosen is not None
+    assert namesake_parent(chosen, "BASF")["id"] == "https://ror.org/01q8f6705"
+
+
+@pytest.mark.parametrize(
+    ("query", "country", "parent"),
+    [
+        ("BASF SE", None, "https://ror.org/01q8f6705"),
+        ("BASF", None, "https://ror.org/01q8f6705"),
+        # The text names the branch, or the context already settled its country.
+        ("BASF United States", None, None),
+        ("BASF", "US", None),
+    ],
+)
+def test_a_branch_lifts_to_its_namesake_parent_unless_named(query, country, parent) -> None:
+    found = namesake_parent(BASF_US, query, country=country)
+    assert (found or {}).get("id") == parent
+
+
+def test_a_child_with_another_name_is_not_a_branch() -> None:
+    child = {
+        **_ror("Augenklinik Heidelberg", ror_id="https://ror.org/005j0cx32", country="DE"),
+        "relationships": {"parent": {"id": "https://ror.org/013czdx64", "name": "University Hospital Heidelberg"}},
+    }
+    assert namesake_parent(child, "Augenklinik Heidelberg") is None
+
+
+def test_the_agent_takes_the_parent_record_of_a_branch() -> None:
+    germany = {**_ror("BASF (Germany)", ror_id="https://ror.org/01q8f6705", country="DE"), "types": ["company"]}
+    providers = SimpleNamespace(ror=SimpleNamespace(get_organization=lambda _ror_id: germany))
+    warnings: list[str] = []
+    record = asyncio.run(_lift_to_namesake_parent(
+        BASF_US, providers=providers, ror_query="BASF SE", country=None, warnings=warnings,
+    ))
+    assert record is germany
+    assert "national branch" in warnings[0]

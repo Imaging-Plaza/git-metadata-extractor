@@ -731,6 +731,7 @@ def _classify_github_entity(github_org: dict[str, Any], ror: RorNames) -> Relati
         display_name=_github_display_name(github_org) or github_org.get("schema:name"),
         description=github_org.get("_description"),
         website=github_org.get("_blog"),
+        location=github_org.get("_location"),
     )
 
 
@@ -760,6 +761,7 @@ def _carried_github_relation(entity: dict[str, Any]) -> Relation | None:
         display_name=display,
         description=entity.get("_description"),
         website=entity.get("_blog"),
+        location=entity.get("_location"),
     )
 
 
