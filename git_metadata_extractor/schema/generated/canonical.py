@@ -168,7 +168,7 @@ class MembershipModel(BaseModel):
         ..., alias="org:organization", description="Organization"
     )
     org_role: str | None = Field(None, alias="org:role", description="Role")
-    time_hasBeginning: list[date] | None = Field(
+    time_hasBeginning: date | None = Field(
         None, alias="time:hasBeginning", description="Start Date"
     )
     time_hasEnd: date | None = Field(None, alias="time:hasEnd", description="End Date")
@@ -580,7 +580,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:publisher",
         }
     ),
-    "org:Membership": frozenset({"org:organization", "org:role", "time:hasEnd"}),
+    "org:Membership": frozenset(
+        {"org:organization", "org:role", "time:hasBeginning", "time:hasEnd"}
+    ),
     "pulse:OrganizationProfile": frozenset(
         {
             "pulse:organizationHandle",

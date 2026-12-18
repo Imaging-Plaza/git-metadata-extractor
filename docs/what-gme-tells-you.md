@@ -137,7 +137,7 @@ to follow the story.
     "pulse:orcidIdentifier": ["0000-0002-1825-0097"],
     "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:jcarberry-demo"}],
     "org:hasMembership": [
-      {"@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052"}
+      {"@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052__e1988de9"}
     ],
     "pulse:hasContribution": [
       {"@id": "https://orcid.org/0000-0002-1825-0097__https://github.com/example-imaging-lab/cell-counter"}
@@ -150,7 +150,7 @@ to follow the story.
     "schema:name": "Sam Rivera",
     "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:sam-rivera-demo"}],
     "org:hasMembership": [
-      {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab"}
+      {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab__71516517"}
     ],
     "pulse:hasContribution": [
       {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab/cell-counter"}
@@ -176,18 +176,18 @@ to follow the story.
     "org:hasUnit": [{"@id": "https://github.com/example-imaging-lab"}]
   },
   {
-    "@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052",
+    "@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052__e1988de9",
     "@type": "org:Membership",
     "org:organization": {"@id": "https://ror.org/02s376052"},
     "org:role": "Postdoctoral researcher",
-    "time:hasBeginning": ["2021-09-01"]
+    "time:hasBeginning": "2021-09-01"
   },
   {
-    "@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab",
+    "@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab__71516517",
     "@type": "org:Membership",
     "org:organization": {"@id": "https://github.com/example-imaging-lab"},
     "org:role": "Research software engineer",
-    "time:hasBeginning": ["2022-02-01"],
+    "time:hasBeginning": "2022-02-01",
     "time:hasEnd": "2024-08-31"
   },
   {

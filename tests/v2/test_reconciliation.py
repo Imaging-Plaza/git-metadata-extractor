@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from git_metadata_extractor.canonicalization.membership import membership_iri
 from git_metadata_extractor.pipeline.stages.reconciliation import reconcile_entities
 
 
@@ -84,12 +85,14 @@ def _article(
 def _membership(person_ref: str, org_ref: str) -> dict:
     # `__` separator matches the canonical composite ID convention
     # (see `git_metadata_extractor/pipeline/stages/reconciliation.py:_extract_composite_pair`).
-    membership_id = f"{person_ref}__{org_ref}"
+    # A dated membership's id carries the hash of its dates
+    # (`canonicalization.membership`); the composite is the pair.
+    pair = f"{person_ref}__{org_ref}"
     return {
-        "id": membership_id,
+        "id": membership_iri(person_ref, org_ref, "2021-01-01"),
         "type": "org:Membership",
         "shacl": "pulse:MembershipShape",
-        "identifiers": {"pulse:composite": membership_id, "uuid": "11111111-1111-4111-8111-111111111111"},
+        "identifiers": {"pulse:composite": pair, "uuid": "11111111-1111-4111-8111-111111111111"},
         "idSource": "pulse:composite",
         "org:organization": org_ref,
         # No public `org:member`: pulse:MembershipShape is sh:closed and the

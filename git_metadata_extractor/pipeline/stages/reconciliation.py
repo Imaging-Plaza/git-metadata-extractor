@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import re
 from collections import defaultdict
 from copy import deepcopy
@@ -14,6 +13,11 @@ from git_metadata_extractor.canonicalization import (
     resolve_repository_id,
 )
 from git_metadata_extractor.canonicalization.github import github_account_iri
+from git_metadata_extractor.canonicalization.membership import (
+    membership_dates,
+    membership_iri,
+    membership_qualifier,
+)
 from git_metadata_extractor.canonicalization.string_utils import normalize_string, strip_accents
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
 from git_metadata_extractor.pipeline.stages.privacy import anonymize_email
@@ -1630,15 +1634,6 @@ def _membership_person_ref(membership: dict[str, Any]) -> str | None:
     return None
 
 
-def _membership_qualifier(membership_id: Any) -> str:
-    """The ``__<qualifier>`` of a ``<person>__<org>__<qualifier>`` id, else "".
-
-    It tells a membership from the person's others in the organization.
-    """
-    parts = membership_id.split("__") if isinstance(membership_id, str) else []
-    return "".join(f"__{part}" for part in parts[2:])
-
-
 def repoint_memberships(
     reconciled: ReconciledEntities,
     rewrites: dict[str, str],
@@ -1687,7 +1682,7 @@ def repoint_memberships(
         old_id = membership.get("id")
         new_id = old_id
         if person_ref is not None and membership.get("idSource") != "uuid":
-            new_id = f"{person_ref}__{new_org}{_membership_qualifier(old_id)}"
+            new_id = membership_iri(person_ref, new_org, *membership_dates(membership))
         existing = by_id.get(new_id) if isinstance(new_id, str) else None
         moved += 1
         if existing is not None and existing is not membership:
@@ -1848,7 +1843,13 @@ def _normalize_membership_entities(
         # `__` (double underscore) matches the agents' new composite
         # convention so the @id round-trips through `_extract_composite_pair`
         # even when personId or orgId contain `_` (GitHub usernames may).
-        canonical_membership_id = f"{canonical_person_id}__{canonical_org_id}"
+        # The pair is the composite; the id adds the dates, so one person's
+        # separate positions in one organization stay separate memberships
+        # (`canonicalization.membership`) instead of merging into one span.
+        canonical_pair_id = f"{canonical_person_id}__{canonical_org_id}"
+        canonical_membership_id = membership_iri(
+            canonical_person_id, canonical_org_id, *membership_dates(membership),
+        )
         covered_pairs.add((canonical_person_id, canonical_org_id))
 
         normalized_membership = deepcopy(membership)
@@ -1857,7 +1858,7 @@ def _normalize_membership_entities(
             if isinstance(identifiers, dict)
             else {}
         )
-        normalized_identifiers["pulse:composite"] = canonical_membership_id
+        normalized_identifiers["pulse:composite"] = canonical_pair_id
         uuid_value = normalized_identifiers.get("uuid")
         if not isinstance(uuid_value, str) or not uuid_value:
             normalized_identifiers["uuid"] = str(uuid4())
@@ -2219,13 +2220,6 @@ def _rewrite_composite_identities(entities: list[dict[str, Any]], remap: dict[st
             entity["id"] = new_id
 
 
-_MEMBERSHIP_SLUG_RE = re.compile(r"[^0-9a-z]+")
-
-
-def _membership_slug(value: str) -> str:
-    return _MEMBERSHIP_SLUG_RE.sub("-", strip_accents(value).casefold()).strip("-")
-
-
 def _membership_endpoints(
     membership: dict[str, Any], remap: dict[str, str],
 ) -> tuple[str, str] | None:
@@ -2245,66 +2239,45 @@ def _membership_endpoints(
     return _resolve_identity_remap(person, remap), _resolve_identity_remap(org, remap)
 
 
-def _membership_content(membership: dict[str, Any]) -> tuple[str, str, str]:
-    """``(role, start, end)`` as they decide whether two memberships are one."""
-
-    def _date(value: Any) -> str:
-        return value.strip() if isinstance(value, str) else ""
-
-    return (
-        _normalize_role_value(membership.get("org:role")),
-        _date(membership.get("time:hasBeginning")),
-        _date(membership.get("time:hasEnd")),
-    )
-
-
 def _merge_membership_records(target: dict[str, Any], incoming: dict[str, Any]) -> None:
-    """Fold an identical membership into ``target``; the longer spelling of
-    an equal role wins, as in `_pick_membership_role`."""
+    """Fold a membership with the same dates into ``target``.
+
+    The role is not part of a membership's identity (`canonicalization.membership`):
+    of two spellings of one role the longer wins, as in `_pick_membership_role`;
+    of two different roles the first record's stays (records arrive in source
+    priority order) and the other is kept aside in ``_other_roles``.
+    """
     roles = [m.get("org:role") for m in (target, incoming)]
     _merge_identity_payload(target, incoming)
-    if all(isinstance(role, str) for role in roles) and len(roles[1].strip()) > len(roles[0].strip()):
-        target["org:role"] = roles[1]
-
-
-def _membership_ids(plain: str, contents: list[tuple[str, str, str]]) -> list[str]:
-    """Stable ids for the distinct memberships of one person in one organization.
-
-    ``contents`` is sorted with the undated record first. That one (else the
-    earliest) keeps ``<person>__<org>``; each other is qualified by its start
-    date, else its end date, else its role, and by more of them (then a hash)
-    only when that is taken.
-    """
-    ids = [plain]
-    for content in contents[1:]:
-        role, start, end = content
-        slugs = [slug for slug in map(_membership_slug, (start, end, role)) if slug]
-        candidates = [f"{plain}__{slugs[0]}"] if slugs else []
-        if len(slugs) > 1:
-            candidates.append(f"{plain}__{'__'.join(slugs)}")
-        digest = hashlib.sha256(repr(content).encode()).hexdigest()[:8]
-        candidates.append(f"{plain}__{'__'.join([*slugs, digest])}")
-        ids.append(next(candidate for candidate in candidates if candidate not in ids))
-    return ids
+    if not all(isinstance(role, str) and role.strip() for role in roles):
+        return
+    if _normalize_role_value(roles[0]) == _normalize_role_value(roles[1]):
+        if len(roles[1].strip()) > len(roles[0].strip()):
+            target["org:role"] = roles[1]
+        return
+    others = target.setdefault("_other_roles", [])
+    if isinstance(others, list) and roles[1] not in others:
+        others.append(roles[1])
 
 
 def _settle_membership_group(plain: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One person's memberships in one organization: identical ones merged,
-    each distinct one given its id (in place)."""
-    distinct: dict[tuple[str, str, str], dict[str, Any]] = {}
+    """One person's memberships in one organization: those with the same dates
+    merged, each distinct one given its id (in place); see
+    `canonicalization.membership`."""
+    distinct: dict[tuple[str, str], dict[str, Any]] = {}
     for membership in members:
-        content = _membership_content(membership)
-        if content in distinct:
-            _merge_membership_records(distinct[content], membership)
+        dates = membership_dates(membership)
+        if dates in distinct:
+            _merge_membership_records(distinct[dates], membership)
         else:
-            distinct[content] = membership
-    contents = sorted(distinct, key=lambda c: (bool(c[1] or c[2]), c[1], c[2], c[0]))
-    settled = [distinct[content] for content in contents]
-    for membership, new_id in zip(settled, _membership_ids(plain, contents), strict=True):
+            distinct[dates] = membership
+    keys = sorted(distinct, key=lambda d: (bool(d[0] or d[1]), d[0], d[1]))
+    settled = [distinct[dates] for dates in keys]
+    for membership, dates in zip(settled, keys, strict=True):
         identifiers = membership.setdefault("identifiers", {})
         if isinstance(identifiers, dict):
             identifiers["pulse:composite"] = plain
-        membership["id"] = new_id
+        membership["id"] = f"{plain}{membership_qualifier(*dates)}"
         membership["idSource"] = "pulse:composite"
     return settled
 
@@ -2314,10 +2287,10 @@ def _rewrite_membership_identities(
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """Give each membership a stable id; merge the ones that say the same.
 
-    A person's memberships in one organization with the same role and dates
-    (none included) are one membership. Distinct ones keep distinct, stable
-    ids (see `_membership_ids`) instead of random UUIDs, so the same
-    membership has the same IRI in every run. Returns the memberships and,
+    A person's memberships in one organization with the same dates (none
+    included) are one membership, whatever their roles. Distinct ones keep
+    distinct, stable ids (see `canonicalization.membership`) instead of
+    random UUIDs, so the same membership has the same IRI in every run. Returns the memberships and,
     for every old or new id of a person-organization pair, all its final ids,
     so a person's ``org:hasMembership`` can point at each of them.
     """

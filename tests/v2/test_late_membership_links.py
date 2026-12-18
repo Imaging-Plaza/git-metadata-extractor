@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from git_metadata_extractor.canonicalization.membership import membership_iri
 from git_metadata_extractor.agents.llm.refiners.bio_resolver import BioResolverPatch
 from git_metadata_extractor.agents.runtime import AgentRuntime
 from git_metadata_extractor.pipeline.run import _assemble_output, _strict_validation
@@ -238,7 +239,9 @@ def test_reconciled_membership_evidence_survives_late_resolution(producer, diver
     assembled_memberships = [
         entity for entity in state.assembled.related_entities if entity["type"] == "org:Membership"
     ]
-    assert assembled_memberships == [original]
+    # Assembly settles the id: a dated membership carries the hash of its dates.
+    settled = {**original, "id": membership_iri(person_id, org_id, "2020-01-01", "2024-06-30")}
+    assert assembled_memberships == [settled]
 
 
 @pytest.mark.parametrize("producer", ["bio", "bio_llm"])

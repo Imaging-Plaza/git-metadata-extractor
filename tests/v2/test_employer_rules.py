@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from git_metadata_extractor.canonicalization.membership import membership_iri
 from git_metadata_extractor.agents.runtime import AgentRuntime
 from git_metadata_extractor.canonicalization.doi import doi_iri, parse_doi
 from git_metadata_extractor.canonicalization.github import split_github_handle_list
@@ -326,7 +327,6 @@ def test_repoint_memberships_patches_both_collections_and_merges_duplicates():
     kept = _membership(PERSON, UUID_A)  # kept by reconciliation
     late = _membership(PERSON, ROR)  # added later by a resolver
     late["org:role"] = "Engineer"
-    kept["time:hasBeginning"] = "2020-01-01"
     person["org:hasMembership"] = [kept["id"], late["id"]]
     reconciled = ReconciledEntities(
         entities={"persons": [person], "memberships": [late]}, memberships=[kept],
@@ -335,10 +335,29 @@ def test_repoint_memberships_patches_both_collections_and_merges_duplicates():
     assert moved == 1
     memberships = [*reconciled.memberships, *reconciled.entities["memberships"]]
     assert [m["id"] for m in memberships] == [f"{PERSON}__{ROR}"]
-    merged = memberships[0]
-    assert merged["org:role"] == "Engineer"
-    assert merged["time:hasBeginning"] == "2020-01-01"
+    assert memberships[0]["org:role"] == "Engineer"
     assert reconciled.entities["persons"][0]["org:hasMembership"] == [f"{PERSON}__{ROR}"]
+
+
+def test_repointing_a_dated_membership_keeps_it_apart_from_an_undated_one():
+    # Dates are part of a membership's identity (canonicalization.membership):
+    # a dated ORCID position and an undated GitHub affiliation stay two.
+    person = _person()
+    kept = _membership(PERSON, UUID_A)
+    kept["time:hasBeginning"] = "2020-01-01"
+    late = _membership(PERSON, ROR)
+    late["org:role"] = "Engineer"
+    person["org:hasMembership"] = [kept["id"], late["id"]]
+    reconciled = ReconciledEntities(
+        entities={"persons": [person], "memberships": [late]}, memberships=[kept],
+    )
+    assert repoint_memberships(reconciled, {UUID_A: ROR}, source="test") == 1
+    dated = membership_iri(PERSON, ROR, "2020-01-01")
+    memberships = [*reconciled.memberships, *reconciled.entities["memberships"]]
+    assert [m["id"] for m in memberships] == [dated, f"{PERSON}__{ROR}"]
+    assert memberships[0]["time:hasBeginning"] == "2020-01-01"
+    assert memberships[0]["org:organization"] == ROR
+    assert reconciled.entities["persons"][0]["org:hasMembership"] == [dated, f"{PERSON}__{ROR}"]
 
 
 def test_placeholder_resolver_patches_memberships_kept_by_reconciliation():
