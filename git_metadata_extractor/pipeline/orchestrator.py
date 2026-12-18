@@ -45,6 +45,7 @@ from git_metadata_extractor.agents.llm.prompt_context import (
     USER_PROMPT_APPENDIX_CONTEXT_KEY,
 )
 from git_metadata_extractor.agents.models import AgentResult
+from git_metadata_extractor.canonicalization.github import split_github_handle_list
 from git_metadata_extractor.canonicalization.string_utils import normalize_string
 from git_metadata_extractor.pipeline.models import (
     AgentGroup,
@@ -1490,7 +1491,10 @@ class PipelineOrchestrator:
             if isinstance(profile, dict):
                 company = profile.get("company")
                 if isinstance(company, str) and company:
-                    _set_context(company, github_lookup_enabled=True)
+                    # One context per organization of a handle list
+                    # ("@a, @b"), matching the person agent's affiliations.
+                    for name in split_github_handle_list(company) or [company]:
+                        _set_context(name, github_lookup_enabled=True)
 
         pipeline_outputs = runtime_context.get("pipeline_outputs", {})
         if isinstance(pipeline_outputs, dict):

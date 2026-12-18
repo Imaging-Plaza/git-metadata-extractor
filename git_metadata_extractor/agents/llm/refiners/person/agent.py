@@ -9,6 +9,12 @@ from pydantic import BaseModel, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
 from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
+from git_metadata_extractor.agents.llm.refiners.rationale import (
+    RATIONALE_INSTRUCTION,
+    Rationale,
+    rationale_field,
+    with_rationale,
+)
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
 
 logger = logging.getLogger(__name__)
@@ -37,6 +43,8 @@ class PersonRefinerPatch(BaseModel):
         alias="schema:name",
         description="Canonical full name. Only set when current value looks like a GitHub handle.",
     )
+
+    rationale: Rationale = rationale_field()
 
     model_config = {"populate_by_name": True}
 
@@ -75,7 +83,9 @@ class PersonRefinerAgent:
             "Inspect the person entity below and propose a JSON patch with "
             "only the fields you want to change (whitelist: `schema:name`, only "
             "when current value looks like a GitHub handle). "
-            "Return `{}` if no change is warranted.\n\n"
+            "Return `{}` if no change is warranted. "
+            + RATIONALE_INSTRUCTION
+            + "\n\n"
             "```json\n"
             + json.dumps(user_payload, ensure_ascii=True, sort_keys=True)
             + "\n```"
@@ -115,4 +125,4 @@ class PersonRefinerAgent:
             identifier,
             list(patch.keys()) or "no change",
         )
-        return patch
+        return with_rationale(patch, llm_result.payload)

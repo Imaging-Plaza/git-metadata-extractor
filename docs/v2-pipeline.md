@@ -67,12 +67,13 @@ Flag defaults are under [environment flags](#environment-flags).
 | | `reconciliation` | always | `reconcile_entities`: ID canonicalisation and linkage; anonymises emails |
 | `RESOLVER_CHAIN` | `resolve_company_to_ror` | `V2_RESOLVE_COMPANY_TO_ROR` | `_company` → ROR Membership + Organization |
 | | `resolve_bio_to_ror` | `V2_RESOLVE_BIO_TO_ROR` | bio / blog / email → ROR Membership + Organization |
-| | `resolve_bio_to_ror_llm` | `llm` + `V2_RESOLVE_BIO_TO_ROR_LLM` | LLM long-tail affiliation resolver |
+| | `resolve_bio_to_ror_llm` | `llm` (or `hybrid` + `V2_HYBRID_BIO_RESOLVER_ENABLED`) + `V2_RESOLVE_BIO_TO_ROR_LLM` | LLM long-tail affiliation resolver for persons still without a Membership |
 | | `resolve_placeholder_orgs_to_ror` | `V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR` | upgrade UUID-placeholder organizations to ROR |
 | `REFINEMENT_CHAIN` | `llm_critic` | `llm` + `V2_APPLY_CRITIC_PRUNING` | drop entities judged unsupported |
 | | `refine_with_llm` | `hybrid` + `V2_HYBRID_REFINER_ENABLED` | bounded patches over the deterministic graph |
 | `RECONCILED_CHAIN` | `guarantee_repo_author` | always | use an existing Person owner as author; otherwise keep the list empty and warn |
 | | `validate_org_github_handles` | always | stamp or drop `@handle`-named organizations using GitHub |
+| | `software_project_memberships` | always | drop Memberships in `pulse:SoftwareProject` organizations (people contribute to a software project, they are not its members). Only a GitHub-only organization can be one: an organization with a ROR or Infoscience identity loses the type (back to the type it had before a model set it) and keeps its members |
 | `OUTPUT_CHAIN` | `strict_validation` | always | per-entity strict JSON Schema check |
 | | `output_assembly` | always | split the graph into root / related / excluded |
 | | `critic_exclusions` | always | add critic-dropped entities to `excluded` |
@@ -88,6 +89,7 @@ Flag defaults are under [environment flags](#environment-flags).
 | | `org_unit_inference` | always | `infer_org_units`: name-token fallback for `unitOf` |
 | | `demote_github_props_to_units` | always | move GitHub-only props off ROR-identified orgs |
 | | `fork_parent_stubs` | always | `emit_fork_parent_stubs`: upstream repository stub, no people or authors |
+| | `software_project_memberships_guard` | always | drop, with a warning, any Membership still in a `pulse:SoftwareProject` organization |
 | | `article_source_org_inference` | always | attribute articles to a source organization |
 | `PAYLOAD_CHAIN` | `rule_based_disciplines` | repository root | deterministic discipline selection from EPFL Graph source facts |
 | | `concept_tagging` | repository root + `V2_CONCEPT_TAGGING_ENABLED` | concepts / keywords / disciplines ([concept tagging](concept-tagging.md)) |
@@ -183,6 +185,7 @@ links, validator results and model usage; cache hits are labelled reuse.
 | `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | runtime when a request omits `agent_runtime` |
 | `V2_RESOLVE_COMPANY_TO_ROR`, `V2_RESOLVE_BIO_TO_ROR`, `V2_RESOLVE_BIO_TO_ROR_LLM`, `V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR` | `true` | the matching resolver stage |
 | `V2_RESOLVE_BIO_TO_ROR_LLM_CONCURRENCY` | `4` | concurrent LLM resolver calls |
+| `V2_HYBRID_BIO_RESOLVER_ENABLED` | `false` | also run `resolve_bio_to_ror_llm` under `hybrid` |
 | `V2_APPLY_CRITIC_PRUNING` | `false` | runs `llm_critic` (`llm` only) |
 | `V2_HYBRID_REFINER_ENABLED` | `true` | `refine_with_llm` (`hybrid` only) |
 | `V2_HYBRID_TIMEOUT_SECONDS` | `60` | whole refinement deadline (at most 600) |

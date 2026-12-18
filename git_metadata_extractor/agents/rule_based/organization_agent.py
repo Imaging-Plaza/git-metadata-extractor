@@ -11,8 +11,17 @@ from git_metadata_extractor.agents.models import (
     generate_uuid,
     validate_permissive,
 )
+from git_metadata_extractor.canonicalization.github_ror_identity import (
+    SAME,
+    UNIT,
+    classify_github_organization,
+    ror_names_from_record,
+    ror_record_snapshot,
+)
 from git_metadata_extractor.canonicalization.organization_evidence import (
+    organization_name_distance,
     organization_name_matches,
+    organization_unexplained_words,
     organization_website_matches,
 )
 from git_metadata_extractor.mapping import load_policy, map_fields
@@ -66,30 +75,38 @@ def _pick_best_orgunit_match(
     *,
     candidate_name: str | None = None,
 ) -> dict[str, Any] | None:
-    """Accept an Infoscience org-unit match only when the name shares at
-    least one ≥2-char alphabetic token with the candidate query.
+    """Return the first Infoscience org unit the candidate name identifies.
 
-    Without this, a query like "Statistics Botswana" (forwarded from a
-    person's affiliation list with no actual connection to the project)
-    can match an arbitrary Infoscience org and put it in the graph. Same
-    defensive principle as the person-agent fix in commit 5bc7733.
+    One shared word is not identity: "EPFL" appears in the name of many units,
+    and accepting the first of them turned the whole school into its finance
+    institute. The unit's full name, alias or acronym has to match.
     """
+    if not isinstance(results, list) or not candidate_name:
+        return None
+    return next(
+        (
+            item
+            for item in results
+            if isinstance(item, dict) and organization_name_matches(item, candidate_name)
+        ),
+        None,
+    )
+
+
+def _suggests_swiss_organization(results: Any, *, candidate_name: str | None) -> bool:
+    """Whether any Infoscience unit shares a word with the candidate name.
+
+    Too weak to identify a unit, but enough to prefer a Swiss ROR record when
+    an acronym is ambiguous (SDSC)."""
     if not isinstance(results, list):
-        return None
-    candidates = [item for item in results if isinstance(item, dict)]
-    if not candidates:
-        return None
-    candidate_tokens = _org_name_tokens(candidate_name)
-    if not candidate_tokens:
-        # Without any signal to verify against, conservatively skip.
-        return None
-    for item in candidates:
-        if _org_record_tokens(item) & candidate_tokens:
-            return item
-    return None
+        return False
+    tokens = _org_name_tokens(candidate_name)
+    return any(
+        _org_record_tokens(item) & tokens for item in results if isinstance(item, dict)
+    )
 
 
-def _select_ror_match(
+def _select_ror_match(  # noqa: C901 - one decision, kept readable in one place
     ror_matches: list[dict[str, Any]],
     *,
     country_bias: str | None,
@@ -97,77 +114,134 @@ def _select_ror_match(
     ror_query: str,
     homepage: str | None = None,
 ) -> dict[str, Any] | None:
-    """Prefer the country-biased candidate only when identity evidence agrees."""
-    if not ror_matches:
+    """Return the ROR record the query names, or None.
+
+    A record qualifies when its website does not conflict with the homepage,
+    one of its own names or acronyms appears in the query, and it accounts for
+    every distinctive word of the query: "Marie Curie" does not name
+    "Université Pierre et Marie Curie". The search ranks namesakes in no
+    useful order, so of the qualifying records the one whose name adds the
+    fewest words to the query is taken, and a tie between several (records
+    sharing a name or the query's acronym) returns nothing unless a website
+    settles it. With ``country_bias``, only qualifying records in that
+    country are considered when there are any; when that country has
+    candidates and none qualifies, nothing is returned.
+    """
+    records = [record for record in ror_matches or [] if isinstance(record, dict)]
+    if not records:
         return None
 
-    def _accepts(record: dict[str, Any]) -> bool:
-        if not isinstance(record, dict):
-            return False
-        website = organization_website_matches(homepage, record)
-        return website is not False and organization_name_matches(
-            record, ror_query, allow_generic_exact=website is True,
-        )
+    def _website(record: dict[str, Any]) -> bool | None:
+        return organization_website_matches(homepage, record)
 
-    if not country_bias:
-        top = ror_matches[0]
-        if _accepts(top):
-            return top
+    def _qualifies(record: dict[str, Any]) -> bool:
+        website = _website(record)
+        if website is False or not organization_name_matches(
+            record, ror_query, allow_generic_exact=website is True,
+        ):
+            return False
+        return website is True or not organization_unexplained_words(record, ror_query)
+
+    def _country(record: dict[str, Any]) -> str | None:
+        country = record.get("country")
+        return country.get("country_code") if isinstance(country, dict) else None
+
+    qualified = [record for record in records if _qualifies(record)]
+    pool = qualified
+    if country_bias:
+        local = [record for record in records if _country(record) == country_bias]
+        local_qualified = [record for record in qualified if _country(record) == country_bias]
+        if local and not local_qualified:
+            warnings.append(
+                f"ROR country-bias hit for {ror_query!r} "
+                f"({local[0].get('id')}) lacks consistent name and website evidence; "
+                "skipping enrichment to avoid a phantom organisation.",
+            )
+            return None
+        if local_qualified:
+            pool = local_qualified
+            if local_qualified[0] is not records[0]:
+                warnings.append(
+                    f"ROR country-bias applied for {ror_query!r}: "
+                    f"skipping top hit {records[0].get('id')} (country != {country_bias}) "
+                    f"in favour of {local_qualified[0].get('id')}.",
+                )
+        elif qualified:
+            warnings.append(
+                f"ROR country-bias requested ({country_bias}) for {ror_query!r} "
+                f"but no match in that country; falling back to "
+                f"{qualified[0].get('id')} (country={_country(qualified[0])}).",
+            )
+    if not pool:
         warnings.append(
-            f"ROR top hit for {ror_query!r} ({top.get('id') if isinstance(top, dict) else top}) "
+            f"ROR top hit for {ror_query!r} ({records[0].get('id')}) "
             "lacks consistent name and website evidence; skipping enrichment "
             "to avoid a phantom organisation.",
         )
         return None
-    biased = next(
-        (
-            candidate
-            for candidate in ror_matches
-            if isinstance(candidate, dict)
-            and isinstance(candidate.get("country"), dict)
-            and candidate["country"].get("country_code") == country_bias
-        ),
-        None,
-    )
-    if biased is not None:
-        if not _accepts(biased):
-            warnings.append(
-                f"ROR country-bias hit for {ror_query!r} "
-                f"({biased.get('id')}) lacks consistent name and website evidence; "
-                "skipping enrichment to avoid a phantom organisation.",
-            )
-            return None
-        if biased is not ror_matches[0]:
-            top = ror_matches[0]
-            top_id = top.get("id") if isinstance(top, dict) else None
-            warnings.append(
-                f"ROR country-bias applied for {ror_query!r}: "
-                f"skipping top hit {top_id} (country != {country_bias}) "
-                f"in favour of {biased.get('id')}.",
-            )
-        return biased
-    # No CH-anchored match — fall back to the top hit only if its name
-    # tokens overlap with the query; otherwise skip enrichment.
-    top = ror_matches[0]
-    top_country = (top.get("country") or {}).get("country_code") if isinstance(top, dict) else None
-    if not _accepts(top):
+    distance = {id(record): organization_name_distance(record, ror_query) for record in pool}
+    closest = [record for record in pool if distance[id(record)] == min(distance.values())]
+    confirmed = [record for record in closest if _website(record) is True]
+    if confirmed:
+        return confirmed[0]
+    if len({record.get("id") for record in closest}) > 1:
         warnings.append(
-            f"ROR top hit for {ror_query!r} ({top.get('id') if isinstance(top, dict) else top}) "
-            "lacks consistent name and website evidence and no country-bias "
-            "match exists; skipping enrichment to avoid a phantom organisation.",
+            f"ROR records {', '.join(str(record.get('id')) for record in closest[:3])} "
+            f"fit {ror_query!r} equally; skipping enrichment to avoid a "
+            "phantom organisation.",
         )
         return None
-    warnings.append(
-        f"ROR country-bias requested ({country_bias}) for {ror_query!r} "
-        f"but no match in that country; falling back to top hit "
-        f"{top.get('id') if isinstance(top, dict) else None} "
-        f"(country={top_country}).",
-    )
-    return top
+    return closest[0]
 
 
 def _classify_organization_type(ror_types: list[str]) -> str | None:
     return load_policy("policies.extraction").classify_organization(ror_types)
+
+
+def _github_ror_decision(
+    github_org: dict[str, Any],
+    ror_record: dict[str, Any],
+    warnings: list[str],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+    """Settle what a ROR record found by name means for a GitHub organisation.
+
+    Returns ``(ror_record, parent_candidate, relation_stamp)``. The record is
+    kept as the organisation's identity only when the GitHub account is that
+    organisation (github.com/epfl is EPFL). When the account belongs to a part
+    of it (github.com/epfl-dlab), the GitHub organisation keeps its own
+    identity, name and repositories, and the record becomes the parent a later
+    stage attaches through ``org:unitOf``. When nothing relates the two, the
+    name search found a namesake and the match is dropped.
+    """
+    login = github_org.get("login")
+    relation = classify_github_organization(
+        handle=login,
+        display_name=github_org.get("name"),
+        description=github_org.get("description"),
+        website=github_org.get("blog"),
+        ror=ror_names_from_record(ror_record),
+    )
+    stamp = {
+        "handle": login.casefold(),
+        "ror": ror_record.get("id"),
+        "relation": relation.kind,
+        "reason": relation.reason,
+    }
+    if relation.kind == SAME:
+        return ror_record, None, stamp
+    label = f"{ror_record.get('id')} ({ror_record.get('name')})"
+    if relation.kind == UNIT:
+        warnings.append(
+            f"GitHub organization {login!r} is a unit of ROR {label}, not the "
+            f"organization itself ({relation.reason}); keeping the GitHub "
+            "organization as its own entity and owner, with the ROR record as its parent.",
+        )
+        return None, ror_record_snapshot(ror_record), stamp
+    warnings.append(
+        f"ROR {label} was found for GitHub organization {login!r}, but {relation.reason}; "
+        "not linking them.",
+    )
+    return None, None, stamp
 
 
 class OrganizationAgentV2:
@@ -185,9 +259,16 @@ class OrganizationAgentV2:
         if not isinstance(github_lookup_enabled, bool):
             github_lookup_enabled = True
 
+        # A profile-style "@handle" names the GitHub account `handle`; GitHub's
+        # API knows no "@". Free text that is no handle is looked up unchanged.
+        from git_metadata_extractor.canonicalization.github import (  # noqa: PLC0415
+            parse_github_org_iri,
+        )
+
+        github_login = parse_github_org_iri(org_name) or org_name
         github_org: dict[str, Any] = {}
         if github_lookup_enabled:
-            github_org = await asyncio.to_thread(providers.github.get_organization, org_name)
+            github_org = await asyncio.to_thread(providers.github.get_organization, github_login)
 
         # Profile README (`<org>/.github/profile/README.md`) — the richest
         # free-text "what is this org" text GitHub exposes. Fetched directly
@@ -198,7 +279,7 @@ class OrganizationAgentV2:
             try:
                 readme = await asyncio.to_thread(
                     providers.github.get_profile_readme,
-                    org_name,
+                    github_login,
                     is_organization=True,
                 )
             except Exception as exc:  # noqa: BLE001
@@ -214,6 +295,7 @@ class OrganizationAgentV2:
         # Center in ROR's global index instead of the Swiss Data Science
         # Center).
         infoscience_match: dict[str, Any] | None = None
+        swiss_hint = False
         if providers.infoscience:
             infoscience_query = context.get("infoscience_query") or github_org.get("name") or org_name
             try:
@@ -228,15 +310,21 @@ class OrganizationAgentV2:
                     infoscience_results,
                     candidate_name=str(infoscience_query),
                 )
+                swiss_hint = _suggests_swiss_organization(
+                    infoscience_results,
+                    candidate_name=str(infoscience_query),
+                )
                 if infoscience_results and infoscience_match is None:
                     warnings.append(
                         f"Infoscience orgunit search returned {len(infoscience_results)} hits for "
-                        f"{infoscience_query!r} but none share a name token; skipping enrichment.",
+                        f"{infoscience_query!r} but none match its name; skipping enrichment.",
                     )
         else:
             warnings.append("Infoscience provider not configured for organization enrichment")
 
         ror_record: dict[str, Any] | None = None
+        ror_parent_candidate: dict[str, Any] | None = None
+        github_ror_relation: dict[str, Any] | None = None
         if providers.ror:
             ror_id_hint = context.get("ror_id")
             try:
@@ -256,12 +344,18 @@ class OrganizationAgentV2:
                     if ror_matches:
                         ror_record = _select_ror_match(
                             ror_matches,
-                            country_bias=(
-                                "CH" if isinstance(infoscience_match, dict) else None
-                            ),
+                            country_bias="CH" if swiss_hint else None,
                             warnings=warnings,
                             ror_query=str(ror_query),
                             homepage=github_org.get("blog"),
+                        )
+                    # A record found by name for a GitHub organisation may be
+                    # the organisation or the institution one of its labs
+                    # belongs to; only the first may take its identity.
+                    login = github_org.get("login")
+                    if isinstance(ror_record, dict) and isinstance(login, str) and login:
+                        ror_record, ror_parent_candidate, github_ror_relation = (
+                            _github_ror_decision(github_org, ror_record, warnings)
                         )
             except ProviderNotFoundError as exc:
                 warnings.append(f"ROR lookup failed: {exc}")
@@ -283,11 +377,11 @@ class OrganizationAgentV2:
             else None,
         )
         github_handle: str | None = None
-        github_login = github_org.get("login")
-        if isinstance(github_login, str) and github_login:
-            github_handle = github_login
+        returned_login = github_org.get("login")
+        if isinstance(returned_login, str) and returned_login:
+            github_handle = returned_login
         elif github_lookup_enabled:
-            github_handle = org_name
+            github_handle = github_login
         uuid_value = context.get("uuid")
         if not isinstance(uuid_value, str) or not uuid_value.strip():
             uuid_value = generate_uuid()
@@ -350,7 +444,15 @@ class OrganizationAgentV2:
         source_repositories = context.get("source_repositories")
         owns: list[str] = []
         if isinstance(source_repositories, list):
-            owns = [value for value in source_repositories if isinstance(value, str) and value]
+            # Only a GitHub account owns a repository on GitHub. An employer
+            # known by name alone ("EPFL" in a contributor's profile) receives
+            # the extracted repository as context, not as property: claiming it
+            # made EPFL own epfl-dlab/GCD.
+            owns = (
+                [value for value in source_repositories if isinstance(value, str) and value]
+                if github_handle
+                else []
+            )
         elif isinstance(repositories, list):
             owns = [value for value in repositories if isinstance(value, str) and value]
         elif github_lookup_enabled and isinstance(github_org.get("repositories"), list) and github_handle:
@@ -436,6 +538,15 @@ class OrganizationAgentV2:
         # No registry record, no stated type: leave the kind unknown.
         if payload.get("pulse:OrganizationType") is None:
             payload.pop("pulse:OrganizationType", None)
+        # Internal: the ROR record behind the identity (to repeat the decision
+        # later), the parent of a lab's GitHub organization (attached by
+        # `infer_github_handle_parents`), and the decision itself.
+        if isinstance(ror_record, dict) and ror_record.get("id"):
+            payload["_ror_match"] = ror_record_snapshot(ror_record)
+        if ror_parent_candidate:
+            payload["_ror_parent_candidate"] = ror_parent_candidate
+        if github_ror_relation:
+            payload["_github_ror_relation"] = github_ror_relation
 
         overrides = context.get("agent_overrides")
         if isinstance(overrides, dict):

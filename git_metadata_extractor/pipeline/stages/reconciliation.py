@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import defaultdict
 from copy import deepcopy
@@ -1506,6 +1507,306 @@ def _org_has_authority(organization: dict[str, Any]) -> bool:
     return False
 
 
+# Where the rule-based person agent keeps the GitHub profile `company` field
+# (`gme-internal:company` once projected).
+PERSON_COMPANY_KEYS: tuple[str, ...] = ("_company", "gme-internal:company")
+SELF_DECLARED_MEMBERSHIP_SOURCE = "github_profile_company"
+
+
+def _affiliation_text_key(value: Any) -> str | None:
+    """Comparison key for an affiliation string: no `@`, case or spacing."""
+    if not isinstance(value, str):
+        return None
+    text = re.sub(r"\s+", " ", value.strip().lstrip("@").strip())
+    text = text.rstrip(" ,.;:").casefold()
+    return text or None
+
+
+def person_company_text(person: dict[str, Any] | None) -> str | None:
+    """The person's self-declared GitHub profile `company`, if any."""
+    if not isinstance(person, dict):
+        return None
+    for key in PERSON_COMPANY_KEYS:
+        value = person.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def _organization_name_variants(organization: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for key in ("schema:name", "_original_name"):
+        value = organization.get(key)
+        if isinstance(value, str):
+            names.append(value)
+    for key in ("aliases", "_aliases", "labels", "_labels"):
+        values = organization.get(key)
+        if not isinstance(values, list):
+            continue
+        for value in values:
+            label = value.get("label") if isinstance(value, dict) else value
+            if isinstance(label, str):
+                names.append(label)
+    identifiers = organization.get("identifiers")
+    for value in (
+        organization.get("pulse:githubOrganizationHandle"),
+        identifiers.get("pulse:githubOrganizationHandle") if isinstance(identifiers, dict) else None,
+    ):
+        handle = _normalize_github_org_handle(value, allow_plain_handle=False)
+        if handle:
+            names.append(handle)
+    return names
+
+
+def self_declared_company(
+    person: dict[str, Any] | None, organization: dict[str, Any] | None,
+) -> str | None:
+    """The person's GitHub `company` text when it names `organization`.
+
+    The company field is the person's own, current declaration of where they
+    work. It names the organization when it equals the organization's name, a
+    name it was found under, or its GitHub handle (`@sdsc-ordes`); a
+    handle-list company (`@a, @b`) names each of its handles. Returns the
+    company text (the evidence), or None.
+    """
+    from git_metadata_extractor.canonicalization.github import (  # noqa: PLC0415
+        split_github_handle_list,
+    )
+
+    if not isinstance(organization, dict):
+        return None
+    company = person_company_text(person)
+    if company is None:
+        return None
+    declared = {
+        key: company
+        for text in [company, *(split_github_handle_list(company) or [])]
+        if (key := _affiliation_text_key(text))
+    }
+    for name in _organization_name_variants(organization):
+        if _affiliation_text_key(name) in declared:
+            return company
+    return None
+
+
+def self_declared_membership_evidence(person: dict[str, Any] | None, company: str) -> dict[str, Any]:
+    """Internal evidence record for a Membership read off a GitHub profile."""
+    profile = None
+    if isinstance(person, dict):
+        identifiers = person.get("identifiers")
+        profile = person.get("pulse:githubUsername") or (
+            identifiers.get("pulse:githubUsername") if isinstance(identifiers, dict) else None
+        )
+    return {
+        "source": SELF_DECLARED_MEMBERSHIP_SOURCE,
+        "retrieval": "github.get_user",
+        "profile": profile if isinstance(profile, str) else None,
+        "text": company,
+        # The company field says where the person works now; it carries no
+        # dates and no role, and none are claimed.
+        "status": "current",
+    }
+
+
+def _membership_org_ref(membership: dict[str, Any]) -> str | None:
+    target = membership.get("org:organization")
+    if isinstance(target, dict):
+        target = target.get("@id") or target.get("id")
+    return target if isinstance(target, str) and target else None
+
+
+def _membership_person_ref(membership: dict[str, Any]) -> str | None:
+    person_ref = membership.get("_person_ref")
+    if isinstance(person_ref, str) and person_ref:
+        return person_ref
+    identifiers = membership.get("identifiers")
+    composite = identifiers.get("pulse:composite") if isinstance(identifiers, dict) else None
+    for candidate in (composite, membership.get("id")):
+        if isinstance(candidate, str) and "__" in candidate:
+            left = candidate.split("__", 1)[0]
+            if left:
+                return left
+    return None
+
+
+def _membership_qualifier(membership_id: Any) -> str:
+    """The ``__<qualifier>`` of a ``<person>__<org>__<qualifier>`` id, else "".
+
+    It tells a membership from the person's others in the organization.
+    """
+    parts = membership_id.split("__") if isinstance(membership_id, str) else []
+    return "".join(f"__{part}" for part in parts[2:])
+
+
+def repoint_memberships(
+    reconciled: ReconciledEntities,
+    rewrites: dict[str, str],
+    *,
+    source: str | None = None,
+) -> int:
+    """Move every Membership of an organization in `rewrites` to its target.
+
+    Late stages re-anchor or replace organizations after reconciliation
+    (placeholder → ROR, `@handle` placeholder → GitHub organization, an
+    unidentifiable unit → its parent). Their Memberships live in
+    `reconciled.memberships` (reconciliation, rescue) and in
+    `entities["memberships"]` (late producers), often the same dict in both;
+    each is rewritten once: `org:organization`, the `person__org` composite id
+    and the Person's `org:hasMembership` reference. A Membership whose new
+    composite already exists is merged into it (role and dates fill gaps) and
+    removed, so a person never holds two Memberships of one organization.
+    Returns the number of Memberships moved.
+    """
+    rewrites = {old: new for old, new in rewrites.items() if old and new and old != new}
+    if not rewrites:
+        return 0
+    bucket = reconciled.entities.get("memberships")
+    collections = [reconciled.memberships, *([bucket] if isinstance(bucket, list) else [])]
+    unique: dict[int, dict[str, Any]] = {}
+    for collection in collections:
+        for membership in collection:
+            if isinstance(membership, dict):
+                unique.setdefault(id(membership), membership)
+
+    by_id: dict[str, dict[str, Any]] = {}
+    for membership in unique.values():
+        membership_id = membership.get("id")
+        if isinstance(membership_id, str) and _membership_org_ref(membership) not in rewrites:
+            by_id.setdefault(membership_id, membership)
+
+    id_map: dict[str, str] = {}
+    removed: set[int] = set()
+    moved = 0
+    for membership in unique.values():
+        old_org = _membership_org_ref(membership)
+        if old_org not in rewrites:
+            continue
+        new_org = _resolve_identity_remap(rewrites[old_org], rewrites)
+        person_ref = _membership_person_ref(membership)
+        old_id = membership.get("id")
+        new_id = old_id
+        if person_ref is not None and membership.get("idSource") != "uuid":
+            new_id = f"{person_ref}__{new_org}{_membership_qualifier(old_id)}"
+        existing = by_id.get(new_id) if isinstance(new_id, str) else None
+        moved += 1
+        if existing is not None and existing is not membership:
+            for key in ("org:role", "time:hasBeginning", "time:hasEnd"):
+                if not existing.get(key) and membership.get(key):
+                    existing[key] = membership[key]
+            evidence = [*(existing.get("_evidence") or []), *(membership.get("_evidence") or [])]
+            if evidence:
+                existing["_evidence"] = _dedupe_any_list(evidence)
+            removed.add(id(membership))
+        else:
+            membership["org:organization"] = new_org
+            identifiers = membership.get("identifiers")
+            if person_ref is not None and isinstance(identifiers, dict):
+                identifiers["pulse:composite"] = f"{person_ref}__{new_org}"
+            membership["id"] = new_id
+            membership.setdefault("_rerouted_from", old_org)
+            if source:
+                membership["_source"] = source
+            if isinstance(new_id, str):
+                by_id[new_id] = membership
+        if isinstance(old_id, str) and isinstance(new_id, str) and old_id != new_id:
+            id_map[old_id] = new_id
+
+    if removed:
+        reconciled.memberships = [m for m in reconciled.memberships if id(m) not in removed]
+        if isinstance(bucket, list):
+            reconciled.entities["memberships"] = [m for m in bucket if id(m) not in removed]
+    if id_map:
+        for person in reconciled.entities.get("persons") or []:
+            refs = person.get("org:hasMembership") if isinstance(person, dict) else None
+            if not isinstance(refs, list):
+                continue
+            rewritten: list[Any] = []
+            for ref in refs:
+                ref_id = ref.get("@id") if isinstance(ref, dict) else ref
+                moved_to = id_map.get(ref_id) if isinstance(ref_id, str) else None
+                rewritten.append(moved_to or ref)
+            person["org:hasMembership"] = _dedupe_any_list(rewritten)
+    return moved
+
+
+def organization_is_anchored(organization: dict[str, Any]) -> bool:
+    """Whether an organization carries an identifier the strict shape accepts.
+
+    `pulse:OrganizationShape` needs `schema:identifier` (ROR),
+    `pulse:githubOrganizationHandle` or `pulse:infoscienceOrganizationIdentifier`;
+    one without any of them is excluded by strict validation.
+    """
+    if not isinstance(organization, dict):
+        return False
+    identifiers = organization.get("identifiers")
+    identifiers = identifiers if isinstance(identifiers, dict) else {}
+    for value in (
+        organization.get("schema:identifier"),
+        organization.get("pulse:githubOrganizationHandle"),
+        organization.get("pulse:infoscienceOrganizationIdentifier"),
+        identifiers.get("pulse:ror"),
+        identifiers.get("pulse:githubOrganizationHandle"),
+        identifiers.get("pulse:infoscienceOrganizationIdentifier"),
+    ):
+        if isinstance(value, str) and value.strip():
+            return True
+    return False
+
+
+def reroute_unanchored_unit_memberships(reconciled: ReconciledEntities) -> list[str]:
+    """Move Memberships of an unidentifiable unit to its identified parent.
+
+    A lab named only in free text ("Eliceiri/LOCI lab, UW-Madison") has no
+    identifier and is excluded by strict validation — and its Memberships
+    with it. When a resolver placed it under exactly one identified
+    organization in the graph (`org:unitOf`, e.g. the university's ROR
+    record), the person is a member of that organization: the Membership
+    moves there instead of disappearing. Units with several identified
+    parents are left alone.
+    """
+    organizations = [o for o in reconciled.entities.get("organizations") or [] if isinstance(o, dict)]
+    anchored = {
+        o["id"]: o for o in organizations
+        if isinstance(o.get("id"), str) and organization_is_anchored(o)
+    }
+    rewrites: dict[str, str] = {}
+    names: dict[str, tuple[Any, Any]] = {}
+    for organization in organizations:
+        org_id = organization.get("id")
+        if not isinstance(org_id, str) or org_id in anchored:
+            continue
+        parents = organization.get("org:unitOf")
+        parents = parents if isinstance(parents, list) else [parents]
+        targets = _dedupe_preserve_order([
+            ref for parent in parents
+            if isinstance(ref := (parent.get("@id") if isinstance(parent, dict) else parent), str)
+            and ref in anchored and ref != org_id
+        ])
+        if len(targets) == 1:
+            rewrites[org_id] = targets[0]
+            names[org_id] = (organization.get("schema:name"), anchored[targets[0]].get("schema:name"))
+    if not rewrites:
+        return []
+    memberships = {
+        id(m): m
+        for m in [*reconciled.memberships, *(reconciled.entities.get("memberships") or [])]
+        if isinstance(m, dict)
+    }
+    affected = {
+        org_id: sum(1 for m in memberships.values() if _membership_org_ref(m) == org_id)
+        for org_id in rewrites
+    }
+    repoint_memberships(reconciled, rewrites, source="unit_parent_reroute")
+    return [
+        (
+            f"Rerouted {count} Membership(s) of unidentified unit {org_id!r} "
+            f"({names[org_id][0]!r}) to its parent {rewrites[org_id]!r} ({names[org_id][1]!r})."
+        )
+        for org_id, count in affected.items()
+        if count
+    ]
+
+
 def _normalize_membership_entities(
     memberships: list[dict[str, Any]],
     *,
@@ -1628,6 +1929,10 @@ def _normalize_membership_entities(
     # is the bar that re-admits AdaptiveMotorControlLab-class records
     # while still rejecting the "GitHub-handle-only person → arbitrary
     # ROR org" weak chain that produced Statistics Botswana.
+    #
+    # A Membership the person declared themselves — their GitHub profile
+    # `company` names the organization — is kept too, as a current
+    # affiliation with no role and no dates (see `self_declared_company`).
     persons_by_id = persons_by_id or {}
     organizations_by_id = organizations_by_id or {}
 
@@ -1655,8 +1960,30 @@ def _normalize_membership_entities(
         person_entity = persons_by_id.get(person_id) if isinstance(person_id, str) else None
         org_entity = organizations_by_id.get(org_id) if isinstance(org_id, str) else None
         has_authority_anchor = _person_has_orcid(person_entity) and _org_has_authority(org_entity)
+        # Self-declared: the person's own GitHub profile `company` names this
+        # organization. That is evidence of a current affiliation, stated by
+        # the person, even with no role, no dates and no ORCID/ROR pair; a
+        # Membership a model inferred without such a statement stays subject
+        # to the floor.
+        company = self_declared_company(person_entity, org_entity)
 
-        if has_role or has_dates or has_authority_anchor:
+        if company is not None:
+            evidence = self_declared_membership_evidence(person_entity, company)
+            existing_evidence = membership.get("_evidence")
+            membership["_evidence"] = _dedupe_any_list(
+                [*(existing_evidence if isinstance(existing_evidence, list) else []), evidence],
+            )
+            if not (has_role or has_dates or has_authority_anchor):
+                membership.setdefault("_source", SELF_DECLARED_MEMBERSHIP_SOURCE)
+                person_label = (
+                    person_entity.get("schema:name") if isinstance(person_entity, dict) else None
+                ) or person_id
+                warnings.append(
+                    "Kept self-declared Membership "
+                    f"{membership.get('id')!r} (person={person_label!r}, "
+                    f"GitHub profile company={company!r}; current, no role or dates claimed).",
+                )
+        if has_role or has_dates or has_authority_anchor or company is not None:
             evidence_filtered.append(membership)
             continue
         # Drop, but preserve the evidence — name the Person + Org in the
@@ -1891,6 +2218,148 @@ def _rewrite_composite_identities(entities: list[dict[str, Any]], remap: dict[st
             entity["id"] = new_id
 
 
+_MEMBERSHIP_SLUG_RE = re.compile(r"[^0-9a-z]+")
+
+
+def _membership_slug(value: str) -> str:
+    return _MEMBERSHIP_SLUG_RE.sub("-", strip_accents(value).casefold()).strip("-")
+
+
+def _membership_endpoints(
+    membership: dict[str, Any], remap: dict[str, str],
+) -> tuple[str, str] | None:
+    """``(person, organization)`` of a membership, after the identity remap."""
+    person = _membership_person_ref(membership)
+    org = _membership_org_ref(membership)
+    if org is None:
+        identifiers = membership.get("identifiers")
+        composite = identifiers.get("pulse:composite") if isinstance(identifiers, dict) else None
+        for candidate in (membership.get("id"), composite):
+            parts = candidate.split("__") if isinstance(candidate, str) else []
+            if len(parts) > 1 and parts[1]:
+                org = parts[1]
+                break
+    if not person or not org:
+        return None
+    return _resolve_identity_remap(person, remap), _resolve_identity_remap(org, remap)
+
+
+def _membership_content(membership: dict[str, Any]) -> tuple[str, str, str]:
+    """``(role, start, end)`` as they decide whether two memberships are one."""
+
+    def _date(value: Any) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    return (
+        _normalize_role_value(membership.get("org:role")),
+        _date(membership.get("time:hasBeginning")),
+        _date(membership.get("time:hasEnd")),
+    )
+
+
+def _merge_membership_records(target: dict[str, Any], incoming: dict[str, Any]) -> None:
+    """Fold an identical membership into ``target``; the longer spelling of
+    an equal role wins, as in `_pick_membership_role`."""
+    roles = [m.get("org:role") for m in (target, incoming)]
+    _merge_identity_payload(target, incoming)
+    if all(isinstance(role, str) for role in roles) and len(roles[1].strip()) > len(roles[0].strip()):
+        target["org:role"] = roles[1]
+
+
+def _membership_ids(plain: str, contents: list[tuple[str, str, str]]) -> list[str]:
+    """Stable ids for the distinct memberships of one person in one organization.
+
+    ``contents`` is sorted with the undated record first. That one (else the
+    earliest) keeps ``<person>__<org>``; each other is qualified by its start
+    date, else its end date, else its role, and by more of them (then a hash)
+    only when that is taken.
+    """
+    ids = [plain]
+    for content in contents[1:]:
+        role, start, end = content
+        slugs = [slug for slug in map(_membership_slug, (start, end, role)) if slug]
+        candidates = [f"{plain}__{slugs[0]}"] if slugs else []
+        if len(slugs) > 1:
+            candidates.append(f"{plain}__{'__'.join(slugs)}")
+        digest = hashlib.sha256(repr(content).encode()).hexdigest()[:8]
+        candidates.append(f"{plain}__{'__'.join([*slugs, digest])}")
+        ids.append(next(candidate for candidate in candidates if candidate not in ids))
+    return ids
+
+
+def _settle_membership_group(plain: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One person's memberships in one organization: identical ones merged,
+    each distinct one given its id (in place)."""
+    distinct: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for membership in members:
+        content = _membership_content(membership)
+        if content in distinct:
+            _merge_membership_records(distinct[content], membership)
+        else:
+            distinct[content] = membership
+    contents = sorted(distinct, key=lambda c: (bool(c[1] or c[2]), c[1], c[2], c[0]))
+    settled = [distinct[content] for content in contents]
+    for membership, new_id in zip(settled, _membership_ids(plain, contents), strict=True):
+        identifiers = membership.setdefault("identifiers", {})
+        if isinstance(identifiers, dict):
+            identifiers["pulse:composite"] = plain
+        membership["id"] = new_id
+        membership["idSource"] = "pulse:composite"
+    return settled
+
+
+def _rewrite_membership_identities(
+    memberships: list[dict[str, Any]], remap: dict[str, str],
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    """Give each membership a stable id; merge the ones that say the same.
+
+    A person's memberships in one organization with the same role and dates
+    (none included) are one membership. Distinct ones keep distinct, stable
+    ids (see `_membership_ids`) instead of random UUIDs, so the same
+    membership has the same IRI in every run. Returns the memberships and,
+    for every old or new id of a person-organization pair, all its final ids,
+    so a person's ``org:hasMembership`` can point at each of them.
+    """
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    result: list[dict[str, Any]] = []
+    for membership in memberships:
+        endpoints = _membership_endpoints(membership, remap)
+        if endpoints is None or not groups[endpoints]:
+            result.append(membership)  # a group's first holds its place
+        if endpoints is not None:
+            groups[endpoints].append(membership)
+
+    references: dict[str, list[str]] = {}
+    placed: dict[int, list[dict[str, Any]]] = {}
+    for (person, org), members in groups.items():
+        old_ids = [m["id"] for m in members if isinstance(m.get("id"), str)]
+        settled = _settle_membership_group(f"{person}__{org}", members)
+        final_ids = [membership["id"] for membership in settled]
+        references.update(dict.fromkeys([*old_ids, *final_ids], final_ids))
+        placed[id(members[0])] = settled
+
+    ordered: list[dict[str, Any]] = []
+    for membership in result:
+        ordered.extend(placed.get(id(membership), [membership]))
+    return ordered, references
+
+
+def _expand_membership_references(
+    entities_by_type: dict[str, Any], references: dict[str, list[str]],
+) -> None:
+    """Point every ``org:hasMembership`` at the final membership ids."""
+    for entities in entities_by_type.values():
+        for entity in entities if isinstance(entities, list) else []:
+            refs = entity.get("org:hasMembership") if isinstance(entity, dict) else None
+            if refs is None:
+                continue
+            expanded: list[Any] = []
+            for ref in refs if isinstance(refs, list) else [refs]:
+                target = ref.get("@id") or ref.get("id") if isinstance(ref, dict) else ref
+                expanded.extend(references.get(target, [ref]) if isinstance(target, str) else [ref])
+            entity["org:hasMembership"] = _dedupe_any_list(expanded)
+
+
 _IDENTITY_REFERENCE_FIELDS = {
     "id", "@id", "_person_ref", "schema:author", "org:organization",
     "org:hasMembership", "pulse:hasContribution", "pulse:contributionTo",
@@ -1931,16 +2400,49 @@ def reconcile_entity_identities(entities_by_type: dict[str, Any]) -> dict[str, s
             entities_by_type[bucket] = _merge_identity_bucket(
                 _as_entity_list(entities_by_type[bucket]), normalizer, resolver, keys, remap,
             )
-    for bucket in ("memberships", "contributions"):
-        _rewrite_composite_identities(_as_entity_list(entities_by_type.get(bucket)), remap)
+    membership_references: dict[str, list[str]] = {}
+    if "memberships" in entities_by_type:
+        entities_by_type["memberships"], membership_references = _rewrite_membership_identities(
+            _as_entity_list(entities_by_type["memberships"]), remap,
+        )
+    _rewrite_composite_identities(_as_entity_list(entities_by_type.get("contributions")), remap)
     for bucket, entities in entities_by_type.items():
         if isinstance(entities, list):
             entities_by_type[bucket] = _rewrite_identity_references(entities, remap)
-    return {old: _resolve_identity_remap(new, remap) for old, new in remap.items()}
+    if membership_references:
+        _expand_membership_references(entities_by_type, membership_references)
+    resolved = {old: _resolve_identity_remap(new, remap) for old, new in remap.items()}
+    resolved.update({
+        old: new[0] for old, new in membership_references.items()
+        if len(new) == 1 and old != new[0]
+    })
+    return resolved
+
+
+def normalize_late_articles(articles: list[dict[str, Any]]) -> None:
+    """Give Articles added after reconciliation the strict contract's form.
+
+    Reconciliation canonicalizes the Articles the agents produced; Articles
+    added later (the hybrid discovery pass) never went through it. The
+    strict shape wants `https://doi.org/10.…` DOIs and plain string author
+    references, and excluded e.g. Cellpose for a bare `10.1038/…` DOI.
+    """
+    for article in articles:
+        if not isinstance(article, dict):
+            continue
+        _normalize_article_identifiers(article)
+        authors = article.get("schema:author")
+        if isinstance(authors, list):
+            article["schema:author"] = _dedupe_preserve_order([
+                ref for author in authors
+                if isinstance(ref := (author.get("@id") or author.get("id") if isinstance(author, dict) else author), str)
+                and ref
+            ])
 
 
 def reconcile_reconciled_identities(reconciled: ReconciledEntities) -> dict[str, str]:
     """Reconcile late identity evidence across entities and their edge buckets."""
+    normalize_late_articles(_as_entity_list(reconciled.entities.get("articles")))
     buckets = dict(reconciled.entities)
     for name in ("memberships", "contributions"):
         buckets[name] = _dedupe_any_list(

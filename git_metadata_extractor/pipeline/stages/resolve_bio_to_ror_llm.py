@@ -60,6 +60,7 @@ from git_metadata_extractor.agents.llm.refiners.bio_resolver import (
 )
 from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError
 from git_metadata_extractor.models import InternalModel
+from git_metadata_extractor.observation.evidence import Decision, activity, decider
 from git_metadata_extractor.pipeline.stages.resolve_bio_to_ror import (
     BIO_KEYS,
     BLOG_KEYS,
@@ -69,6 +70,7 @@ from git_metadata_extractor.pipeline.stages.resolve_bio_to_ror import (
     _read_first,
 )
 from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
+    _ROR_IRI_RE,
     _existing_membership_keys,
     _existing_org_ids,
     _materialise,
@@ -158,8 +160,13 @@ async def _resolve_one_person(
     person: dict[str, Any],
     tools: list[object],
     semaphore: asyncio.Semaphore,
+    deciders: dict[int, str | None] | None = None,
 ) -> tuple[BioResolverPatch | None, str | None]:
-    """Build the agent input, call the LLM, return (patch_or_None, warning_or_None)."""
+    """Build the agent input, call the LLM, return (patch_or_None, warning_or_None).
+
+    `deciders`, keyed by `id(person)`, receives the model call that answered,
+    so the memberships the patch creates can be attributed to it.
+    """
     person_id = (
         person.get("@id")
         or person.get("id")
@@ -177,23 +184,74 @@ async def _resolve_one_person(
     )
     refiner_input = BioResolverInput(person=unresolved)
     async with semaphore:
-        try:
-            patch = await agent.run(refiner_input=refiner_input, tools=tools)
-        except LLMRuntimeError as exc:
-            return None, f"resolve_bio_to_ror_llm: {person_id}: {exc}"
-        except Exception as exc:  # noqa: BLE001 — per-person isolation
-            logger.exception("resolve_bio_to_ror_llm: %s failed", person_id)
-            return None, f"resolve_bio_to_ror_llm: {person_id}: {exc}"
+        with activity("bio_resolver", kind="refiner", entity_id=str(person_id)) as invocation:
+            try:
+                patch = await agent.run(refiner_input=refiner_input, tools=tools)
+            except LLMRuntimeError as exc:
+                if invocation is not None:
+                    invocation["status"] = "failed"
+                return None, f"resolve_bio_to_ror_llm: {person_id}: {exc}"
+            except Exception as exc:  # noqa: BLE001 — per-person isolation
+                if invocation is not None:
+                    invocation["status"] = "failed"
+                logger.exception("resolve_bio_to_ror_llm: %s failed", person_id)
+                return None, f"resolve_bio_to_ror_llm: {person_id}: {exc}"
+            if deciders is not None:
+                deciders[id(person)] = decider()
     return patch, None
 
 
-def _apply_patch(
+def _ror_token(value: Any) -> str | None:
+    """The bare ROR id of a ROR URL or bare id (``02s376052``), else None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip().rstrip("/").rsplit("/", 1)[-1].lower() or None
+
+
+async def _organization_hit(
+    ror: str,
+    *,
+    existing_org_ids: set[str],
+    ror_provider: Any,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """The hit `_materialise` writes for an accepted patch, or a warning.
+
+    The patch carries only a ROR IRI; its reason is a bio quote, not a
+    name. An organization already in the graph needs nothing else. A new
+    one is named (and typed) from its ROR record: an IRI is never a name,
+    so without the record nothing is added. ``(hit, warning)``.
+    """
+    if not _ROR_IRI_RE.fullmatch(ror):
+        return None, f"resolve_bio_to_ror_llm: {ror!r} not added — not a ROR IRI"
+    if ror in existing_org_ids:
+        return {"ror_id": ror}, None
+    if ror_provider is None or not hasattr(ror_provider, "get_organization"):
+        return None, (
+            f"resolve_bio_to_ror_llm: {ror} not added — no ROR record lookup "
+            "available to name the organization"
+        )
+    try:
+        record = await asyncio.to_thread(ror_provider.get_organization, ror)
+    except Exception as exc:  # noqa: BLE001 -- one person's patch, not the stage
+        return None, f"resolve_bio_to_ror_llm: {ror} not added — ROR record lookup failed: {exc}"
+    name = record.get("name") if isinstance(record, dict) else None
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or _ror_token(record.get("id")) != _ror_token(ror)
+    ):
+        return None, f"resolve_bio_to_ror_llm: {ror} not added — the ROR record has no name"
+    return {"ror_id": ror, "name": name.strip(), "types": record.get("types") or []}, None
+
+
+def _apply_patch(  # noqa: PLR0913 - keyword-only writer state plus the resolved hit
     *,
     person: dict[str, Any],
     patch: BioResolverPatch,
     reconciled: "ReconciledEntities",
     existing_org_ids: set[str],
     existing_membership_keys: set[str],
+    hit: dict[str, Any] | None = None,
 ) -> tuple[int, int]:
     """Materialise the LLM patch as Membership + Org entities (when
     the confidence floor is cleared and the ROR isn't already linked
@@ -201,20 +259,22 @@ def _apply_patch(
 
     The agent already enforces the floor and a verbatim quote on the
     `reason` field; the stage-side floor here is defensive — same as
-    the company-stage's strict acceptance gate.
+    the company-stage's strict acceptance gate. ``hit`` is the patch's
+    organization as `_organization_hit` resolved it; without one, only an
+    organization already in the graph can be linked.
     """
     if not patch.pulse_ror or patch.confidence < CONFIDENCE_FLOOR:
         return 0, 0
     person_id = _person_canonical_id(person)
     if not person_id:
         return 0, 0
-    # The patch has no canonical organization name; its reason is a bio quote.
     # Reuse the accepted-hit writer so ROR validation and inverse links have
-    # the same contract as the deterministic affiliation producers.
+    # the same contract as the deterministic affiliation producers. It builds
+    # an Organization only for a new ROR, and only with a name.
     return _materialise(
         reconciled=reconciled,
         person_id=person_id,
-        hits=[{"ror_id": patch.pulse_ror, "name": patch.pulse_ror}],
+        hits=[hit or {"ror_id": patch.pulse_ror}],
         source=STAGE_SOURCE_TAG,
         existing_org_ids=existing_org_ids,
         existing_membership_keys=existing_membership_keys,
@@ -227,11 +287,15 @@ async def run_resolve_bio_to_ror_llm_stage(
     provider: RorRagProvider | None = None,
     agent: BioResolverAgent | None = None,
     max_concurrency: int | None = None,
+    ror_provider: Any = None,
 ) -> BioLLMAffiliationResult:
     """Stage entry. For each Person without a Membership after Stage A
     that still has bio / orcid bio / readme text, call the LLM
     bio-resolver and (on a high-confidence patch) materialise a
     Membership + Organization entity. Idempotent across re-runs.
+
+    ``ror_provider`` (with ``get_organization``) names a new organization
+    from its ROR record.
     """
     persons_raw = reconciled.entities.get("persons") or []
     affiliated_persons = _persons_with_memberships(reconciled)
@@ -265,8 +329,11 @@ async def run_resolve_bio_to_ror_llm_stage(
     tools: list[object] = [make_ror_rag_search_tool(provider)]
     sem = asyncio.Semaphore(max_concurrency or _resolve_max_concurrency())
 
+    deciders: dict[int, str | None] = {}
     tasks = [
-        _resolve_one_person(agent=agent, person=p, tools=tools, semaphore=sem)
+        _resolve_one_person(
+            agent=agent, person=p, tools=tools, semaphore=sem, deciders=deciders,
+        )
         for p in candidates
     ]
     results = await asyncio.gather(*tasks)
@@ -286,13 +353,29 @@ async def run_resolve_bio_to_ror_llm_stage(
             continue
         if patch is None:
             continue
+        hit: dict[str, Any] | None = None
+        if patch.pulse_ror and patch.confidence >= CONFIDENCE_FLOOR:
+            hit, hit_warning = await _organization_hit(
+                patch.pulse_ror, existing_org_ids=existing_org_ids, ror_provider=ror_provider,
+            )
+            if hit is None:
+                warnings.append(f"{hit_warning} (person {_person_canonical_id(person)})")
+                continue
+        decided = Decision(
+            lambda: [reconciled.entities, reconciled.memberships],
+            activity_id=deciders.get(id(person)),
+            reason=patch.reason,
+            confidence=patch.confidence,
+        )
         m_added, o_added = _apply_patch(
             person=person,
             patch=patch,
             reconciled=reconciled,
             existing_org_ids=existing_org_ids,
             existing_membership_keys=existing_membership_keys,
+            hit=hit,
         )
+        decided.record()
         if m_added > 0:
             resolved += 1
             memberships_added += m_added

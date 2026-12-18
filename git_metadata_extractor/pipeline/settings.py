@@ -148,18 +148,33 @@ def resolve_bio_to_ror_enabled() -> bool:
 def resolve_bio_to_ror_llm_enabled() -> bool:
     """Read `V2_RESOLVE_BIO_TO_ROR_LLM` env var (default true).
 
-    When true (the default) AND the request runs under the LLM / hybrid
-    runtime, the LLM bio resolver runs after `resolve_bio_to_ror` and
-    spends one LLM call per still-unaffiliated person to resolve
-    affiliations that only surface in prose (long profile READMEs,
-    bios without a clean `at X` shape). Gated by runtime as well as
-    this flag — under the rule-based runtime it never runs even when
-    true.
+    When true (the default) AND the request runs under the LLM runtime
+    (or the hybrid runtime with `V2_HYBRID_BIO_RESOLVER_ENABLED` set), the
+    LLM bio resolver runs after `resolve_bio_to_ror` and spends one LLM
+    call per still-unaffiliated person to resolve affiliations that only
+    surface in prose (long profile READMEs, bios without a clean `at X`
+    shape). Gated by runtime as well as this flag — under the rule-based
+    runtime it never runs even when true.
     """
     raw = os.getenv("V2_RESOLVE_BIO_TO_ROR_LLM")
     if raw is None:
         return True
     return raw.strip().lower() not in {"0", "false", "f", "no", "n", "off"}
+
+
+def hybrid_bio_resolver_enabled() -> bool:
+    """Read `V2_HYBRID_BIO_RESOLVER_ENABLED` env var (default false).
+
+    Opt-in: lets the LLM bio resolver (`resolve_bio_to_ror_llm`) run under
+    the hybrid runtime too, not only the full LLM runtime. The stage only
+    looks at persons that still have no Membership after the rule-based
+    company and bio resolvers, so it adds at most one LLM call per such
+    person. `V2_RESOLVE_BIO_TO_ROR_LLM=false` still switches it off.
+    """
+    raw = os.getenv("V2_HYBRID_BIO_RESOLVER_ENABLED")
+    if raw is None:
+        return False
+    return raw.strip().lower() in _TRUTHY_ENV_VALUES
 
 
 def resolve_placeholder_orgs_to_ror_enabled() -> bool:

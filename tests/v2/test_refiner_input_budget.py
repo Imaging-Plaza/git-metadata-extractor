@@ -221,14 +221,17 @@ def test_many_entity_ids_are_complete_selected_records_not_broken_iris():
 def test_refiner_stops_repeated_tool_roundtrips(monkeypatch, configured, expected):
     monkeypatch.setenv("V2_LLM_REQUEST_LIMIT", configured)
     calls = []
+    answers = []
 
     async def lookup(query: str) -> dict:
         """Retrieve a small record."""
         return {"id": query}
 
     def respond(messages, info):
-        calls.append(messages)
-        return ModelResponse(parts=[ToolCallPart("lookup", {"query": "repo"}, f"lookup-{len(calls)}")])
+        # After the limit the refiner may ask once more, without tools, for an
+        # answer; a model that still only calls tools then fails with the limit.
+        (calls if info.function_tools else answers).append(messages)
+        return ModelResponse(parts=[ToolCallPart("lookup", {"query": "repo"}, f"lookup-{len(calls) + len(answers)}")])
 
     monkeypatch.setattr(runtime_module.V2LLMRuntime, "_resolve_model_config", lambda _self: {"model": "test", "provider": "test"})
     monkeypatch.setattr(runtime_module, "create_pydantic_ai_model", lambda _: FunctionModel(respond))
@@ -239,3 +242,4 @@ def test_refiner_stops_repeated_tool_roundtrips(monkeypatch, configured, expecte
             tools=[Tool(lookup)],
         ))
     assert len(calls) == expected
+    assert 1 <= len(answers) <= runtime_module._FINAL_ANSWER_REQUESTS

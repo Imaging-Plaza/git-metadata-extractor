@@ -106,6 +106,39 @@ def github_repo_iri(value: str | None) -> str | None:
     return f"{_BASE}{owner}/{repo}"
 
 
+# Separators between the handles of a handle-list company string:
+# "@a, @b", "@a @b", "@a; @b", "@a / @b", "@a & @b", "@a and @b".
+_HANDLE_LIST_SEPARATOR_RE = re.compile(r"(?:[\s,;/|&+]|\band\b)+", re.IGNORECASE)
+_AT_HANDLE_TOKEN_RE = re.compile(r"^@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})[.:]?$")
+
+
+def split_github_handle_list(value: str | None) -> list[str] | None:
+    """Split a free-text field made only of GitHub `@handle`s.
+
+    GitHub profile `company` fields often list several organizations by
+    handle (``"@TheochemUI, @lab-cosmo, @metatensor"``). Such a string names
+    several organizations, not one. Returns the ``@handle`` tokens (first-seen
+    order, duplicates removed case-insensitively) when the value holds at
+    least two handles and nothing else; ``None`` otherwise — a single handle,
+    or any free text next to the handles (``"EPFL - @swisscatplus"``), is left
+    to the caller unchanged.
+    """
+    if not isinstance(value, str) or "@" not in value:
+        return None
+    tokens = [token for token in _HANDLE_LIST_SEPARATOR_RE.split(value.strip()) if token]
+    handles: list[str] = []
+    seen: set[str] = set()
+    for token in tokens:
+        match = _AT_HANDLE_TOKEN_RE.fullmatch(token)
+        if match is None:
+            return None
+        handle = match.group(1)
+        if handle.casefold() not in seen:
+            seen.add(handle.casefold())
+            handles.append(f"@{handle}")
+    return handles if len(handles) >= 2 else None  # noqa: PLR2004 - "a list" means two or more
+
+
 def parse_github_user_iri(iri: str | None) -> str | None:
     """Inverse of `github_user_iri` — return the bare handle, or None."""
     canonical = github_user_iri(iri)
@@ -138,4 +171,5 @@ __all__ = [
     "parse_github_org_iri",
     "parse_github_repo_iri",
     "parse_github_user_iri",
+    "split_github_handle_list",
 ]

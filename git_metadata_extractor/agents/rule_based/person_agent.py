@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+import unicodedata
 from copy import deepcopy
 from typing import Any
 
@@ -15,6 +16,7 @@ from git_metadata_extractor.agents.models import (
 from git_metadata_extractor.canonicalization.github import (
     github_repo_iri,
     github_user_iri,
+    split_github_handle_list,
 )
 from git_metadata_extractor.canonicalization.infoscience import infoscience_person_iri
 from git_metadata_extractor.canonicalization.orcid import orcid_iri
@@ -55,10 +57,34 @@ def _name_tokens(value: Any) -> set[str]:
     return {match.group(0).lower() for match in _NAME_TOKEN_RE.finditer(value)}
 
 
+_FOLDED_NAME_TOKEN_RE = re.compile(r"[^\W\d_]{2,}")
+
+
+def _folded_name_tokens(value: Any) -> set[str]:
+    """Name tokens (≥2 letters) with accents and case folded away.
+
+    "Rémy Dornier" and "Dornier, Remy" give the same tokens.
+    """
+    if not isinstance(value, str):
+        return set()
+    decomposed = unicodedata.normalize("NFKD", value)
+    folded = "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
+    return set(_FOLDED_NAME_TOKEN_RE.findall(folded))
+
+
 def _infoscience_candidate_name_tokens(name: Any) -> set[str]:
     min_distinct_tokens = 2
-    tokens = _name_tokens(name)
+    tokens = _folded_name_tokens(name)
     return tokens if len(tokens) >= min_distinct_tokens else set()
+
+
+def _infoscience_person_key(item: dict[str, Any]) -> str:
+    """What tells two Infoscience hits apart as persons."""
+    for key in ("infosciencePersonIdentifier", "profileUrl"):
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return " ".join(sorted(_folded_name_tokens(item.get("name"))))
 
 
 def _pick_best_infoscience_match(
@@ -81,11 +107,13 @@ def _pick_best_infoscience_match(
 
     1. **ORCID match.** Same ORCID iD on both sides is deterministic;
        any other field can disagree.
-    2. **Name overlap.** When the GitHub profile carries a multi-token
-       human-readable name and the Infoscience hit's name shares at
-       least one ≥2-char alphabetic token (case-insensitive). Single-
-       token github display names (`3C111`, `gabyx`, `coreprocess`) are
-       not enough — they collide on common substrings too easily.
+    2. **Full name.** When the GitHub profile carries a multi-token
+       human-readable name, every one of its ≥2-letter tokens must appear
+       in the Infoscience hit's name (accents and case ignored): "Robert
+       West" matches "West, Robert", not "West, Ryan". Single-token github
+       display names (`3C111`, `gabyx`, `coreprocess`) are never enough.
+       When hits for two or more distinct Infoscience persons qualify, the
+       name does not tell them apart: abstain.
     3. **No accept.** Returning None is the safe default; downstream
        stages fall back to github metadata only.
     """
@@ -111,10 +139,13 @@ def _pick_best_infoscience_match(
                 return item
 
     if candidate_tokens:
-        for item in candidates:
-            item_tokens = _name_tokens(item.get("name"))
-            if item_tokens & candidate_tokens:
-                return item
+        full_name_matches = [
+            item for item in candidates
+            if candidate_tokens <= _folded_name_tokens(item.get("name"))
+        ]
+        persons = {_infoscience_person_key(item) for item in full_name_matches}
+        if len(persons) == 1:
+            return full_name_matches[0]
 
     return None
 
@@ -344,8 +375,8 @@ class PersonAgentV2:
                 warnings.append(f"Infoscience person enrichment failed: {exc}")
                 unavailable_providers.append("infoscience")
             else:
-                # Acceptance is gated on ORCID equality or name-token overlap
-                # against the GitHub profile name; without that, an opaque
+                # Acceptance is gated on ORCID equality or a full, unambiguous
+                # match of the GitHub profile name; without that, an opaque
                 # github handle ("3C111", "gabyx") would resolve to whichever
                 # person Infoscience scores highest for that string, dragging
                 # phantom affiliations along. See `_pick_best_infoscience_match`
@@ -358,7 +389,8 @@ class PersonAgentV2:
                 if infoscience_results and infoscience_match is None:
                     warnings.append(
                         f"Infoscience search returned {len(infoscience_results)} hits for "
-                        f"{search_query!r} but none confirmed by ORCID or name overlap; "
+                        f"{search_query!r} but none confirmed by ORCID or by one "
+                        "unambiguous full-name match; "
                         "skipping enrichment to avoid phantom affiliations.",
                     )
 
@@ -466,7 +498,11 @@ class PersonAgentV2:
                 [item for item in infoscience_match["affiliations"] if isinstance(item, str)],
             )
         if isinstance(github_user.get("company"), str) and github_user["company"]:
-            affiliations.append(github_user["company"])
+            # "@TheochemUI, @lab-cosmo, @metatensor" names three organizations,
+            # not one: fan each handle out as its own affiliation so each gets
+            # its own organization (and is resolved like a single "@handle").
+            company = github_user["company"]
+            affiliations.extend(split_github_handle_list(company) or [company])
         affiliations = _deduplicate_preserve_order(affiliations)
 
         membership_ids = [f"{resolved_id}_{affiliation}" for affiliation in affiliations]

@@ -78,6 +78,7 @@ def _materialize(rec: ReconciledEntities, *, person_id: str = PERSON, ror: str =
 def _apply(rec: ReconciledEntities, person: dict[str, Any], *, ror: str = ROR):
     return _apply_patch(
         person=person, patch=BioResolverPatch(pulse_ror=ror, reason="at EPFL", confidence=0.95),
+        hit={"ror_id": ror, "name": "EPFL"},
         reconciled=rec, existing_org_ids=_existing_org_ids(rec),
         existing_membership_keys=_existing_membership_keys(rec),
     )

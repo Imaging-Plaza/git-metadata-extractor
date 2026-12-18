@@ -17,6 +17,7 @@ import re
 from copy import deepcopy
 from typing import Any
 
+from git_metadata_extractor.canonicalization.doi import doi_iri, parse_doi
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
 
 ARTICLE_TYPE = "schema:ScholarlyArticle"
@@ -28,38 +29,25 @@ _DOI_HOSTS = ("doi.org", "dx.doi.org")
 
 
 def _normalize_doi_url(value: Any) -> str | None:
-    """Return the canonical `https://doi.org/<doi>` URL for a `schema:identifier`."""
+    """Return the canonical `https://doi.org/<doi>` URL for a `schema:identifier`.
+
+    Accepts the bare `10.…` form, `doi:10.…` and `http(s)://(dx.)doi.org/…`
+    (any case); anything that is not a `10.<prefix>/<suffix>` DOI is None.
+    """
 
     if not isinstance(value, str):
         return None
-    candidate = value.strip()
-    if not candidate:
+    bare = parse_doi(value)
+    if not bare or not bare.startswith("10.") or "/" not in bare:
         return None
-    lowered = candidate.lower()
-    for prefix in (
-        "https://doi.org/",
-        "http://doi.org/",
-        "https://dx.doi.org/",
-        "http://dx.doi.org/",
-    ):
-        if lowered.startswith(prefix):
-            return f"https://doi.org/{candidate[len(prefix):]}"
-    if candidate.startswith("10.") and "/" in candidate:
-        return f"https://doi.org/{candidate}"
-    return None
+    return doi_iri(bare)
 
 
 def _is_placeholder_doi(value: Any) -> bool:
     if not isinstance(value, str):
         return False
-    candidate = value.strip()
-    if not candidate:
-        return False
-    for prefix in ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/"):
-        if candidate.lower().startswith(prefix):
-            candidate = candidate[len(prefix) :]
-            break
-    return bool(_PLACEHOLDER_DOI_PATTERN.match(candidate))
+    candidate = parse_doi(value)
+    return bool(candidate and _PLACEHOLDER_DOI_PATTERN.match(candidate))
 
 
 def _supported_link_set(veracity_records: list[dict[str, Any]]) -> set[str]:

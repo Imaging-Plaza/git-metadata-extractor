@@ -94,11 +94,22 @@
       "pattern": "^https://infoscience\\.epfl\\.ch/entities/publication/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
     },
     "schema:sourceOrganization": {
-      "type": [
-        "string",
-        "null"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
       ],
-      "description": "Reference to OrganizationShape hierarchical ID (ror, infoscienceOrganizationIdentifier, githubOrganizationHandle, or uuid)"
+      "description": "Reference(s) to OrganizationShape hierarchical IDs (ror, infoscienceOrganizationIdentifier, githubOrganizationHandle, or uuid); a list when the article names several source organizations"
     }
   }
 }

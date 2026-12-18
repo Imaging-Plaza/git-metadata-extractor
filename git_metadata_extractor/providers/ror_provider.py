@@ -63,6 +63,12 @@ def _normalize_relationships(relationships: list[dict[str, Any]]) -> dict[str, A
     }
 
 
+# The cache stores normalised records: change this whenever
+# `_normalize_ror_organization` changes, or cached records keep the old shape.
+# 2: acronyms read from the v2 `names` list.
+_RECORD_SHAPE = 2
+
+
 def _normalize_ror_organization(item: dict[str, Any]) -> dict[str, Any]:  # noqa: C901, PLR0912
     names = item.get("names")
     names_list = names if isinstance(names, list) else []
@@ -91,6 +97,21 @@ def _normalize_ror_organization(item: dict[str, Any]) -> dict[str, Any]:  # noqa
 
     acronyms = item.get("acronyms")
     acronyms_list = [value for value in acronyms if isinstance(value, str)] if isinstance(acronyms, list) else []
+    # The v2 API lists acronyms among `names` (type "acronym"), not in a field
+    # of their own; without them "EPFL" was no name of EPFL.
+    for name_entry in names_list:
+        if not isinstance(name_entry, dict):
+            continue
+        value = name_entry.get("value")
+        name_types = name_entry.get("types")
+        if (
+            isinstance(value, str)
+            and value
+            and isinstance(name_types, list)
+            and "acronym" in [str(name_type).lower() for name_type in name_types]
+            and value not in acronyms_list
+        ):
+            acronyms_list.append(value)
 
     types = item.get("types")
     type_names = []
@@ -248,7 +269,9 @@ class RealRORProvider(RORProvider):
 
         if self._cache is None:
             return _fetch()
-        key = ProviderCache.make_key("ror", "get_organization", id=normalized_id)
+        key = ProviderCache.make_key(
+            "ror", "get_organization", id=normalized_id, shape=_RECORD_SHAPE,
+        )
         return self._cache.get_or_set(
             key,
             _fetch,
@@ -269,7 +292,9 @@ class RealRORProvider(RORProvider):
 
         if self._cache is None:
             return _fetch()
-        key = ProviderCache.make_key("ror", "search_organizations", query=query)
+        key = ProviderCache.make_key(
+            "ror", "search_organizations", query=query, shape=_RECORD_SHAPE,
+        )
         return self._cache.get_or_set(
             key,
             _fetch,

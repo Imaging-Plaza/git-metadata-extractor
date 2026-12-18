@@ -318,6 +318,9 @@ llm_critic          [LLM, gated] drop-suggestion stage (off by default)
 refine_with_llm     [hybrid]   whitelisted-field patches over rule-based output
 guarantee_repo_author          use an existing Person owner as author, otherwise warn
 validate_org_github_handles    stamp or drop @handle-named orgs using GitHub
+software_project_memberships   drop Memberships in pulse:SoftwareProject orgs
+                               (GitHub-only orgs; a ROR/Infoscience org loses
+                               the type and keeps its members)
 strict_validation              per-entity strict JSON Schema check
 output_assembly                assemble_output: split graph into
                                root + related + excluded
@@ -346,6 +349,8 @@ org_unit_inference             infer_org_units: deterministic name-token
 demote_github_props_to_units   move github-only props off ROR-identified orgs
 fork_parent_stubs              emit_fork_parent_stubs: materialise the
                                upstream repo of a fork
+software_project_memberships_guard  drop any Membership still in a
+                               pulse:SoftwareProject org, with a warning
 article_source_org_inference   attribute articles to a source org
 rule_based_disciplines         deterministic discipline selection from EPFL
                                Graph source facts (repository root)
@@ -1129,7 +1134,14 @@ an unrelated PR.
 - **Organization**: `https://ror.org/{id}` when ROR known, else `https://github.com/{handle}`, else `urn:pulse:{uuid}`
 - **Repository**: `https://github.com/{owner}/{name}`
 - **Article**: `https://doi.org/{doi}` when DOI known
-- **Membership**: `{person_id}__{org_id}` composite (**double** underscore)
+- **Membership**: `{person_id}__{org_id}` composite (**double** underscore).
+  A person's memberships in one organization with the same role and dates
+  (none included) are merged into one. When distinct ones remain, the undated
+  one (else the earliest) keeps `{person_id}__{org_id}` and each other gets
+  `{person_id}__{org_id}__{start date}` (else end date, else role slug; more of
+  them, then a hash, only on a clash); `identifiers["pulse:composite"]` stays
+  `{person_id}__{org_id}` and the person's `org:hasMembership` lists every id.
+  Never a UUID (`reconciliation.py::_rewrite_membership_identities`).
 - **Contribution**: `{person_id}__{repo_id}` composite (**double** underscore)
 
 Composites are built with `__` (see `rule_based/membership_agent.py:431`,

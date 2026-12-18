@@ -54,6 +54,10 @@ from git_metadata_extractor.pipeline.stages import (
     validate_ownership,
 )
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
+from git_metadata_extractor.pipeline.stages.software_project_memberships import (
+    drop_reconciled_software_project_memberships,
+    drop_software_project_memberships,
+)
 from git_metadata_extractor.pipeline.stages.validate_org_github_handles import (
     validate_org_github_handles,
 )
@@ -93,6 +97,22 @@ def _log(name: str, template: str, *args: object, state: PipelineState) -> None:
 
 def _is_llm(state: PipelineState) -> bool:
     return state.runtime == AgentRuntime.LLM
+
+
+def _bio_resolver_llm_applies(state: PipelineState) -> bool:
+    """The LLM bio resolver: always under LLM, opt-in under hybrid.
+
+    Hybrid runs it only with `V2_HYBRID_BIO_RESOLVER_ENABLED`; both runtimes
+    also need `V2_RESOLVE_BIO_TO_ROR_LLM` (default on). The stage itself skips
+    persons that already hold a Membership.
+    """
+    if state.runtime == AgentRuntime.LLM:
+        runtime_ok = True
+    elif state.runtime == AgentRuntime.HYBRID:
+        runtime_ok = _gate("_hybrid_bio_resolver_enabled")(state)
+    else:
+        runtime_ok = False
+    return runtime_ok and _gate("_resolve_bio_to_ror_llm_enabled")(state)
 
 
 # --------------------------------------------------------------------------
@@ -244,6 +264,7 @@ async def _resolve_bio_to_ror_llm(state: PipelineState) -> None:
     result = await run_resolve_bio_to_ror_llm_stage(
         reconciled=state.reconciled,
         provider=_ror_rag(state),
+        ror_provider=getattr(state.providers, "ror", None),
     )
     if result.persons_failed:
         record_stage_outcome(
@@ -322,8 +343,7 @@ RESOLVER_CHAIN: list[Stage] = [
     Stage(
         name="resolve_bio_to_ror_llm",
         run=_resolve_bio_to_ror_llm,
-        applies=lambda s: _is_llm(s)
-        and _gate("_resolve_bio_to_ror_llm_enabled")(s),
+        applies=_bio_resolver_llm_applies,
         fail_open=True,
     ),
     Stage(
@@ -534,12 +554,16 @@ def _rootless_assembled_output(
 def _strict_validation(state: PipelineState) -> None:
     from git_metadata_extractor.pipeline.stages.reconciliation import (  # noqa: PLC0415
         reconcile_reconciled_identities,
+        reroute_unanchored_unit_memberships,
     )
     from git_metadata_extractor.validation.schema_validation import (  # noqa: PLC0415
         StrictSchemaValidator,
     )
 
     reconcile_reconciled_identities(state.reconciled)
+    # An unidentifiable unit is about to be excluded; keep its members as
+    # members of the identified parent a resolver placed it under.
+    state.warn_all(reroute_unanchored_unit_memberships(state.reconciled))
     try:
         batch = StrictSchemaValidator().validate_batch(
             _reconciled_entity_payloads(state.reconciled),
@@ -1406,6 +1430,17 @@ def _fork_parent_stubs(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+def _software_project_memberships_guard(state: PipelineState) -> None:
+    # Nobody is a member of a pulse:SoftwareProject. The reconciled chain
+    # already dropped such memberships; this catches any made or retyped
+    # since, before article_source_org_inference reads memberships.
+    state.assembled, produced = drop_software_project_memberships(state.assembled)
+    _log("software_project_memberships_guard", "warnings=%d", len(produced), state=state)
+    for warning in produced:
+        logger.warning("%s", warning)
+    state.warn_all(produced)
+
+
 def _article_source_org(state: PipelineState) -> None:
     # Stamps `schema:sourceOrganization` on Articles lacking one when exactly
     # one Org had a confirmed member on the publication date. Refuses to guess
@@ -1430,6 +1465,11 @@ ASSEMBLED_CHAIN: list[Stage] = [
     Stage(name="org_unit_inference", run=_org_unit_inference, fail_open=False),
     Stage(name="demote_github_props_to_units", run=_demote_github_props, fail_open=False),
     Stage(name="fork_parent_stubs", run=_fork_parent_stubs, fail_open=False),
+    Stage(
+        name="software_project_memberships_guard",
+        run=_software_project_memberships_guard,
+        fail_open=False,
+    ),
     Stage(name="article_source_org_inference", run=_article_source_org, fail_open=False),
 ]
 
@@ -1472,8 +1512,20 @@ async def _validate_org_github_handles(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+def _software_project_memberships(state: PipelineState) -> None:
+    # Nobody is a member of a pulse:SoftwareProject (metatensor, MDAnalysis,
+    # ...). Refiners type organizations after their memberships were made,
+    # so the memberships go here, after every producer and refiner and
+    # before strict validation. An organization with a ROR or Infoscience
+    # identity loses a software-project type first and keeps its members.
+    produced = drop_reconciled_software_project_memberships(state.reconciled)
+    _log("software_project_memberships", "warnings=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
 #: The reconciled segment, in the order the route ran it.
 RECONCILED_CHAIN: list[Stage] = [
     Stage(name="guarantee_repo_author", run=_guarantee_repo_author, fail_open=False),
     Stage(name="validate_org_github_handles", run=_validate_org_github_handles, fail_open=False),
+    Stage(name="software_project_memberships", run=_software_project_memberships, fail_open=False),
 ]

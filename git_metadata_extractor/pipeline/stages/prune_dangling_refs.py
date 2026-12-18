@@ -71,6 +71,8 @@ HIERARCHY_REF_FIELDS: tuple[str, ...] = (
 SCALAR_REF_FIELDS: tuple[str, ...] = (
     "pulse:ownedBy",
 )
+# Scalar or list: filtered entry by entry when it is a list.
+SOURCE_ORGANIZATION_FIELD = "schema:sourceOrganization"
 
 
 def _types_of(entity: dict[str, Any]) -> set[str]:
@@ -168,6 +170,26 @@ def _clear_scalar_if_dangling(value: Any, live: set[str]) -> tuple[Any, bool]:
     if target in live:
         return value, False
     return None, True
+
+
+def _prune_source_organizations(entity: dict[str, Any], live: set[str]) -> tuple[int, int]:
+    """Drop an Article's source organizations that left the graph.
+
+    One reference, or a list of them when the paper names several (OpenAlex
+    paper-level affiliations). Returns `(list entries dropped, scalars cleared)`.
+    """
+    value = entity.get(SOURCE_ORGANIZATION_FIELD)
+    if isinstance(value, list):
+        kept, dropped = _filter_list_refs(value, live)
+        if dropped:
+            entity[SOURCE_ORGANIZATION_FIELD] = kept or None
+        return dropped, 0
+    if value is None:
+        return 0, 0
+    cleared_value, was_cleared = _clear_scalar_if_dangling(value, live)
+    if was_cleared:
+        entity[SOURCE_ORGANIZATION_FIELD] = cleared_value
+    return 0, int(was_cleared)
 
 
 def prune_dangling_refs(
@@ -331,6 +353,9 @@ def prune_dangling_refs(
             if was_cleared:
                 entity[field] = new_value
                 cleared_scalars += 1
+        dropped_sources, cleared_source = _prune_source_organizations(entity, live)
+        filtered_list_entries += dropped_sources
+        cleared_scalars += cleared_source
 
     # ------------------------------------------------------------------
     # Pass 3: drop orphan Organizations

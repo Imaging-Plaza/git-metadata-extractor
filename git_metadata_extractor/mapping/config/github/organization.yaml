@@ -1,11 +1,14 @@
 schema_version: 1
 name: github.organization
-version: '1'
+version: '2'
 source_contract: github.organization.record
 target_contract: agent.organization
 fields:
   pulse:githubOrgFollowers: {sources: [followers], empty: preserve, missing: 'null'}
 internal_fields:
+  # The display name GitHub shows: names the GitHub organization when it is a
+  # unit of the ROR organization it was matched to.
+  _github_name: {sources: [name], empty: preserve, missing: 'null'}
   _avatar_url: {sources: [avatar_url], empty: preserve, missing: 'null'}
   _html_url: {sources: [html_url], empty: preserve, missing: 'null'}
   _blog: {sources: [blog], empty: preserve, missing: 'null'}

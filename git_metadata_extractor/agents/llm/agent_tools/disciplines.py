@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from pydantic_ai import Tool
 
@@ -23,7 +24,8 @@ def _build_discipline_description() -> str:
     return "\n".join(lines)
 
 
-def _list_disciplines() -> list[dict[str, str]]:
+def _list_disciplines(**_ignored: Any) -> list[dict[str, str]]:
+    # Some models (Qwen4) invent arguments for a tool that takes none.
     logger.info("tool call: list_disciplines — returning %d entries", len(DisciplineV2))
     return [
         {"wikidata_id": member.value, "name": member.name.replace("_", " ").title()}

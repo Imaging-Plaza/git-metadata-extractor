@@ -97,13 +97,36 @@ class _StubProvider:
         return []
 
 
-def _run(reconciled: ReconciledEntities, *, agent: Any, provider: Any = None) -> BioLLMAffiliationResult:
+class _StubRor:
+    """ROR record lookup: names every id it is asked for (or the given records)."""
+
+    def __init__(self, records: dict[str, Any] | None = None) -> None:
+        self._records = records
+        self.calls: list[str] = []
+
+    def get_organization(self, ror_id: str) -> dict[str, Any]:
+        self.calls.append(ror_id)
+        if self._records is not None:
+            record = self._records[ror_id]
+            if isinstance(record, BaseException):
+                raise record
+            return record
+        return {"id": ror_id, "name": f"Organization {ror_id[-9:]}", "types": ["company"]}
+
+
+_DEFAULT_ROR = object()
+
+
+def _run(
+    reconciled: ReconciledEntities, *, agent: Any, provider: Any = None, ror: Any = _DEFAULT_ROR,
+) -> BioLLMAffiliationResult:
     return asyncio.run(
         run_resolve_bio_to_ror_llm_stage(
             reconciled=reconciled,
             provider=provider or _StubProvider(),
             agent=agent,
             max_concurrency=2,
+            ror_provider=_StubRor() if ror is _DEFAULT_ROR else ror,
         ),
     )
 
@@ -238,6 +261,7 @@ def test_apply_patch_adds_a_second_membership_when_person_has_one_already():
     m_added, o_added = _apply_patch(
         person=reconciled.entities["persons"][0],
         patch=patch,
+        hit={"ror_id": "https://ror.org/000000002", "name": "Second Org"},
         **_apply_kwargs(
             reconciled=reconciled,
             existing_org_ids={"https://ror.org/000000001"},

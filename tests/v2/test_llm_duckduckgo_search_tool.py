@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from git_metadata_extractor.agents.llm.agent_tools.duckduckgo_search import (
     DUCKDUCKGO_INSTANT_ANSWER_URL,
     make_duckduckgo_search_tool,
 )
+
+if TYPE_CHECKING:
+    import pytest
 
 
 class _FakeResponse:
@@ -80,3 +83,14 @@ def test_search_on_the_internet_returns_error_on_http_failure() -> None:
     assert payload["results"] == []
     assert "network down" in payload["error"]
 
+
+
+def test_a_disabled_web_search_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("V2_WEB_SEARCH_ENABLED", "false")
+
+    def _no_request(*_args: Any, **_kwargs: Any) -> _FakeResponse:
+        raise AssertionError("a request was sent")
+
+    tool = make_duckduckgo_search_tool(http_get=_no_request)
+    result = tool.function("Jane Doe EPFL")
+    assert (result["result_count"], result["error"]) == (0, "web_search_disabled")

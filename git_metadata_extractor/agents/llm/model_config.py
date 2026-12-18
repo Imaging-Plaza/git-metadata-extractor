@@ -5,6 +5,7 @@ Centralized configuration for different providers and models used across the app
 Supports OpenAI, OpenRouter, OpenAI-compatible endpoints, and Ollama (local and remote).
 """
 
+import functools
 import itertools
 import json
 import logging
@@ -550,7 +551,118 @@ def load_model_config(analysis_type: str) -> List[Dict[str, Any]]:
     if override and configs:
         configs = [{**c, "model": override} for c in configs]
 
+    # Swap the provider too, e.g. to compare models served elsewhere.
+    provider_override = os.getenv("V2_LLM_PROVIDER_OVERRIDE")
+    if provider_override and configs:
+        key_env = os.getenv("V2_LLM_API_KEY_ENV_OVERRIDE")
+        configs = [
+            {
+                **{k: v for k, v in c.items() if k != "base_url" or provider_override == "openai-compatible"},
+                "provider": provider_override,
+                **({"api_key_env": key_env} if key_env else {}),
+            }
+            for c in configs
+        ]
+
     return configs
+
+
+# Models whose arguments come back garbled when the server forces a tool call:
+# Qwen4 answers `{"pulse": "repositoryType"}` where it returns the requested
+# `pulse:discipline` list when it may choose to call the tool itself. Claude
+# models think by default, and the Messages API does not force a tool call
+# while the model thinks.
+_NO_FORCED_TOOL_CALLS = ("Qwen/Qwen4", "claude-")
+
+
+def uses_forced_tool_calls(model_name: str) -> bool:
+    return not model_name.startswith(_NO_FORCED_TOOL_CALLS)
+
+
+def _tool_choice_profile(model_name: str) -> Any:
+    """Let the affected models choose; ``None`` keeps the provider's default."""
+    if uses_forced_tool_calls(model_name):
+        return None
+    from dataclasses import replace
+
+    from pydantic_ai.profiles.openai import openai_model_profile
+
+    return replace(
+        openai_model_profile(model_name),
+        openai_supports_tool_choice_required=False,
+    )
+
+
+# Some connections to the EPFL inference server are never accepted (seen over
+# IPv4 from containers, a few in a hundred). The runtime gives up on a
+# connection after two seconds; the transport then opens a new one, with
+# backoff. Only connection attempts are repeated: a request that reached the
+# server is never sent twice here.
+_CONNECT_RETRIES = 4
+
+
+@functools.cache
+def _retrying_http_client() -> Any:
+    import httpx
+    from pydantic_ai.models import get_user_agent
+
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout=600, connect=5),
+        headers={"User-Agent": get_user_agent()},
+        transport=httpx.AsyncHTTPTransport(retries=_CONNECT_RETRIES),
+    )
+
+
+def _http_client() -> Any:
+    """One shared client per process, replaced if something closed it."""
+    client = _retrying_http_client()
+    if client.is_closed:
+        _retrying_http_client.cache_clear()
+        client = _retrying_http_client()
+    return client
+
+
+_ANTHROPIC_MAX_RETRIES = 6  # rate limits: the SDK waits as the API asks
+
+
+@functools.cache
+def _anthropic_model_class() -> Any:
+    from pydantic_ai.models.anthropic import AnthropicModel
+
+    class _ChoosingAnthropicModel(AnthropicModel):
+        """Lets the model choose its tool calls: it cannot be forced to call one while it thinks."""
+
+        def _infer_tool_choice(self, *args: Any, **kwargs: Any) -> Any:
+            choice = super()._infer_tool_choice(*args, **kwargs)
+            if isinstance(choice, dict) and choice.get("type") == "any":
+                return {**choice, "type": "auto"}
+            return choice
+
+    return _ChoosingAnthropicModel
+
+
+@functools.cache
+def _anthropic_client(api_key: str) -> Any:
+    from anthropic import AsyncAnthropic
+
+    from git_metadata_extractor.agents.llm.spend_guard import guarded_http_client
+
+    return AsyncAnthropic(
+        api_key=api_key,
+        max_retries=_ANTHROPIC_MAX_RETRIES,
+        http_client=guarded_http_client(),
+    )
+
+
+def _anthropic_model(model_name: str, api_key_env: str) -> Any:
+    from pydantic_ai.providers.anthropic import AnthropicProvider
+
+    provider = AnthropicProvider(anthropic_client=_anthropic_client(_next_api_key(api_key_env)))
+    if uses_forced_tool_calls(model_name):
+        from pydantic_ai.models.anthropic import AnthropicModel
+
+        return AnthropicModel(model_name, provider=provider)
+    return _anthropic_model_class()(model_name, provider=provider)
 
 
 def create_pydantic_ai_model(config: Dict[str, Any]):
@@ -589,8 +701,12 @@ def create_pydantic_ai_model(config: Dict[str, Any]):
             provider=OpenAIProvider(
                 base_url=base_url,
                 api_key=_next_api_key(api_key_env),
+                http_client=_http_client(),
             ),
+            profile=_tool_choice_profile(model_name),
         )
+    elif provider == "anthropic":
+        return _anthropic_model(model_name, config.get("api_key_env") or "ANTHROPIC_API_KEY")
     elif provider == "ollama":
         base_url = config.get("base_url", "http://localhost:11434/v1")
         # Ensure base_url ends with /v1 for Ollama
@@ -649,6 +765,15 @@ def get_model_parameters(config: Dict[str, Any]) -> Dict[str, Any]:
             params.pop("max_tokens", None)
         # Reasoning models don't use temperature
         params.pop("temperature", None)
+
+    if provider == "anthropic":
+        # Current Claude models reject sampling settings other than the default;
+        # effort sets how much the model thinks.
+        params.pop("temperature", None)
+        params["extra_body"] = {
+            "output_config": {"effort": config.get("effort") or os.getenv("V2_ANTHROPIC_EFFORT") or "medium"},
+        }
+    params.pop("effort", None)
 
     return params
 

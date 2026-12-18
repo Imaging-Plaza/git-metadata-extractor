@@ -216,3 +216,66 @@ def test_organization_agent_surfaces_github_trust_and_activity_signals() -> None
     assert raw["_following_count"] == 0
     assert raw["_has_organization_projects"] is True
     assert raw["_has_repository_projects"] is True
+
+
+class _OrgUnits(MockInfoscienceProvider):
+    """Infoscience returning units that merely contain the word searched for."""
+
+    def __init__(self, *names: str) -> None:
+        super().__init__()
+        self._names = names
+
+    def search_orgunit(self, query: str) -> list[dict[str, Any]]:
+        del query
+        return [
+            {"name": name, "infoscienceOrgUnitIdentifier": f"0000000{i}-aaaa-4bbb-8ccc-dddddddddddd"}
+            for i, name in enumerate(self._names)
+        ]
+
+
+class _SharedAcronymRor(MockRORProvider):
+    def search_organizations(self, query: str) -> list[dict[str, Any]]:
+        del query
+        return [
+            {
+                "id": "https://ror.org/04mg3nk07",
+                "name": "San Diego Supercomputer Center",
+                "acronyms": ["SDSC"],
+                "country": {"country_code": "US"},
+            },
+            {
+                "id": "https://ror.org/02hdt9m26",
+                "name": "Swiss Data Science Center",
+                "acronyms": ["SDSC"],
+                "country": {"country_code": "CH"},
+            },
+        ]
+
+
+def _run_org(name: str, infoscience: Any, ror: Any = None) -> Any:
+    providers = ProviderSet(github=MockGitHubProvider(), infoscience=infoscience, ror=ror)
+    return asyncio.run(
+        OrganizationAgentV2().run(
+            {"org_name": name, "github_lookup_enabled": False}, providers,
+        ),
+    )
+
+
+def test_one_shared_word_does_not_turn_epfl_into_one_of_its_units() -> None:
+    result = _run_org("EPFL", _OrgUnits("Swiss Finance Institute @ EPFL", "EPFL Library"))
+    assert result.data["pulse:infoscienceOrganizationIdentifier"] is None
+    assert result.data["schema:name"] == "EPFL"
+    assert result.data["idSource"] == "uuid"
+
+
+def test_infoscience_unit_is_still_found_by_its_own_name() -> None:
+    units = _OrgUnits("EPFL Library", "Swiss Finance Institute @ EPFL")
+    result = _run_org("Swiss Finance Institute @ EPFL", units)
+    assert result.data["schema:name"] == "Swiss Finance Institute @ EPFL"
+    assert result.data["idSource"] == "pulse:infoscienceOrganizationIdentifier"
+
+
+def test_a_shared_word_still_prefers_the_swiss_ror_record() -> None:
+    result = _run_org("SDSC", _OrgUnits("SDSC Renku Team"), _SharedAcronymRor())
+    assert result.data["id"] == "https://ror.org/02hdt9m26"
+    assert result.data["pulse:infoscienceOrganizationIdentifier"] is None

@@ -30,13 +30,25 @@ default).
 Decision rule
 -------------
 Accept the top-1 ROR hit when ALL of:
-  - top-1 score >= ``MIN_SCORE`` (default 0.55), AND
+  - top-1 score >= ``MIN_SCORE`` (default 0.55) when the record's own name,
+    alias or acronym appears in the query, and >= ``UNCONFIRMED_MIN_SCORE``
+    (default 0.68) otherwise. An ``@handle`` always needs the higher score:
+    a handle that merely contains an institution's name is not that
+    institution, AND
   - top-1 types intersect ``ACCEPTED_TYPES`` (company / education /
     funder / facility / government / nonprofit), AND
   - EITHER (a) score gap to top-2 >= ``MIN_GAP`` (default 0.02),
     OR (b) top-1's name with the country qualifier stripped matches
     the query string exactly (the "OpenAI / ETH Zurich override" —
     rescues canonical orgs surrounded by siblings).
+
+An acronym is often shared: ``SDSC`` is both the San Diego Supercomputer
+Center and the Swiss Data Science Center, and the search score cannot tell
+them apart. When several hits carry the acronym the query used, the holder
+is the only one at the person's location, else the only one already in the
+repository's graph, else the top hit when it outscores every other holder by
+``SHARED_ACRONYM_LEAD`` and the location names none of them. Otherwise
+nothing is accepted.
 
 Reject every query whose canonical form is in ``NON_ORG_KEYS``
 (``freelance``, ``self``, ``https``, …) before issuing a search.
@@ -71,12 +83,22 @@ import logging
 import re
 from typing import TYPE_CHECKING, Any
 
+from pydantic import Field
+
 from git_metadata_extractor.agents.models import generate_uuid
 from git_metadata_extractor.canonicalization.github import github_org_iri
+from git_metadata_extractor.canonicalization.organization_evidence import (
+    organization_name_matches,
+)
 from git_metadata_extractor.mapping import load_policy
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.pipeline.stages.reconciliation import (
+    _affiliation_text_key,
     normalize_organization_identifiers,
+    organization_is_anchored,
+    person_company_text,
+    repoint_memberships,
+    self_declared_membership_evidence,
 )
 from git_metadata_extractor.providers.ror_rag import (
     RorRagProvider,
@@ -92,7 +114,13 @@ logger = logging.getLogger(__name__)
 # Tunable thresholds — exposed as module constants so they can be
 # overridden via env vars in a follow-up commit if needed.
 MIN_SCORE: float = 0.55
+UNCONFIRMED_MIN_SCORE: float = 0.68
 MIN_GAP: float = 0.02
+# Wide enough for every holder of a shared acronym to show up.
+SEARCH_TOP_K: int = 10
+# How far the best-known holder of a shared acronym must outscore the others
+# to be taken without other evidence (CNRS in France, not in Lebanon).
+SHARED_ACRONYM_LEAD: float = 0.05
 ACCEPTED_TYPES: frozenset[str] = frozenset(
     {"company", "education", "funder", "facility", "government", "nonprofit"},
 )
@@ -123,6 +151,18 @@ COMPANY_KEYS: tuple[str, ...] = (
 # Back-compat alias for callers that imported this name from the
 # pre-fix version of the module.
 GME_INTERNAL_COMPANY = COMPANY_KEYS[2]
+
+
+LOCATION_KEYS: tuple[str, ...] = ("_location", "gme-internal:location", "location")
+
+
+def _read_location(person: dict[str, Any]) -> str | None:
+    """Return the free-text location of the person's profile, if any."""
+    for key in LOCATION_KEYS:
+        value = person.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
 
 
 def _read_company(person: dict[str, Any]) -> Any:
@@ -177,7 +217,8 @@ def _github_org_iri_and_name(
 ) -> tuple[str, str] | None:
     """If `handle` is a GitHub *organization*, return its canonical handle IRI
     and display name; otherwise None. Cached per handle. Mirrors the
-    `validate_org_github_handles` check (`get_user(...)['type'] == Organization`)."""
+    `validate_org_github_handles` check (`type` or `account_type` is
+    Organization)."""
     if handle in cache:
         return cache[handle]
     result: tuple[str, str] | None = None
@@ -185,7 +226,10 @@ def _github_org_iri_and_name(
         data = github_provider.get_user(handle)
     except Exception:  # noqa: BLE001 — provider/network hiccup → treat as unknown
         data = None
-    if isinstance(data, dict) and str(data.get("type", "")).lower() == "organization":
+    # The REST payload says `type`; the provider's `GitHubUserMetadata` dump
+    # says `account_type`. Reading only `type` silently skipped every handle.
+    account_type = (data.get("type") or data.get("account_type")) if isinstance(data, dict) else None
+    if isinstance(account_type, str) and account_type.lower() == "organization":
         iri = github_org_iri(handle) or f"https://github.com/{handle}"
         name = data.get("name") or data.get("login") or handle
         result = (iri, str(name))
@@ -212,10 +256,78 @@ def _build_github_org_stub(handle_iri: str, name: str, source: str) -> dict[str,
     }
 
 
+def _org_github_handle_key(org: dict[str, Any]) -> str | None:
+    """The organization's GitHub handle IRI, casefolded, if it has one."""
+    identifiers = org.get("identifiers")
+    for value in (
+        org.get("pulse:githubOrganizationHandle"),
+        identifiers.get("pulse:githubOrganizationHandle") if isinstance(identifiers, dict) else None,
+        org.get("id"),
+    ):
+        iri = github_org_iri(value) if isinstance(value, str) else None
+        if iri:
+            return iri.casefold()
+    return None
+
+
+def _anchor_github_handle(
+    reconciled: ReconciledEntities, handle: str, iri: str, name: str,
+) -> tuple[str, bool, int]:
+    """Make the GitHub organization `handle` one entity and return its id.
+
+    Reuses the organization already carrying the handle (a repository owner
+    resolved to ROR keeps its ROR id), else adds a github-org stub. Placeholder
+    organizations the agents minted for the bare "@handle" string (no
+    identifier, so strict validation would exclude them) are folded into it,
+    their Memberships moved along. Returns ``(org_id, created, folded)``.
+    """
+    organizations = reconciled.entities.setdefault("organizations", [])
+    key = iri.casefold()
+    holder = next(
+        (o for o in organizations if isinstance(o, dict) and _org_github_handle_key(o) == key),
+        None,
+    )
+    created = holder is None
+    if holder is None:
+        holder = _build_github_org_stub(iri, name, STAGE_SOURCE_TAG)
+        organizations.append(holder)
+    handle_key = _affiliation_text_key(handle)
+    placeholders = [
+        o for o in organizations
+        if isinstance(o, dict) and o is not holder and not organization_is_anchored(o)
+        and any(
+            _affiliation_text_key(o.get(field)) == handle_key
+            for field in ("schema:name", "_original_name")
+        )
+    ]
+    if not placeholders:
+        return holder["id"], created, 0
+    aliases = holder.setdefault("_aliases", [])
+    rewrites: dict[str, str] = {}
+    for placeholder in placeholders:
+        organizations.remove(placeholder)
+        if isinstance(placeholder.get("id"), str):
+            rewrites[placeholder["id"]] = holder["id"]
+        label = placeholder.get("schema:name")
+        if isinstance(aliases, list) and isinstance(label, str) and label not in aliases:
+            aliases.append(label)
+    repoint_memberships(reconciled, rewrites, source=STAGE_SOURCE_TAG)
+    return holder["id"], created, len(placeholders)
+
+
+def _company_evidence(person: dict[str, Any], resolution: str) -> list[dict[str, Any]]:
+    """`_evidence` for a Membership read off the person's GitHub `company`."""
+    company = person_company_text(person)
+    if company is None:
+        return []
+    return [{**self_declared_membership_evidence(person, company), "resolution": resolution}]
+
+
 _COUNTRY_SUFFIX_RE = re.compile(r"\s*\([^)]+\)\s*$")
 _HANDLE_RE = re.compile(r"^@\s*")
 _TRAILING_PUNCT_RE = re.compile(r"[,.;:\-]+\s*$")
 _WS_RE = re.compile(r"\s+")
+_ROR_IRI_RE = re.compile(r"https://ror\.org/[0-9a-z]{9}")
 
 
 class CompanyAffiliationResult(InternalModel):
@@ -228,6 +340,7 @@ class CompanyAffiliationResult(InternalModel):
     queries_attempted: int
     queries_accepted: int
     rejection_reasons: dict[str, int]
+    placeholders_folded: int = 0
 
 
 def _clean_query(raw: str) -> str:
@@ -257,14 +370,43 @@ def _strip_country(name: str) -> str:
     return _COUNTRY_SUFFIX_RE.sub("", name or "").strip()
 
 
-def _accept(hits: list[dict[str, Any]], query: str) -> tuple[dict | None, str]:
+def _snippet_values(hit: dict[str, Any], label: str, separator: str = ";") -> list[str]:
+    """Read one labelled line (``Aliases: A; B``) of a ROR hit's snippet, the
+    only place the search result carries aliases, acronyms and location."""
+    prefix = f"{label}:"
+    return [
+        value.strip()
+        for line in str(hit.get("snippet") or "").splitlines()
+        if line.startswith(prefix)
+        for value in line[len(prefix):].split(separator)
+        if value.strip()
+    ]
+
+
+def _name_confirmed(hit: dict[str, Any], query: str, *, acronyms: bool = True) -> bool:
+    """Whether the record's own name, alias or acronym appears in the query."""
+    return organization_name_matches(
+        {
+            "name": hit.get("name"),
+            "aliases": _snippet_values(hit, "Aliases"),
+            "acronyms": _snippet_values(hit, "Acronyms") if acronyms else [],
+        },
+        query,
+    )
+
+
+def _accept(
+    hits: list[dict[str, Any]], query: str, *, is_handle: bool = False,
+) -> tuple[dict | None, str]:
     """Return (winner_or_None, reason). See module docstring."""
     if not hits:
         return None, "no hits"
     top = hits[0]
     score = float(top.get("score", 0.0))
-    if score < MIN_SCORE:
-        return None, f"top score {score:.2f} < {MIN_SCORE}"
+    named = not is_handle and _name_confirmed(top, query)
+    minimum = MIN_SCORE if named or score < MIN_SCORE else UNCONFIRMED_MIN_SCORE
+    if score < minimum:
+        return None, f"top score {score:.2f} < {minimum}"
     types = {(t or "").lower() for t in (top.get("types") or [])}
     if not (types & ACCEPTED_TYPES):
         return None, f"top types {sorted(types)!r} not a research org"
@@ -277,10 +419,84 @@ def _accept(hits: list[dict[str, Any]], query: str) -> tuple[dict | None, str]:
     return None, f"gap {gap:.2f} < {MIN_GAP} and no exact-name match"
 
 
+def _shared_acronym_hits(hits: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
+    """Return every hit carrying the acronym that made the top hit match.
+
+    Empty when the query does not rest on an acronym: the top hit has none in
+    the query, or the query also spells out its full name or an alias."""
+    if not hits or _name_confirmed(hits[0], query, acronyms=False):
+        return []
+    words = {word.casefold() for word in re.findall(r"[^\W_]+", query)}
+
+    def used(hit: dict[str, Any]) -> set[str]:
+        return {a.casefold() for a in _snippet_values(hit, "Acronyms")} & words
+
+    top_used = used(hits[0])
+    return [hit for hit in hits if used(hit) & top_used] if top_used else []
+
+
+def _at_location(hit: dict[str, Any], location: str) -> bool:
+    return any(
+        re.search(rf"\b{re.escape(part)}\b", location, re.IGNORECASE)
+        for part in _snippet_values(hit, "Location", ",")
+    )
+
+
+def _clear_lead(shared: list[dict[str, Any]]) -> bool:
+    """Whether the first holder of an acronym outscores every other one."""
+    score = float(shared[0].get("score", 0.0))
+    return all(
+        score - float(other.get("score", 0.0)) >= SHARED_ACRONYM_LEAD for other in shared[1:]
+    )
+
+
+def _select(
+    hits: list[dict[str, Any]],
+    query: str,
+    *,
+    is_handle: bool,
+    location: str | None,
+    known: frozenset[str] | set[str] = frozenset(),
+) -> tuple[dict[str, Any] | None, str]:
+    """Settle a shared acronym, then apply the acceptance gate.
+
+    The holder is, in this order: the only one at the person's location; the
+    only one already in this repository's graph (``known`` ROR ids); the top
+    hit when it clearly outscores the others and the location names none of
+    them."""
+    shared = _shared_acronym_hits(hits, query)
+    if len(shared) <= 1:
+        return _accept(hits, query, is_handle=is_handle)
+    local = [hit for hit in shared if location and _at_location(hit, location)]
+    if len(local) == 1:
+        return _accept(local, query, is_handle=is_handle)
+    if local:
+        return None, "acronym shared by several organizations at the person's location"
+    present = [hit for hit in shared if hit.get("ror_id") in known]
+    if len(present) == 1:
+        return _accept(present, query, is_handle=is_handle)
+    if not present and _clear_lead(shared):
+        return _accept(shared[:1], query, is_handle=is_handle)
+    return None, "acronym shared by several organizations"
+
+
+class RorSearchCache(InternalModel):
+    """Search results of one stage run, keyed by cleaned query.
+
+    The hits are cached rather than the decision, because the same text can
+    resolve differently for people in different places."""
+
+    hits: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    accepted: set[str] = Field(default_factory=set)
+
+
 async def _resolve_one(
     provider: RorRagProvider,
-    cache: dict[str, dict[str, Any] | None],
+    cache: RorSearchCache,
     raw_company: str,
+    *,
+    location: str | None = None,
+    known: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[dict[str, Any] | None, str]:
     """Resolve one raw company string. Caches by cleaned query so
     ``Google`` / ``@google`` / ``Google `` share a single search.
@@ -288,24 +504,33 @@ async def _resolve_one(
     Returns the winning ROR hit dict (with ``ror_id``, ``name``,
     ``types``) so callers can mint a matching Org stub without a
     second round trip. ``None`` when nothing clears the acceptance
-    gate."""
+    gate. ``location`` is the person's own and ``known`` the ROR ids already
+    in the graph, both used for shared acronyms."""
     q = _clean_query(raw_company)
     if not q or q.lower() in NON_ORG_KEYS:
         return None, "non-org key"
-    if q in cache:
-        hit = cache[q]
-        return hit, "cache hit" if hit else "cached negative"
-    hits = await provider.search(query=q, scope_mode="worldwide", top_k=5, rerank=False)
-    norm: list[dict[str, Any]] = []
-    for h in hits or []:
-        if isinstance(h, dict):
-            norm.append(h)
-        elif hasattr(h, "model_dump"):
-            norm.append(h.model_dump())
-        else:
-            norm.append(dict(h.__dict__))
-    winner, reason = _accept(norm, q)
-    cache[q] = winner
+    if q not in cache.hits:
+        hits = await provider.search(
+            query=q, scope_mode="worldwide", top_k=SEARCH_TOP_K, rerank=False,
+        )
+        norm: list[dict[str, Any]] = []
+        for h in hits or []:
+            if isinstance(h, dict):
+                norm.append(h)
+            elif hasattr(h, "model_dump"):
+                norm.append(h.model_dump())
+            else:
+                norm.append(dict(h.__dict__))
+        cache.hits[q] = norm
+    winner, reason = _select(
+        cache.hits[q],
+        q,
+        is_handle=raw_company.strip().startswith("@"),
+        location=location,
+        known=known,
+    )
+    if winner is not None:
+        cache.accepted.add(q)
     return winner, reason
 
 
@@ -323,13 +548,18 @@ def organization_type_from_ror(record: dict[str, Any]) -> str | None:
 
 def _build_org_stub(hit: dict[str, Any], *, source: str) -> dict[str, Any] | None:
     """Build a minimal Organization entity from a ROR hit. Returns
-    ``None`` if the hit lacks a `ror_id`. Schema-conformant to
+    ``None`` if the hit lacks a `ror_id` or a name. Schema-conformant to
     ``pulse:OrganizationShape`` (id, type, shacl, identifiers, idSource,
-    schema:name)."""
+    schema:name).
+
+    The name comes from the ROR record (or a hit carrying it); an IRI is
+    never a name, so a hit whose only "name" is a URL builds nothing."""
     ror_id = hit.get("ror_id")
     if not isinstance(ror_id, str) or not ror_id:
         return None
-    name = _strip_country(str(hit.get("name") or "")) or ror_id
+    name = _strip_country(str(hit.get("name") or ""))
+    if not name or name.startswith(("http://", "https://")):
+        return None
     org = {
         "id": ror_id,
         "type": "org:Organization",
@@ -355,11 +585,13 @@ def _build_org_stub(hit: dict[str, Any], *, source: str) -> dict[str, Any] | Non
 
 def _build_membership(
     *, person_id: str, org_id: str, source: str,
+    evidence: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a Membership entity linking person→org. No role, no dates
-    (we have no evidence). Schema-conformant to ``pulse:MembershipShape``."""
+    (we have no evidence). Schema-conformant to ``pulse:MembershipShape``.
+    ``evidence`` (internal ``_evidence``) records what the link rests on."""
     composite_id = f"{person_id}__{org_id}"
-    return {
+    membership = {
         "id": composite_id,
         "type": "org:Membership",
         "shacl": "pulse:MembershipShape",
@@ -374,6 +606,9 @@ def _build_membership(
         "time:hasEnd": None,
         "_source": source,
     }
+    if evidence:
+        membership["_evidence"] = evidence
+    return membership
 
 
 def _existing_org_ids(reconciled: "ReconciledEntities") -> set[str]:
@@ -435,6 +670,7 @@ def _materialise(
     source: str,
     existing_org_ids: set[str],
     existing_membership_keys: set[str],
+    evidence: list[dict[str, Any]] | None = None,
 ) -> tuple[int, int]:
     """Push Org stubs + Memberships for each accepted ROR hit. Returns
     ``(memberships_added, organizations_added)``. Mutates ``reconciled``
@@ -455,19 +691,22 @@ def _materialise(
     o_added = 0
     for hit in hits:
         ror_id = hit.get("ror_id")
-        if not isinstance(ror_id, str) or not ror_id:
-            continue
-        stub = _build_org_stub(hit, source=source)
-        if stub is None:
+        if not isinstance(ror_id, str) or not _ROR_IRI_RE.fullmatch(ror_id):
             continue
         if ror_id not in existing_org_ids:
+            # Only a new organization needs a stub, and a stub needs a name.
+            stub = _build_org_stub(hit, source=source)
+            if stub is None:
+                continue
             orgs.append(stub)
             existing_org_ids.add(ror_id)
             o_added += 1
         composite = f"{person_id}__{ror_id}"
         if composite not in existing_membership_keys:
             memberships.append(
-                _build_membership(person_id=person_id, org_id=ror_id, source=source),
+                _build_membership(
+                    person_id=person_id, org_id=ror_id, source=source, evidence=evidence,
+                ),
             )
             existing_membership_keys.add(composite)
             m_added += 1
@@ -514,7 +753,7 @@ async def run_resolve_company_to_ror_stage(
         return CompanyAffiliationResult(persons_examined=0, persons_resolved=0, memberships_created=0, organizations_created=0, queries_attempted=0, queries_accepted=0, rejection_reasons={"provider_unavailable": 1})
 
     persons = reconciled.entities.get("persons") or []
-    cache: dict[str, dict[str, Any] | None] = {}
+    cache = RorSearchCache()
     gh_cache: dict[str, tuple[str, str] | None] = {}
     reasons: dict[str, int] = {}
     resolved_persons: set[str] = set()
@@ -523,6 +762,7 @@ async def run_resolve_company_to_ror_stage(
 
     existing_org_ids = _existing_org_ids(reconciled)
     existing_membership_keys = _existing_membership_keys(reconciled)
+    placeholders_folded = 0
 
     for person in persons:
         if not isinstance(person, dict):
@@ -548,17 +788,28 @@ async def run_resolve_company_to_ror_stage(
                     continue
                 iri, name = meta
                 github_handles.add(handle)
-                if iri not in existing_org_ids:
-                    reconciled.entities.setdefault("organizations", []).append(
-                        _build_github_org_stub(iri, name, STAGE_SOURCE_TAG),
-                    )
-                    existing_org_ids.add(iri)
+                org_id, created, folded = _anchor_github_handle(reconciled, handle, iri, name)
+                if created:
                     organizations_added += 1
-                composite = f"{person_id}__{iri}"
+                existing_org_ids.add(org_id)
+                if folded:
+                    placeholders_folded += folded
+                    # Folding renamed Memberships; refresh the composite set.
+                    existing_membership_keys = _existing_membership_keys(reconciled)
+                composite = f"{person_id}__{org_id}"
                 if composite not in existing_membership_keys:
+                    in_company = handle in {
+                        h.lower() for h in _AT_HANDLE_RE.findall(person_company_text(person) or "")
+                    }
                     reconciled.entities.setdefault("memberships", []).append(
                         _build_membership(
-                            person_id=person_id, org_id=iri, source=STAGE_SOURCE_TAG,
+                            person_id=person_id, org_id=org_id, source=STAGE_SOURCE_TAG,
+                            evidence=(
+                                _company_evidence(person, f"github_organization:{iri}")
+                                if in_company
+                                else [{"source": "github_profile_bio", "retrieval": "github.get_user",
+                                       "handle": f"@{handle}", "resolution": f"github_organization:{iri}"}]
+                            ),
                         ),
                     )
                     existing_membership_keys.add(composite)
@@ -582,7 +833,10 @@ async def run_resolve_company_to_ror_stage(
                 # Skip a chunk already linked as a github org above.
                 if part.startswith("@") and _clean_query(part).lower() in github_handles:
                     continue
-                hit, reason = await _resolve_one(provider, cache, part)
+                hit, reason = await _resolve_one(
+                    provider, cache, part,
+                    location=_read_location(person), known=existing_org_ids,
+                )
                 if hit is not None:
                     ror_id = hit.get("ror_id")
                     if isinstance(ror_id, str) and ror_id and not any(
@@ -602,6 +856,7 @@ async def run_resolve_company_to_ror_stage(
             source=STAGE_SOURCE_TAG,
             existing_org_ids=existing_org_ids,
             existing_membership_keys=existing_membership_keys,
+            evidence=_company_evidence(person, "ror_search"),
         )
         if m_added > 0:
             resolved_persons.add(person_id)
@@ -613,9 +868,10 @@ async def run_resolve_company_to_ror_stage(
         persons_resolved=len(resolved_persons),
         memberships_created=memberships_added,
         organizations_created=organizations_added,
-        queries_attempted=len(cache),
-        queries_accepted=sum(1 for v in cache.values() if v is not None),
+        queries_attempted=len(cache.hits),
+        queries_accepted=len(cache.accepted),
         rejection_reasons=reasons,
+        placeholders_folded=placeholders_folded,
     )
     logger.info(
         "resolve_company_to_ror: persons_examined=%d persons_resolved=%d "

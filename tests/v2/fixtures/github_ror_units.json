@@ -1,0 +1,2566 @@
+{
+ "source": "Recorded responses from the 2026-12-17 night run's provider cache: GitHub organizations, and ROR v2 searches (record shape 2; first hits only; external ids dropped).",
+ "github_organizations": {
+  "epfl-dlab": {
+   "login": "epfl-dlab",
+   "name": "EPFL Data Science & AI Lab (dlab)",
+   "description": "",
+   "blog": "dlab.epfl.ch",
+   "location": "Switzerland",
+   "followers": 122,
+   "public_repos": 120,
+   "updated_at": "2026-02-04T09:04:25Z",
+   "created_at": "2017-01-18T14:22:42Z",
+   "type": "Organization",
+   "html_url": "https://github.com/epfl-dlab"
+  },
+  "EPFL-LCSB": {
+   "login": "EPFL-LCSB",
+   "name": "LCSB@EPFL",
+   "description": "Laboratory of Computational Systems Biotechnology",
+   "blog": "lcsb.epfl.ch",
+   "location": "Lausanne, Switzerland",
+   "followers": 47,
+   "public_repos": 39,
+   "updated_at": "2022-03-24T07:11:27Z",
+   "created_at": "2017-08-15T09:56:36Z",
+   "type": "Organization",
+   "html_url": "https://github.com/EPFL-LCSB"
+  },
+  "SwissDataScienceCenter": {
+   "login": "SwissDataScienceCenter",
+   "name": "Swiss Data Science Center",
+   "description": "An ETH Domain initiative for accelerating the adoption of data science",
+   "blog": "https://www.datascience.ch/",
+   "location": "Switzerland",
+   "followers": 140,
+   "public_repos": 191,
+   "updated_at": "2026-03-30T10:46:21Z",
+   "created_at": "2017-01-09T13:39:16Z",
+   "type": "Organization",
+   "html_url": "https://github.com/SwissDataScienceCenter"
+  },
+  "lab-cosmo": {
+   "login": "lab-cosmo",
+   "name": "Laboratory of Computational Science and Modeling",
+   "description": "",
+   "blog": "http://cosmo.epfl.ch",
+   "location": "EPFL - STI - Institute of Materials",
+   "followers": 256,
+   "public_repos": 55,
+   "updated_at": "2026-12-07T13:37:22Z",
+   "created_at": "2014-03-30T23:20:49Z",
+   "type": "Organization",
+   "html_url": "https://github.com/lab-cosmo"
+  },
+  "EPFL-ENAC": {
+   "login": "EPFL-ENAC",
+   "name": "EPFL ENAC",
+   "description": "EPFL, School of Architecture, Civil and Environmental Engineering",
+   "blog": "enac.epfl.ch",
+   "location": "Lausanne, Switzerland",
+   "followers": 28,
+   "public_repos": 196,
+   "updated_at": "2026-09-22T08:12:40Z",
+   "created_at": "2020-03-02T20:56:55Z",
+   "type": "Organization",
+   "html_url": "https://github.com/EPFL-ENAC"
+  },
+  "sdsc-ordes": {
+   "login": "sdsc-ordes",
+   "name": "Swiss Data Science Center - ORD",
+   "description": "Open Research Data (ORD) Engagement & Services team at the Swiss Data Science Center.",
+   "blog": "https://www.datascience.ch",
+   "location": "Switzerland",
+   "followers": 28,
+   "public_repos": 106,
+   "updated_at": "2026-04-01T12:56:58Z",
+   "created_at": "2022-09-21T22:41:03Z",
+   "type": "Organization",
+   "html_url": "https://github.com/sdsc-ordes"
+  },
+  "BIOP": {
+   "login": "BIOP",
+   "name": "BioImaging And Optics Platform (BIOP)",
+   "description": "All the code that is publicly available/published by the BioImaging And Optics Platform (BIOP)",
+   "blog": "https://biop.epfl.ch",
+   "location": "Lausanne, Switzerland",
+   "followers": 87,
+   "public_repos": 107,
+   "updated_at": "2025-03-02T09:43:13Z",
+   "created_at": "2017-12-29T09:39:59Z",
+   "type": "Organization",
+   "html_url": "https://github.com/BIOP"
+  },
+  "Imaging-Plaza": {
+   "login": "Imaging-Plaza",
+   "name": "Imaging Plaza",
+   "followers": 1,
+   "public_repos": 3,
+   "updated_at": "2024-03-14T13:14:36Z",
+   "created_at": "2024-03-14T13:06:36Z",
+   "type": "Organization",
+   "html_url": "https://github.com/Imaging-Plaza"
+  }
+ },
+ "ror_search": {
+  "BIOP": [
+   {
+    "id": "https://ror.org/010h7xw27",
+    "name": "BIOP Institute",
+    "aliases": [
+     "Institute for bio-based product lines eV"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "BIOP Institute",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "http://www.biop-institut.de/"
+    ]
+   }
+  ],
+  "BioImaging And Optics Platform (BIOP)": [
+   {
+    "id": "https://ror.org/0479zfq62",
+    "name": "Portuguese Platform of BioImaging",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Portuguese Platform of BioImaging",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Portugal",
+     "country_code": "PT"
+    },
+    "links": [
+     "https://www.ppbi.pt"
+    ]
+   },
+   {
+    "id": "https://ror.org/010h7xw27",
+    "name": "BIOP Institute",
+    "aliases": [
+     "Institute for bio-based product lines eV"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "BIOP Institute",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "http://www.biop-institut.de/"
+    ]
+   },
+   {
+    "id": "https://ror.org/05tpnw772",
+    "name": "German BioImaging – Gesellschaft für Mikroskopie und Bildanalyse",
+    "aliases": [
+     "German BioImaging"
+    ],
+    "acronyms": [
+     "GerBI",
+     "GerBI-GMB"
+    ],
+    "labels": [
+     {
+      "label": "German BioImaging – Gesellschaft für Mikroskopie und Bildanalyse",
+      "iso639": "de"
+     },
+     {
+      "label": "German BioImaging – Society for Microscopy and Image Analysis",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://gerbi-gmb.de"
+    ]
+   },
+   {
+    "id": "https://ror.org/05xy1nn52",
+    "name": "Multiscale Bioimaging",
+    "aliases": [
+     "EXC 2067: Multiscale Bioimaging: from Molecular Machines to Networks of Excitable Cells"
+    ],
+    "acronyms": [
+     "MBExC"
+    ],
+    "labels": [
+     {
+      "label": "Multiscale Bioimaging",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://mbexc.de/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01y9bpm73",
+      "name": "University of Göttingen"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01y7vt929",
+    "name": "France-BioImaging",
+    "aliases": [
+     "UAR 2057",
+     "UAR2057"
+    ],
+    "acronyms": [
+     "FBI"
+    ],
+    "labels": [
+     {
+      "label": "France-BioImaging",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "France",
+     "country_code": "FR"
+    },
+    "links": [
+     "https://france-bioimaging.org"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02feahw73",
+      "name": "Centre National de la Recherche Scientifique"
+     }
+    }
+   }
+  ],
+  "EPFL": [
+   {
+    "id": "https://ror.org/02s376052",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "aliases": [
+     "EPF Lausanne",
+     "ETH Lausanne",
+     "Eidgenössische Technische Hochschule Lausanne",
+     "Federal Institute of Technology Lausanne",
+     "PF di Losanna",
+     "Politecnico Federale di Losanna",
+     "SPF Losanna",
+     "Scola politecnica federala Losanna",
+     "Swiss Federal Institute of Technology in Lausanne"
+    ],
+    "acronyms": [
+     "EPFL"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Federal Institute of Technology in Lausanne",
+      "iso639": "en"
+     },
+     {
+      "label": "École Polytechnique Fédérale de Lausanne",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.epfl.ch/",
+     "http://en.wikipedia.org/wiki/%C3%89cole_Polytechnique_F%C3%A9d%C3%A9rale_de_Lausanne",
+     "https://epfl.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01rvn4p91",
+      "name": "Board of the Swiss Federal Institutes of Technology"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01bq85e09",
+    "name": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "MPS-EPFL-Center",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://www.mpg-epfl.mpg.de/",
+     "https://mpg-epfl.mpg.de"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/016fqsx25",
+    "name": "Formation Continue UNIL-EPFL",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Formation Continue UNIL-EPFL",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "http://www.formation-continue-unil-epfl.ch/en/"
+    ]
+   },
+   {
+    "id": "https://ror.org/04pfa1v97",
+    "name": "Swiss Centre for Applied Ecotoxicology",
+    "aliases": [
+     "Centre Ecotox",
+     "EAWAG-EPFL Swiss Centre for Applied Ecotoxicology",
+     "Ecotox Centre",
+     "Oekotoxzentrum",
+     "Schweizerisches Zentrum für Angewandte Ökotoxikologie Eawag-EPFL",
+     "Swiss Centre for Applied Ecotoxicology Eawag-EPFL"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Schweizerisches Zentrum für Angewandte Ökotoxikologie",
+      "iso639": "de"
+     },
+     {
+      "label": "Swiss Centre for Applied Ecotoxicology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.ecotoxcentre.ch",
+     "https://de.wikipedia.org/wiki/Oekotoxzentrum",
+     "https://centreecotox.ch",
+     "https://ecotoxcentre.ch",
+     "https://oekotoxzentrum.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   }
+  ],
+  "EPFL Data Science & AI Lab (dlab)": [
+   {
+    "id": "https://ror.org/041051y78",
+    "name": "NAVER Cloud (South Korea)",
+    "aliases": [
+     "NAVER Cloud AI",
+     "Naver AI Lab",
+     "Naver Business Platform",
+     "Naver Clova"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "NAVER Cloud",
+      "iso639": "en"
+     },
+     {
+      "label": "NAVER Cloud (South Korea)",
+      "iso639": "en"
+     },
+     {
+      "label": "네이버 클라우드",
+      "iso639": "ko"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "South Korea",
+     "country_code": "KR"
+    },
+    "links": [
+     "https://www.navercloudcorp.com",
+     "https://navercloudcorp.com"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/04nzrnx83",
+      "name": "Naver (South Korea)"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/03wkvpx79",
+    "name": "Shanghai Artificial Intelligence Laboratory",
+    "aliases": [
+     "Shanghai AI Lab",
+     "Shanghai AI Laboratory"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Shanghai Artificial Intelligence Laboratory",
+      "iso639": "en"
+     },
+     {
+      "label": "上海人工智能实验室",
+      "iso639": "zh"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "China",
+     "country_code": "CN"
+    },
+    "links": [
+     "https://www.shlab.org.cn",
+     "https://pjlab.org.cn"
+    ]
+   },
+   {
+    "id": "https://ror.org/02s376052",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "aliases": [
+     "EPF Lausanne",
+     "ETH Lausanne",
+     "Eidgenössische Technische Hochschule Lausanne",
+     "Federal Institute of Technology Lausanne",
+     "PF di Losanna",
+     "Politecnico Federale di Losanna",
+     "SPF Losanna",
+     "Scola politecnica federala Losanna",
+     "Swiss Federal Institute of Technology in Lausanne"
+    ],
+    "acronyms": [
+     "EPFL"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Federal Institute of Technology in Lausanne",
+      "iso639": "en"
+     },
+     {
+      "label": "École Polytechnique Fédérale de Lausanne",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.epfl.ch/",
+     "http://en.wikipedia.org/wiki/%C3%89cole_Polytechnique_F%C3%A9d%C3%A9rale_de_Lausanne",
+     "https://epfl.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01rvn4p91",
+      "name": "Board of the Swiss Federal Institutes of Technology"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/04rg8xw76",
+    "name": "Alliance for Data Science and AI",
+    "aliases": [
+     "Academic Data Science Alliance"
+    ],
+    "acronyms": [
+     "ADSA"
+    ],
+    "labels": [
+     {
+      "label": "Alliance for Data Science and AI",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://alliance4datascience.ai",
+     "https://alliance4datascience.ai"
+    ]
+   },
+   {
+    "id": "https://ror.org/034dfmd43",
+    "name": "The Data Lab",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "The Data Lab",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "United Kingdom",
+     "country_code": "GB"
+    },
+    "links": [
+     "https://www.thedatalab.com/"
+    ]
+   }
+  ],
+  "EPFL ENAC": [
+   {
+    "id": "https://ror.org/02s376052",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "aliases": [
+     "EPF Lausanne",
+     "ETH Lausanne",
+     "Eidgenössische Technische Hochschule Lausanne",
+     "Federal Institute of Technology Lausanne",
+     "PF di Losanna",
+     "Politecnico Federale di Losanna",
+     "SPF Losanna",
+     "Scola politecnica federala Losanna",
+     "Swiss Federal Institute of Technology in Lausanne"
+    ],
+    "acronyms": [
+     "EPFL"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Federal Institute of Technology in Lausanne",
+      "iso639": "en"
+     },
+     {
+      "label": "École Polytechnique Fédérale de Lausanne",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.epfl.ch/",
+     "http://en.wikipedia.org/wiki/%C3%89cole_Polytechnique_F%C3%A9d%C3%A9rale_de_Lausanne",
+     "https://epfl.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01rvn4p91",
+      "name": "Board of the Swiss Federal Institutes of Technology"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/022zdgq74",
+    "name": "École Nationale de l’Aviation Civile",
+    "aliases": [],
+    "acronyms": [
+     "ENAC"
+    ],
+    "labels": [
+     {
+      "label": "École Nationale de l’Aviation Civile",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "France",
+     "country_code": "FR"
+    },
+    "links": [
+     "http://www.enac.fr/",
+     "https://en.wikipedia.org/wiki/%C3%89cole_nationale_de_l%27aviation_civile"
+    ]
+   },
+   {
+    "id": "https://ror.org/02hvyee60",
+    "name": "Laboratoire de recherche ENAC",
+    "aliases": [],
+    "acronyms": [
+     "ENAC-LAB"
+    ],
+    "labels": [
+     {
+      "label": "Laboratoire de recherche ENAC",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "France",
+     "country_code": "FR"
+    },
+    "links": [
+     "https://www.enac.fr/fr/le-laboratoire-de-recherche-enac",
+     "https://enac.fr"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/022zdgq74",
+      "name": "École Nationale de l’Aviation Civile"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01bq85e09",
+    "name": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "MPS-EPFL-Center",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://www.mpg-epfl.mpg.de/",
+     "https://mpg-epfl.mpg.de"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/016fqsx25",
+    "name": "Formation Continue UNIL-EPFL",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Formation Continue UNIL-EPFL",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "http://www.formation-continue-unil-epfl.ch/en/"
+    ]
+   }
+  ],
+  "Imaging Plaza": [
+   {
+    "id": "https://ror.org/05bethj26",
+    "name": "Plaza College",
+    "aliases": [
+     "Plaza Business Institute"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza College",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://plazacollege.edu",
+     "https://en.wikipedia.org/wiki/Plaza_College",
+     "https://plazacollege.edu"
+    ]
+   },
+   {
+    "id": "https://ror.org/01bqvsn34",
+    "name": "Park Plaza Hospital",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Park Plaza Hospital",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "healthcare"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "http://www.parkplazahospital.com/en-US/Pages/default.aspx"
+    ]
+   },
+   {
+    "id": "https://ror.org/04esec225",
+    "name": "Plaza Community Services",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza Community Services",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.plazacs.org/"
+    ]
+   },
+   {
+    "id": "https://ror.org/0412v5t33",
+    "name": "Kanazawa Education Plaza",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Kanazawa Education Plaza",
+      "iso639": "en"
+     },
+     {
+      "label": "金沢市教育プラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "government"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www4.city.kanazawa.lg.jp/kosodate_kyoiku/kosodate_kyoikushisetsu/kyoikuplaza/index.html"
+    ]
+   },
+   {
+    "id": "https://ror.org/03ahr2h21",
+    "name": "Intelligent Plaza Hachinohe, Inc. (Japan)",
+    "aliases": [
+     "Intelligent Plaza Hachinohe"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Intelligent Plaza Hachinohe, Inc."
+     },
+     {
+      "label": "Intelligent Plaza Hachinohe, Inc. (Japan)"
+     },
+     {
+      "label": "株式会社八戸インテリジェントプラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www.hachinohe-ip.co.jp",
+     "https://hachinohe-ip.co.jp"
+    ]
+   },
+   {
+    "id": "https://ror.org/00wnbwz45",
+    "name": "Fukushima Technology Centre (Japan)",
+    "aliases": [
+     "Fukushima Prefecture High-tech Plaza",
+     "Fukushima Technology Plaza"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Fukushima Technology Centre (Japan)"
+     },
+     {
+      "label": "福島県ハイテクプラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "http://www4.pref.fukushima.jp/hightech/index-pc.html"
+    ]
+   },
+   {
+    "id": "https://ror.org/01zd81893",
+    "name": "Modulim (United States)",
+    "aliases": [
+     "Modulated Imaging"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Modulim (United States)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://modulim.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/05hsqsk33",
+    "name": "Imaging Center",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Imaging Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "healthcare"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "http://www.theimagingctr.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/01y4fs673",
+    "name": "Soft Imaging LLC (United States)",
+    "aliases": [
+     "Soft Imaging"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Soft Imaging LLC",
+      "iso639": "en"
+     },
+     {
+      "label": "Soft Imaging LLC (United States)",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.softimagingllc.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/02gxd6x74",
+    "name": "BT Imaging (Australia)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "BT Imaging"
+     },
+     {
+      "label": "BT Imaging (Australia)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Australia",
+     "country_code": "AU"
+    },
+    "links": [
+     "https://www.btimaging.com",
+     "https://btimaging.com"
+    ]
+   }
+  ],
+  "LCSB@EPFL": [
+   {
+    "id": "https://ror.org/051tr1y59",
+    "name": "Luxembourg Centre for Systems Biomedicine",
+    "aliases": [],
+    "acronyms": [
+     "LCSB"
+    ],
+    "labels": [
+     {
+      "label": "Luxembourg Centre for Systems Biomedicine",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Luxembourg",
+     "country_code": "LU"
+    },
+    "links": [
+     "https://www.uni.lu/lcsb-en/",
+     "https://lb.wikipedia.org/wiki/Luxembourg_Centre_for_Systems_Biomedicine"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/036x5ad56",
+      "name": "University of Luxembourg"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/02s376052",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "aliases": [
+     "EPF Lausanne",
+     "ETH Lausanne",
+     "Eidgenössische Technische Hochschule Lausanne",
+     "Federal Institute of Technology Lausanne",
+     "PF di Losanna",
+     "Politecnico Federale di Losanna",
+     "SPF Losanna",
+     "Scola politecnica federala Losanna",
+     "Swiss Federal Institute of Technology in Lausanne"
+    ],
+    "acronyms": [
+     "EPFL"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Federal Institute of Technology in Lausanne",
+      "iso639": "en"
+     },
+     {
+      "label": "École Polytechnique Fédérale de Lausanne",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.epfl.ch/",
+     "http://en.wikipedia.org/wiki/%C3%89cole_Polytechnique_F%C3%A9d%C3%A9rale_de_Lausanne",
+     "https://epfl.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01rvn4p91",
+      "name": "Board of the Swiss Federal Institutes of Technology"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01bq85e09",
+    "name": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "MPS-EPFL-Center",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://www.mpg-epfl.mpg.de/",
+     "https://mpg-epfl.mpg.de"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/016fqsx25",
+    "name": "Formation Continue UNIL-EPFL",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Formation Continue UNIL-EPFL",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "http://www.formation-continue-unil-epfl.ch/en/"
+    ]
+   },
+   {
+    "id": "https://ror.org/04pfa1v97",
+    "name": "Swiss Centre for Applied Ecotoxicology",
+    "aliases": [
+     "Centre Ecotox",
+     "EAWAG-EPFL Swiss Centre for Applied Ecotoxicology",
+     "Ecotox Centre",
+     "Oekotoxzentrum",
+     "Schweizerisches Zentrum für Angewandte Ökotoxikologie Eawag-EPFL",
+     "Swiss Centre for Applied Ecotoxicology Eawag-EPFL"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Schweizerisches Zentrum für Angewandte Ökotoxikologie",
+      "iso639": "de"
+     },
+     {
+      "label": "Swiss Centre for Applied Ecotoxicology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.ecotoxcentre.ch",
+     "https://de.wikipedia.org/wiki/Oekotoxzentrum",
+     "https://centreecotox.ch",
+     "https://ecotoxcentre.ch",
+     "https://oekotoxzentrum.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   }
+  ],
+  "Laboratory of Computational Science and Modeling": [
+   {
+    "id": "https://ror.org/047f8bv22",
+    "name": "Institute of Computational Modeling",
+    "aliases": [
+     "Federal State Institution of Science Institute of Computational Modelling, Siberian Branch of the Russian Academy of Sciences",
+     "Institut Vychislitelnogo Modelirovaniya SO RAN",
+     "Institute of Computational Modeling SB RAS",
+     "Institute of Computational Modeling of Siberian Branch of the Russian Academy of Sciences"
+    ],
+    "acronyms": [
+     "ICM SB RAS"
+    ],
+    "labels": [
+     {
+      "label": "Institute of Computational Modeling",
+      "iso639": "en"
+     },
+     {
+      "label": "Институт вычислительного моделирования Сибирского отделения Российской академии наук",
+      "iso639": "ru"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Russia",
+     "country_code": "RU"
+    },
+    "links": [
+     "http://icm.krasn.ru/"
+    ]
+   },
+   {
+    "id": "https://ror.org/00pcqj134",
+    "name": "Biologie Computationnelle, Quantitative et Synthétique",
+    "aliases": [
+     "Biologie Computationnelle et Quantitative",
+     "Génomique des Microorganismes",
+     "Laboratoire de Biologie Computationnelle et Quantitative",
+     "Laboratory of Computational and Quantitative Biology",
+     "UMR 7238",
+     "UMR7238"
+    ],
+    "acronyms": [
+     "CQB",
+     "CQSB",
+     "LCQB"
+    ],
+    "labels": [
+     {
+      "label": "Biologie Computationnelle, Quantitative et Synthétique",
+      "iso639": "fr"
+     },
+     {
+      "label": "Computational, Quantitative and Synthetic Biology",
+      "iso639": "en"
+     },
+     {
+      "label": "Laboratory of Computational, Quantitative and Synthetic Biology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "France",
+     "country_code": "FR"
+    },
+    "links": [
+     "https://lcqb.fr/",
+     "https://lcqb.fr"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02feahw73",
+      "name": "Centre National de la Recherche Scientifique"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/03rtxse59",
+    "name": "Guangdong Province Key Laboratory of Computational Science",
+    "aliases": [
+     "Guangdong Provincial Key Laboratory of Computational Science, SYSU"
+    ],
+    "acronyms": [
+     "GPK-LCS"
+    ],
+    "labels": [
+     {
+      "label": "Guangdong Province Key Laboratory of Computational Science",
+      "iso639": "en"
+     },
+     {
+      "label": "广东省计算科学重点实验室",
+      "iso639": "zh"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "China",
+     "country_code": "CN"
+    },
+    "links": [
+     "https://cse.sysu.edu.cn/compsci/"
+    ]
+   },
+   {
+    "id": "https://ror.org/05xc0qp17",
+    "name": "NSF NCAR Computational & Information Systems Laboratory",
+    "aliases": [
+     "Computational & Information Systems Laboratory",
+     "Computational and Information Systems Laboratory"
+    ],
+    "acronyms": [
+     "CISL"
+    ],
+    "labels": [
+     {
+      "label": "NSF NCAR Computational & Information Systems Laboratory",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www2.cisl.ucar.edu"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/04zhhyn23",
+      "name": "University Corporation for Atmospheric Research"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01bj4fd12",
+    "name": "Laboratoire de Biologie et Modélisation de la Cellule",
+    "aliases": [
+     "Inserm 1293",
+     "Laboratoire de Biologie Moléculaire de la Cellule",
+     "Laboratory of Biology and Modeling of the Cell",
+     "UMR 5239",
+     "UMR5239"
+    ],
+    "acronyms": [
+     "LBMC"
+    ],
+    "labels": [
+     {
+      "label": "Laboratoire de Biologie et Modélisation de la Cellule",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "France",
+     "country_code": "FR"
+    },
+    "links": [
+     "https://www.ens-lyon.fr/LBMC"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02feahw73",
+      "name": "Centre National de la Recherche Scientifique"
+     }
+    }
+   }
+  ],
+  "Swiss Data Science Center": [
+   {
+    "id": "https://ror.org/02hdt9m26",
+    "name": "Swiss Data Science Center",
+    "aliases": [],
+    "acronyms": [
+     "SDSC"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Data Science Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://datascience.ch/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/003bxzv61",
+    "name": "Data Science Research Center",
+    "aliases": [
+     "Data Science Research Center at the University of Haifa",
+     "University of Haifa Data Science Research Center",
+     "University of Haifa's Data Science Research Center"
+    ],
+    "acronyms": [
+     "DSRC"
+    ],
+    "labels": [
+     {
+      "label": "Data Science Research Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Israel",
+     "country_code": "IL"
+    },
+    "links": [
+     "https://dsrc.haifa.ac.il",
+     "https://dsrc.haifa.ac.il"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02f009v59",
+      "name": "University of Haifa"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/0492g1k39",
+    "name": "Community Science and Data Center",
+    "aliases": [],
+    "acronyms": [
+     "CSDC"
+    ],
+    "labels": [
+     {
+      "label": "Community Science and Data Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://noirlab.edu/public/programs/csdc/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02y5f7c97",
+      "name": "Association of Universities for Research in Astronomy"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/05jtn1j81",
+    "name": "M&D Data Science Center",
+    "aliases": [
+     "Medical and Dental Data Science Center"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "M&D Data Science Center",
+      "iso639": "en"
+     },
+     {
+      "label": "M&Dデータ科学センター",
+      "iso639": "ja"
+     },
+     {
+      "label": "東京科学大学総合研究院M&Dデータ科学センター",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://dsc.iir.isct.ac.jp/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/05dqf9946",
+      "name": "Institute of Science Tokyo"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/03njf3f81",
+    "name": "Center for Artificial Intelligence, Mathematical and Data Science, Nagoya University",
+    "aliases": [
+     "Center for Artificial Intelligence, Mathematical and Data Science",
+     "Mathematical and Data Science Center",
+     "Nagoya University Center for Artificial Intelligence, Mathematical and Data Science",
+     "数理・データ科学教育研究センター"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Center for Artificial Intelligence, Mathematical and Data Science, Nagoya University",
+      "iso639": "en"
+     },
+     {
+      "label": "名古屋大学数理・データ科学・人工知能教育研究センター",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www.mds.nagoya-u.ac.jp/",
+     "https://mds.nagoya-u.ac.jp"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/04chrp450",
+      "name": "Nagoya University"
+     }
+    }
+   }
+  ],
+  "Swiss Data Science Center - ORD": [
+   {
+    "id": "https://ror.org/02hdt9m26",
+    "name": "Swiss Data Science Center",
+    "aliases": [],
+    "acronyms": [
+     "SDSC"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Data Science Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://datascience.ch/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/011qyt180",
+    "name": "VA Office of Research and Development",
+    "aliases": [],
+    "acronyms": [
+     "ORD"
+    ],
+    "labels": [
+     {
+      "label": "VA Office of Research and Development",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "government"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.research.va.gov/",
+     "https://en.wikipedia.org/wiki/Veterans_Health_Administration_Office_of_Research_and_Development"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/05eq41471",
+      "name": "Veterans Health Administration"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/003bxzv61",
+    "name": "Data Science Research Center",
+    "aliases": [
+     "Data Science Research Center at the University of Haifa",
+     "University of Haifa Data Science Research Center",
+     "University of Haifa's Data Science Research Center"
+    ],
+    "acronyms": [
+     "DSRC"
+    ],
+    "labels": [
+     {
+      "label": "Data Science Research Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Israel",
+     "country_code": "IL"
+    },
+    "links": [
+     "https://dsrc.haifa.ac.il",
+     "https://dsrc.haifa.ac.il"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02f009v59",
+      "name": "University of Haifa"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/0492g1k39",
+    "name": "Community Science and Data Center",
+    "aliases": [],
+    "acronyms": [
+     "CSDC"
+    ],
+    "labels": [
+     {
+      "label": "Community Science and Data Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://noirlab.edu/public/programs/csdc/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02y5f7c97",
+      "name": "Association of Universities for Research in Astronomy"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/05jtn1j81",
+    "name": "M&D Data Science Center",
+    "aliases": [
+     "Medical and Dental Data Science Center"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "M&D Data Science Center",
+      "iso639": "en"
+     },
+     {
+      "label": "M&Dデータ科学センター",
+      "iso639": "ja"
+     },
+     {
+      "label": "東京科学大学総合研究院M&Dデータ科学センター",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://dsc.iir.isct.ac.jp/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/05dqf9946",
+      "name": "Institute of Science Tokyo"
+     }
+    }
+   }
+  ],
+  "biop": [
+   {
+    "id": "https://ror.org/010h7xw27",
+    "name": "BIOP Institute",
+    "aliases": [
+     "Institute for bio-based product lines eV"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "BIOP Institute",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "http://www.biop-institut.de/"
+    ]
+   }
+  ],
+  "cosmo": [
+   {
+    "id": "https://ror.org/02jcfv844",
+    "name": "Cosmo KOKI Co., Ltd. (Japan)",
+    "aliases": [
+     "Cosmo KOKI"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo KOKI Co., Ltd."
+     },
+     {
+      "label": "Cosmo KOKI Co., Ltd. (Japan)"
+     },
+     {
+      "label": "コスモ工機株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www.cosmo-koki.co.jp",
+     "https://cosmo-koki.co.jp"
+    ]
+   },
+   {
+    "id": "https://ror.org/05ashvr51",
+    "name": "Cosmo Pharmaceuticals (Italy)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Pharmaceuticals (Italy)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Italy",
+     "country_code": "IT"
+    },
+    "links": [
+     "https://www.cosmopharma.com/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01exnk557",
+      "name": "Cosmo Pharmaceuticals (Ireland)"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01exnk557",
+    "name": "Cosmo Pharmaceuticals (Ireland)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Pharmaceuticals (Ireland)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Ireland",
+     "country_code": "IE"
+    },
+    "links": [
+     "http://www.cosmopharma.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/03af7p216",
+    "name": "Cosmo Oil (Japan)",
+    "aliases": [
+     "Kosumo Sekiyu Kabushiki-gaisha"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Oil (Japan)"
+     },
+     {
+      "label": "コスモ石油株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "http://www.cosmo-oil.co.jp/eng/index.html",
+     "https://en.wikipedia.org/wiki/Cosmo_Oil_Company"
+    ]
+   },
+   {
+    "id": "https://ror.org/03t8x3a11",
+    "name": "Cosmo Energy (Japan)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Energy (Japan)"
+     },
+     {
+      "label": "コスモエネルギーホールディングス株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://ceh.cosmo-oil.co.jp/"
+    ]
+   }
+  ],
+  "epfl": [
+   {
+    "id": "https://ror.org/02s376052",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "aliases": [
+     "EPF Lausanne",
+     "ETH Lausanne",
+     "Eidgenössische Technische Hochschule Lausanne",
+     "Federal Institute of Technology Lausanne",
+     "PF di Losanna",
+     "Politecnico Federale di Losanna",
+     "SPF Losanna",
+     "Scola politecnica federala Losanna",
+     "Swiss Federal Institute of Technology in Lausanne"
+    ],
+    "acronyms": [
+     "EPFL"
+    ],
+    "labels": [
+     {
+      "label": "Swiss Federal Institute of Technology in Lausanne",
+      "iso639": "en"
+     },
+     {
+      "label": "École Polytechnique Fédérale de Lausanne",
+      "iso639": "fr"
+     }
+    ],
+    "types": [
+     "education",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.epfl.ch/",
+     "http://en.wikipedia.org/wiki/%C3%89cole_Polytechnique_F%C3%A9d%C3%A9rale_de_Lausanne",
+     "https://epfl.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01rvn4p91",
+      "name": "Board of the Swiss Federal Institutes of Technology"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01bq85e09",
+    "name": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "MPS-EPFL-Center",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     },
+     {
+      "label": "Max Planck-EPFL Center for Molecular Nanoscience and Technology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility",
+     "funder"
+    ],
+    "country": {
+     "country_name": "Germany",
+     "country_code": "DE"
+    },
+    "links": [
+     "https://www.mpg-epfl.mpg.de/",
+     "https://mpg-epfl.mpg.de"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/016fqsx25",
+    "name": "Formation Continue UNIL-EPFL",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Formation Continue UNIL-EPFL",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "http://www.formation-continue-unil-epfl.ch/en/"
+    ]
+   },
+   {
+    "id": "https://ror.org/04pfa1v97",
+    "name": "Swiss Centre for Applied Ecotoxicology",
+    "aliases": [
+     "Centre Ecotox",
+     "EAWAG-EPFL Swiss Centre for Applied Ecotoxicology",
+     "Ecotox Centre",
+     "Oekotoxzentrum",
+     "Schweizerisches Zentrum für Angewandte Ökotoxikologie Eawag-EPFL",
+     "Swiss Centre for Applied Ecotoxicology Eawag-EPFL"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Schweizerisches Zentrum für Angewandte Ökotoxikologie",
+      "iso639": "de"
+     },
+     {
+      "label": "Swiss Centre for Applied Ecotoxicology",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Switzerland",
+     "country_code": "CH"
+    },
+    "links": [
+     "https://www.ecotoxcentre.ch",
+     "https://de.wikipedia.org/wiki/Oekotoxzentrum",
+     "https://centreecotox.ch",
+     "https://ecotoxcentre.ch",
+     "https://oekotoxzentrum.ch"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/02s376052",
+      "name": "École Polytechnique Fédérale de Lausanne"
+     }
+    }
+   }
+  ],
+  "imaging": [
+   {
+    "id": "https://ror.org/03t7css69",
+    "name": "UBC MRI Research Centre",
+    "aliases": [
+     "Imaging Centre",
+     "MRI Research Centre"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "UBC MRI Research Centre",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "facility"
+    ],
+    "country": {
+     "country_name": "Canada",
+     "country_code": "CA"
+    },
+    "links": [
+     "https://mriresearch.med.ubc.ca/",
+     "https://mriresearch.med.ubc.ca"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/03rmrcq20",
+      "name": "University of British Columbia"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01zd81893",
+    "name": "Modulim (United States)",
+    "aliases": [
+     "Modulated Imaging"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Modulim (United States)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://modulim.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/05hsqsk33",
+    "name": "Imaging Center",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Imaging Center",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "healthcare"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "http://www.theimagingctr.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/01y4fs673",
+    "name": "Soft Imaging LLC (United States)",
+    "aliases": [
+     "Soft Imaging"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Soft Imaging LLC",
+      "iso639": "en"
+     },
+     {
+      "label": "Soft Imaging LLC (United States)",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.softimagingllc.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/02gxd6x74",
+    "name": "BT Imaging (Australia)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "BT Imaging"
+     },
+     {
+      "label": "BT Imaging (Australia)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Australia",
+     "country_code": "AU"
+    },
+    "links": [
+     "https://www.btimaging.com",
+     "https://btimaging.com"
+    ]
+   }
+  ],
+  "imaging-plaza": [
+   {
+    "id": "https://ror.org/05bethj26",
+    "name": "Plaza College",
+    "aliases": [
+     "Plaza Business Institute"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza College",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://plazacollege.edu",
+     "https://en.wikipedia.org/wiki/Plaza_College",
+     "https://plazacollege.edu"
+    ]
+   },
+   {
+    "id": "https://ror.org/01bqvsn34",
+    "name": "Park Plaza Hospital",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Park Plaza Hospital",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "healthcare"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "http://www.parkplazahospital.com/en-US/Pages/default.aspx"
+    ]
+   },
+   {
+    "id": "https://ror.org/04esec225",
+    "name": "Plaza Community Services",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza Community Services",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.plazacs.org/"
+    ]
+   },
+   {
+    "id": "https://ror.org/0412v5t33",
+    "name": "Kanazawa Education Plaza",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Kanazawa Education Plaza",
+      "iso639": "en"
+     },
+     {
+      "label": "金沢市教育プラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "government"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www4.city.kanazawa.lg.jp/kosodate_kyoiku/kosodate_kyoikushisetsu/kyoikuplaza/index.html"
+    ]
+   },
+   {
+    "id": "https://ror.org/03ahr2h21",
+    "name": "Intelligent Plaza Hachinohe, Inc. (Japan)",
+    "aliases": [
+     "Intelligent Plaza Hachinohe"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Intelligent Plaza Hachinohe, Inc."
+     },
+     {
+      "label": "Intelligent Plaza Hachinohe, Inc. (Japan)"
+     },
+     {
+      "label": "株式会社八戸インテリジェントプラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www.hachinohe-ip.co.jp",
+     "https://hachinohe-ip.co.jp"
+    ]
+   }
+  ],
+  "lab-cosmo": [
+   {
+    "id": "https://ror.org/02jcfv844",
+    "name": "Cosmo KOKI Co., Ltd. (Japan)",
+    "aliases": [
+     "Cosmo KOKI"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo KOKI Co., Ltd."
+     },
+     {
+      "label": "Cosmo KOKI Co., Ltd. (Japan)"
+     },
+     {
+      "label": "コスモ工機株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www.cosmo-koki.co.jp",
+     "https://cosmo-koki.co.jp"
+    ]
+   },
+   {
+    "id": "https://ror.org/05ashvr51",
+    "name": "Cosmo Pharmaceuticals (Italy)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Pharmaceuticals (Italy)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Italy",
+     "country_code": "IT"
+    },
+    "links": [
+     "https://www.cosmopharma.com/"
+    ],
+    "relationships": {
+     "parent": {
+      "id": "https://ror.org/01exnk557",
+      "name": "Cosmo Pharmaceuticals (Ireland)"
+     }
+    }
+   },
+   {
+    "id": "https://ror.org/01exnk557",
+    "name": "Cosmo Pharmaceuticals (Ireland)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Pharmaceuticals (Ireland)"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Ireland",
+     "country_code": "IE"
+    },
+    "links": [
+     "http://www.cosmopharma.com/"
+    ]
+   },
+   {
+    "id": "https://ror.org/03af7p216",
+    "name": "Cosmo Oil (Japan)",
+    "aliases": [
+     "Kosumo Sekiyu Kabushiki-gaisha"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Oil (Japan)"
+     },
+     {
+      "label": "コスモ石油株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "http://www.cosmo-oil.co.jp/eng/index.html",
+     "https://en.wikipedia.org/wiki/Cosmo_Oil_Company"
+    ]
+   },
+   {
+    "id": "https://ror.org/03t8x3a11",
+    "name": "Cosmo Energy (Japan)",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Cosmo Energy (Japan)"
+     },
+     {
+      "label": "コスモエネルギーホールディングス株式会社",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://ceh.cosmo-oil.co.jp/"
+    ]
+   }
+  ],
+  "plaza": [
+   {
+    "id": "https://ror.org/05bethj26",
+    "name": "Plaza College",
+    "aliases": [
+     "Plaza Business Institute"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza College",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "education"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://plazacollege.edu",
+     "https://en.wikipedia.org/wiki/Plaza_College",
+     "https://plazacollege.edu"
+    ]
+   },
+   {
+    "id": "https://ror.org/00wnbwz45",
+    "name": "Fukushima Technology Centre (Japan)",
+    "aliases": [
+     "Fukushima Prefecture High-tech Plaza",
+     "Fukushima Technology Plaza"
+    ],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Fukushima Technology Centre (Japan)"
+     },
+     {
+      "label": "福島県ハイテクプラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "company"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "http://www4.pref.fukushima.jp/hightech/index-pc.html"
+    ]
+   },
+   {
+    "id": "https://ror.org/04esec225",
+    "name": "Plaza Community Services",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Plaza Community Services",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "nonprofit"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "https://www.plazacs.org/"
+    ]
+   },
+   {
+    "id": "https://ror.org/01bqvsn34",
+    "name": "Park Plaza Hospital",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Park Plaza Hospital",
+      "iso639": "en"
+     }
+    ],
+    "types": [
+     "healthcare"
+    ],
+    "country": {
+     "country_name": "United States",
+     "country_code": "US"
+    },
+    "links": [
+     "http://www.parkplazahospital.com/en-US/Pages/default.aspx"
+    ]
+   },
+   {
+    "id": "https://ror.org/0412v5t33",
+    "name": "Kanazawa Education Plaza",
+    "aliases": [],
+    "acronyms": [],
+    "labels": [
+     {
+      "label": "Kanazawa Education Plaza",
+      "iso639": "en"
+     },
+     {
+      "label": "金沢市教育プラザ",
+      "iso639": "ja"
+     }
+    ],
+    "types": [
+     "government"
+    ],
+    "country": {
+     "country_name": "Japan",
+     "country_code": "JP"
+    },
+    "links": [
+     "https://www4.city.kanazawa.lg.jp/kosodate_kyoiku/kosodate_kyoikushisetsu/kyoikuplaza/index.html"
+    ]
+   }
+  ]
+ }
+}

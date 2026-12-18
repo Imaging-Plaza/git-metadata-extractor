@@ -494,3 +494,16 @@ def test_api_env_flag_treats_other_values_as_on(value, monkeypatch):
 
     monkeypatch.setenv("V2_RESOLVE_BIO_TO_ROR", value)
     assert v2_api._resolve_bio_to_ror_enabled() is True
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://scholar.google.com/citations?user=abc", None),
+        ("sites.google.com/view/someone", None),
+        ("https://www.google.com", "Google"),
+        ("https://ai.google.com/people", "Google"),
+    ],
+)
+def test_public_google_services_are_not_an_employer(url, expected):
+    assert _blog_to_query(url) == expected

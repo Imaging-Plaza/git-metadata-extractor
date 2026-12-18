@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -13,7 +14,7 @@ _GENERIC = frozenset(
     biosciences genomics genome genomic cloud platform tech technology technologies systems
     system solutions computational national international corporation corp company
     foundation association network project team engineering medical medicine health
-    information intelligence machine learning open source global services consulting
+    information intelligence ai machine learning open source global services consulting
     consultants digital software therapeutics pharma pharmaceuticals biology biological
     dynamics analytics consortium initiative department dept division school faculty unit
     office holdings plaza of the and for de la el du des inc ltd gmbh llc co in at an on
@@ -30,6 +31,22 @@ _SHARED_HOSTS = frozenset(
 
 _MIN_TOKEN_LENGTH = 3
 _MIN_COMPACT_LENGTH = 4
+# A two-letter part of a query is a qualifier too: "GE" in "SDSC-GE", "IT" in
+# "ENAC-IT". A record matched through its acronym must account for it.
+_MIN_QUALIFIER_LENGTH = 2
+
+# Words that carry no identity when a whole name is compared with a record:
+# connectives, the word for "university" or "school" in other languages, and
+# legal forms.
+_FILLER = frozenset(
+    """
+    und der die das von les del della van den het och dos das degli
+    et di da do zu am im le en
+    universite universitat universita universidad universidade ecole hochschule
+    laboratoire zentrum istituto instituto
+    ag sa se bv nv ab oy plc srl sarl llp spa
+    """.split(),  # noqa: SIM905 - keep the vocabulary readable
+)
 
 
 def _tokens(value: str) -> set[str]:
@@ -108,3 +125,85 @@ def organization_website_matches(homepage: Any, record: dict[str, Any]) -> bool 
     if not host or not candidates:
         return None
     return any(host == other or host.endswith(f".{other}") for other in candidates)
+
+
+def _plain(value: str) -> str:
+    """Drop accents so that "Ecole" and "École" compare equal."""
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", value) if not unicodedata.combining(char)
+    )
+
+
+def _record_names(record: dict[str, Any]) -> list[str]:
+    """The record's name, aliases and labels as plain strings."""
+    names: list[str] = []
+    for item in [record.get("name"), *(record.get("aliases") or []), *(record.get("labels") or [])]:
+        value = (item.get("label") or item.get("value")) if isinstance(item, dict) else item
+        if isinstance(value, str):
+            names.append(value)
+    return names
+
+
+def _record_acronyms(record: dict[str, Any]) -> set[str]:
+    return {
+        _plain(acronym).casefold()
+        for acronym in record.get("acronyms") or []
+        if isinstance(acronym, str) and acronym.strip()
+    }
+
+
+def organization_unexplained_words(record: dict[str, Any], query: str) -> set[str]:
+    """Distinctive words of ``query`` that none of the record's names contain.
+
+    A record is the organisation a text names only when it accounts for the
+    whole text: "Concordia University" is not "Concordia International
+    University Estonia", and "BIOP Institute" is not "EPFL - SV - PTECH -
+    BIOP", and "SDSC-GE" is not every organisation called SDSC. Words in
+    parentheses qualify a name and are ignored.
+    """
+    words = {
+        word for word in _tokens(_plain(query)) if len(word) >= _MIN_QUALIFIER_LENGTH
+    } - _GENERIC - _FILLER
+    known = _record_acronyms(record)
+    for name in _record_names(record):
+        known |= _tokens(_plain(name))
+    return words - known
+
+
+def _base_name(value: Any) -> str:
+    """The name, compacted, without the qualifier ROR adds to tell namesakes apart."""
+    if not isinstance(value, str):
+        return ""
+    return _compact(_plain(re.sub(r"\([^)]*\)", "", value)))
+
+
+def _name_words(value: str) -> set[str]:
+    return {
+        word for word in _tokens(_plain(value))
+        if len(word) >= _MIN_TOKEN_LENGTH and word not in _FILLER
+    }
+
+
+def organization_name_distance(record: dict[str, Any], query: str) -> int:
+    """How far the query is from the record's closest name.
+
+    0 when the query is one of its names or its acronym (ignoring accents,
+    case and a qualifier in parentheses); otherwise 1 plus the number of words
+    that differ between the query and the closest name, either way, with the
+    record's acronyms accounting for words of the query. "University of
+    Washington" is a name of the University of Washington and only close to
+    "Washington University". Of the records a query fits, the one at the
+    lowest distance is the organisation it names; a tie between different
+    records means the query does not settle which one. When the record's
+    acronym is all the query has, every holder of that acronym is equally
+    close: a short name is no evidence."""
+    names = _record_names(record)
+    acronyms = _record_acronyms(record)
+    wanted = _base_name(query)
+    if wanted and (wanted in acronyms or any(_base_name(name) == wanted for name in names)):
+        return 0
+    query_words = _name_words(query) - acronyms
+    if not query_words:
+        return 1
+    differences = [len(query_words ^ _name_words(name)) for name in names]
+    return 1 + min(differences, default=len(query_words))

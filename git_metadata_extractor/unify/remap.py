@@ -71,7 +71,7 @@ def _remap_value(value: Any, mapping: Mapping[str, str]) -> Any:
 
 
 def _remap_composite_id(iri: str, mapping: Mapping[str, str]) -> str:
-    """Rebuild a `{a}__{b}` id from its remapped endpoints.
+    """Rebuild a `{a}__{b}` (or `{a}__{b}__{qualifier}`) id from its remapped endpoints.
 
     Split on `__` only. A single `_` is accepted when *parsing* legacy graphs
     per the id conventions, but splitting on it here would shred any IRI
@@ -81,10 +81,16 @@ def _remap_composite_id(iri: str, mapping: Mapping[str, str]) -> str:
     if COMPOSITE_SEPARATOR not in iri:
         return iri
     left, _, right = iri.partition(COMPOSITE_SEPARATOR)
+    qualifier = ""
+    if right not in mapping and COMPOSITE_SEPARATOR in right:
+        # A membership's `{person}__{org}__{qualifier}`: the qualifier (start
+        # date, end date or role) tells it from the person's others in the org.
+        right, separator, rest = right.partition(COMPOSITE_SEPARATOR)
+        qualifier = f"{separator}{rest}"
     new_left, new_right = mapping.get(left, left), mapping.get(right, right)
     if (new_left, new_right) == (left, right):
         return iri
-    return f"{new_left}{COMPOSITE_SEPARATOR}{new_right}"
+    return f"{new_left}{COMPOSITE_SEPARATOR}{new_right}{qualifier}"
 
 
 def remap_entities(
