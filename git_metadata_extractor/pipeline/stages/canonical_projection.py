@@ -163,8 +163,14 @@ def profile_iri(
     parts = ["urn:pulse", kind, slug]
     if instance:
         parts.append(instance)
-    parts.append(handle)
+    # GitHub logins are case-insensitive: one account, one profile IRI. The
+    # spelling stays on `platformUsername` / `organizationHandle`.
+    parts.append(handle.lower() if slug in _CASE_INSENSITIVE_PLATFORMS else handle)
     return ":".join(parts)
+
+
+#: Platforms whose account handles are case-insensitive.
+_CASE_INSENSITIVE_PLATFORMS = frozenset({"github"})
 
 
 def _platform_for(value: Any) -> tuple[str | None, str | None, str | None]:

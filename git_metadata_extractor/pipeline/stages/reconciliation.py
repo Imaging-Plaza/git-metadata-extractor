@@ -13,6 +13,7 @@ from git_metadata_extractor.canonicalization import (
     resolve_person_id,
     resolve_repository_id,
 )
+from git_metadata_extractor.canonicalization.github import github_account_iri
 from git_metadata_extractor.canonicalization.string_utils import normalize_string, strip_accents
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput, ReconciledEntities
 from git_metadata_extractor.pipeline.stages.privacy import anonymize_email
@@ -982,7 +983,7 @@ def _preferred_organization_id(
 
 
 def _github_org_account_id(handle: str) -> str:
-    return f"{GITHUB_ORG_BASE_URI}{handle}"
+    return github_account_iri(handle) or f"{GITHUB_ORG_BASE_URI}{handle.lower()}"
 
 
 def _prefer_github_unit_for_handle_token(

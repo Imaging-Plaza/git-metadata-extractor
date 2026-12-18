@@ -15,6 +15,15 @@ trailing slash, leading `@`, whitespace) and returns the canonical
 URL form (or ``None`` on malformed input). Idempotent on canonical
 input.
 
+Identity versus spelling. GitHub logins are case-insensitive: `BIOP` and
+`biop` are one account, and the extractor meets both spellings (a repository
+URL, a `company` field, a bio mention). The URL helpers above keep the
+spelling they are given, because they also build *values* (the handle a
+profile shows). An entity's *IRI* comes from `github_account_iri`, which
+lowercases the handle, so one account is one node in every repository's
+output. Repository IRIs keep GitHub's spelling: the crawler, Neo4j and
+GrimoireLab key repositories by that URL.
+
 GitHub handle validation rule (per github.com docs): up to 39 chars,
 alphanumeric and hyphens, no leading/trailing hyphen, no consecutive
 hyphens. We enforce this via regex in the bare-handle path; URL-form
@@ -82,6 +91,34 @@ def github_org_iri(value: str | None) -> str | None:
     return github_user_iri(value)
 
 
+def github_account_iri(value: str | None) -> str | None:
+    """The identity IRI of a GitHub account (user or organization).
+
+    The canonical URL with the handle lowercased; see the module docstring.
+    Use it wherever an entity id is minted from a handle. Returns None on
+    malformed input, like `github_user_iri`."""
+    canonical = github_user_iri(value)
+    return canonical.lower() if canonical else None
+
+
+#: A GitHub account IRI standing alone or as one endpoint of a composite id
+#: (`{person}__{org}`). A handle never contains `_`, so `__` ends it; a `/`
+#: after the handle makes it a repository IRI, which keeps its spelling.
+_ACCOUNT_IRI_IN_ID_RE = re.compile(
+    r"(?:^|(?<=__))https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?=$|__)",
+)
+
+
+def canonical_account_reference(value: str) -> str:
+    """`value` with every GitHub account IRI in it made canonical (lowercase).
+
+    Accepts a plain id or a composite one; anything else comes back unchanged.
+    """
+    if "github.com/" not in value:
+        return value
+    return _ACCOUNT_IRI_IN_ID_RE.sub(lambda match: _BASE + match[1].lower(), value)
+
+
 def github_repo_iri(value: str | None) -> str | None:
     """Canonical GitHub repository URL. Accepts bare `owner/repo`,
     `@owner/repo`, or already-canonical URL. Returns None on
@@ -104,6 +141,31 @@ def github_repo_iri(value: str | None) -> str | None:
     if not _REPO_NAME_RE.fullmatch(repo):
         return None
     return f"{_BASE}{owner}/{repo}"
+
+
+#: An `@handle` mention in free text: the `@` starts a word (not the middle of
+#: an e-mail address or of a URL such as `cdn.jsdelivr.net/npm/simple-icons@3.1.0`)
+#: and the handle ends the word (not followed by `.3`, `.com`, `/path` or `@`).
+AT_HANDLE_MENTION_RE = re.compile(
+    r"(?<![\w.+@/%:=-])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?![\w-]|[./@]\w)",
+)
+
+
+def find_at_handles(text: str | None) -> list[str]:
+    """The `@handle`s mentioned in free text, first-seen order, as written.
+
+    Duplicates (case-insensitive) are dropped. Only standalone mentions
+    count; see `AT_HANDLE_MENTION_RE`."""
+    if not isinstance(text, str) or "@" not in text:
+        return []
+    handles: list[str] = []
+    seen: set[str] = set()
+    for match in AT_HANDLE_MENTION_RE.finditer(text):
+        handle = match.group(1)
+        if handle.casefold() not in seen:
+            seen.add(handle.casefold())
+            handles.append(handle)
+    return handles
 
 
 # Separators between the handles of a handle-list company string:
@@ -165,6 +227,10 @@ def parse_github_repo_iri(iri: str | None) -> tuple[str, str] | None:
 
 
 __all__ = [
+    "AT_HANDLE_MENTION_RE",
+    "canonical_account_reference",
+    "find_at_handles",
+    "github_account_iri",
     "github_org_iri",
     "github_repo_iri",
     "github_user_iri",

@@ -73,6 +73,7 @@ from git_metadata_extractor.agents.rule_based._repo_signals import (
 from git_metadata_extractor.api_models.enums import OrganizationTypeV2
 from git_metadata_extractor.canonicalization.doi import doi_iri, parse_doi
 from git_metadata_extractor.canonicalization.github import (
+    github_account_iri,
     github_org_iri,
     github_user_iri,
 )
@@ -951,7 +952,7 @@ def _materialize_person(
         person_id = orcid
         id_source = "pulse:orcid"
     else:
-        person_id = f"https://github.com/{github_handle}"
+        person_id = github_account_iri(github_handle) or f"https://github.com/{github_handle.lower()}"
         id_source = "pulse:githubUsername"
     if person_id in existing_ids:
         return None, (
@@ -1399,7 +1400,7 @@ def _materialize_lab_org(
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "
             "(no github handle)"
         )
-    org_id = handle
+    org_id = github_account_iri(handle) or handle
     if org_id in existing_org_ids:
         return None, (
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "

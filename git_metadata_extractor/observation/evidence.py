@@ -94,12 +94,20 @@ def _safe_url(value: str) -> str:
     except ValueError:
         return "[invalid-url]"
     host = parsed.netloc.rsplit("@", 1)[-1]
-    query = [
-        (k, "[redacted]" if _SENSITIVE.search(k) else _EMAIL.sub("[redacted-email]", v))
-        for k, v in parse_qsl(parsed.query)
-    ]
-    path = quote(_EMAIL.sub("[redacted-email]", unquote(parsed.path)), safe="/:@-._~")
-    return urlunsplit((parsed.scheme, host, path, urlencode(query), ""))
+    # Rewrite only what needs redacting: re-encoding the rest turned the
+    # quotes and brackets around a URL in a reason into `%27` and `%29`.
+    query = parsed.query
+    pairs = parse_qsl(query, keep_blank_values=True)
+    if any(_SENSITIVE.search(k) or _EMAIL.search(v) for k, v in pairs):
+        query = urlencode([
+            (k, "[redacted]" if _SENSITIVE.search(k) else _EMAIL.sub("[redacted-email]", v))
+            for k, v in pairs
+        ])
+    path = parsed.path
+    if _EMAIL.search(unquote(path)):
+        path = quote(_EMAIL.sub("[redacted-email]", unquote(path)), safe="/:@-._~")
+    fragment = "" if _SENSITIVE.search(parsed.fragment) else parsed.fragment
+    return urlunsplit((parsed.scheme, host, path, query, fragment))
 
 
 def _safe(value: Any, key: str = "") -> Any:
@@ -359,6 +367,10 @@ def _id_forms(text: str) -> list[str]:
     match = _DATE_TIME.match(text)
     if match:
         found.append(match[1])
+    # GitHub logins are case-insensitive and account IRIs are lowercased
+    # (`canonicalization.github`): both spellings name one entity.
+    if lowered.startswith(("https://github.com/", "http://github.com/")) and lowered != text:
+        found.append(lowered)
     return found
 
 
@@ -1355,14 +1367,37 @@ class EvidenceTrace:
             ):
                 derived = {q["@id"] for q in node.get("prov:wasDerivedFrom", ())}
                 own = [q["@id"] for q in node.get("gme:matchingQuery", ())]
-                extra = [
-                    q
-                    for q in lookups.get(target, ())
-                    if q not in derived and q not in own
-                ]
+                seen = {self._query_signature(q) for q in [*derived, *own]}
+                extra = self._distinct_queries(
+                    (q for q in lookups.get(target, ()) if q not in derived and q not in own),
+                    seen,
+                )
                 if extra:
                     node["gme:matchingQuery"] = [{"@id": q} for q in [*own, *extra]]
         return nodes
+
+    def _query_signature(self, identifier: str) -> tuple[Any, ...]:
+        """What a lookup asked and got: one call repeated (a cache hit, a
+        retry) has one signature, and a statement cites it once."""
+        query = self.queries.get(identifier)
+        if query is None:
+            return (identifier,)
+        return (
+            query.get("service"),
+            _json(query.get("arguments")),
+            query.get("result_digest") or query.get("status"),
+        )
+
+    def _distinct_queries(self, identifiers: Any, seen: set[tuple[Any, ...]]) -> list[str]:
+        """`identifiers` minus repeats of a lookup already in `seen` (updated)."""
+        distinct = []
+        for identifier in identifiers:
+            signature = self._query_signature(identifier)
+            if signature in seen:
+                continue
+            seen.add(signature)
+            distinct.append(identifier)
+        return distinct
 
     def _statement(self, subject: str, predicate: str, item: Any) -> dict[str, Any]:
         key = (subject, predicate, _digest(_normal(item)))
@@ -1384,7 +1419,10 @@ class EvidenceTrace:
         node["prov:wasGeneratedBy"] = {"@id": claim["activity"]}
         if claim.get("query"):
             node["prov:wasDerivedFrom"] = [{"@id": claim["query"]}]
-        candidates = [q for q in claim.get("matches", []) if q != claim.get("query")]
+        seen = {self._query_signature(claim["query"])} if claim.get("query") else set()
+        candidates = self._distinct_queries(
+            (q for q in claim.get("matches", []) if q != claim.get("query")), seen,
+        )
         if candidates:
             node["gme:matchingQuery"] = [{"@id": q} for q in candidates]
         steps = [

@@ -32,6 +32,8 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from git_metadata_extractor.canonicalization.github import (
+    canonical_account_reference,
+    github_account_iri,
     github_org_iri,
     parse_github_org_iri,
 )
@@ -513,9 +515,11 @@ def infer_owners(
         if not isinstance(value, str) or not value:
             continue
         if value.startswith(("http://", "https://", "urn:")):
-            entity[OWNED_BY_KEY] = {"@id": value}
+            entity[OWNED_BY_KEY] = {"@id": canonical_account_reference(value)}
         else:
-            entity[OWNED_BY_KEY] = {"@id": f"https://github.com/{value}"}
+            entity[OWNED_BY_KEY] = {
+                "@id": github_account_iri(value) or f"https://github.com/{value.lower()}",
+            }
 
     return (
         AssembledOutput(

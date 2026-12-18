@@ -190,32 +190,34 @@ REPOSITORIES = {
 }
 
 # expected owner id, owner name, owner's parent
+# Owner ids are GitHub account IRIs: lowercase whatever the login's spelling
+# (logins are case-insensitive; `canonicalization.github.github_account_iri`).
 EXPECTED = {
     "epfl-dlab/GCD": (
         "https://github.com/epfl-dlab",
         "EPFL Data Science & AI Lab (dlab)",
         EPFL,
     ),
-    "EPFL-LCSB/redgem": ("https://github.com/EPFL-LCSB", "LCSB@EPFL", EPFL),
+    "EPFL-LCSB/redgem": ("https://github.com/epfl-lcsb", "LCSB@EPFL", EPFL),
     "SwissDataScienceCenter/renku-gateway": (SDSC, "Swiss Data Science Center", None),
     "lab-cosmo/upet": (
         "https://github.com/lab-cosmo",
         "Laboratory of Computational Science and Modeling",
         EPFL,
     ),
-    "EPFL-ENAC/CCFatiguePlatform": ("https://github.com/EPFL-ENAC", "EPFL ENAC", EPFL),
+    "EPFL-ENAC/CCFatiguePlatform": ("https://github.com/epfl-enac", "EPFL ENAC", EPFL),
     "sdsc-ordes/gimie": (
         "https://github.com/sdsc-ordes",
         "Swiss Data Science Center - ORD",
         SDSC,
     ),
     "BIOP/abba_python": (
-        "https://github.com/BIOP",
+        "https://github.com/biop",
         "BioImaging And Optics Platform (BIOP)",
         EPFL,
     ),
     "Imaging-Plaza/ai-agent": (
-        "https://github.com/Imaging-Plaza",
+        "https://github.com/imaging-plaza",
         "Imaging Plaza",
         None,
     ),

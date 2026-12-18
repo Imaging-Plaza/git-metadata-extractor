@@ -57,6 +57,7 @@ import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
+from git_metadata_extractor.canonicalization.github import AT_HANDLE_MENTION_RE
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
     RorSearchCache,
@@ -183,8 +184,9 @@ _BIO_CANDIDATE_RES: tuple[re.Pattern[str], ...] = (
         r"\bat\s+(@?[A-Z][\w&\-]*(?:\s+[A-Z][\w&\-]*){0,4})",
         re.UNICODE,
     ),
-    # "@<handle>" — GitHub org / Twitter style references
-    re.compile(r"(?<!\w)@([A-Za-z][\w\-]+)", re.UNICODE),
+    # "@<handle>" — GitHub org / Twitter style references; standalone only
+    # (not an e-mail address, not `pkg@1.2.3` in a URL)
+    AT_HANDLE_MENTION_RE,
     # "<comma> <Cap phrase>" after a role
     re.compile(
         r",\s+(@?[A-Z][\w&\-]*(?:\s+[A-Z][\w&\-]*){0,4})\s*(?:[.,;]|$)",

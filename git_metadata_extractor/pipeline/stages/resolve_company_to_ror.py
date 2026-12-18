@@ -86,7 +86,11 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field
 
 from git_metadata_extractor.agents.models import generate_uuid
-from git_metadata_extractor.canonicalization.github import github_org_iri
+from git_metadata_extractor.canonicalization.github import (
+    find_at_handles,
+    github_account_iri,
+    github_org_iri,
+)
 from git_metadata_extractor.canonicalization.organization_evidence import (
     organization_name_matches,
 )
@@ -182,10 +186,6 @@ def _read_company(person: dict[str, Any]) -> Any:
 # through the web-domain cascade. We mine both fields for @handles and check
 # each against GitHub.
 BIO_KEYS: tuple[str, ...] = ("_bio", "_orcid_biography", "_profile_readme")
-# GitHub handle grammar: alphanumeric + single hyphens, 1-39 chars.
-_AT_HANDLE_RE = re.compile(r"@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)")
-
-
 def _extract_at_handles(person: dict[str, Any]) -> list[str]:
     """Collect distinct `@handle` mentions from the person's company + bio
     free-text fields, preserving first-seen order (lowercased)."""
@@ -202,8 +202,10 @@ def _extract_at_handles(person: dict[str, Any]) -> list[str]:
     seen: set[str] = set()
     handles: list[str] = []
     for text in texts:
-        for match in _AT_HANDLE_RE.finditer(text):
-            handle = match.group(1).lower()
+        # Standalone mentions only: `simple-icons@3.1.0` in a README image
+        # URL once made the GitHub organization "3" an employer.
+        for found in find_at_handles(text):
+            handle = found.lower()
             if handle not in seen:
                 seen.add(handle)
                 handles.append(handle)
@@ -230,7 +232,10 @@ def _github_org_iri_and_name(
     # says `account_type`. Reading only `type` silently skipped every handle.
     account_type = (data.get("type") or data.get("account_type")) if isinstance(data, dict) else None
     if isinstance(account_type, str) and account_type.lower() == "organization":
-        iri = github_org_iri(handle) or f"https://github.com/{handle}"
+        # The handle value keeps the spelling GitHub reports (`login`); the
+        # mention it was read from is lowercased for the lookup.
+        login = data.get("login") if isinstance(data.get("login"), str) else handle
+        iri = github_org_iri(login) or github_org_iri(handle) or f"https://github.com/{handle}"
         name = data.get("name") or data.get("login") or handle
         result = (iri, str(name))
     cache[handle] = result
@@ -241,7 +246,7 @@ def _build_github_org_stub(handle_iri: str, name: str, source: str) -> dict[str,
     """A github-org `org:Organization` stub (idSource = github handle). The
     web-domain cascade in `ownership_check` later anchors it to a ROR id."""
     return {
-        "id": handle_iri,
+        "id": github_account_iri(handle_iri) or handle_iri,
         "type": "org:Organization",
         "shacl": "pulse:OrganizationShape",
         "identifiers": {
@@ -799,7 +804,7 @@ async def run_resolve_company_to_ror_stage(
                 composite = f"{person_id}__{org_id}"
                 if composite not in existing_membership_keys:
                     in_company = handle in {
-                        h.lower() for h in _AT_HANDLE_RE.findall(person_company_text(person) or "")
+                        h.lower() for h in find_at_handles(person_company_text(person))
                     }
                     reconciled.entities.setdefault("memberships", []).append(
                         _build_membership(

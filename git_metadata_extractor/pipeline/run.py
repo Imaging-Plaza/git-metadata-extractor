@@ -53,6 +53,10 @@ from git_metadata_extractor.pipeline.stages import (
     validate_author_classes,
     validate_ownership,
 )
+from git_metadata_extractor.pipeline.stages.identity_rules import (
+    canonicalize_github_accounts,
+    name_ror_organizations,
+)
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
 from git_metadata_extractor.pipeline.stages.software_project_memberships import (
     drop_reconciled_software_project_memberships,
@@ -1450,6 +1454,24 @@ def _article_source_org(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+async def _ror_record_names(state: PipelineState) -> None:
+    # A ROR organization is named by its ROR record, the same in every
+    # repository, not by whichever search hit a resolver met it through.
+    state.assembled, produced = await name_ror_organizations(
+        state.assembled, providers=state.providers,
+    )
+    _log("ror_record_names", "renamed=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
+def _github_account_identity(state: PipelineState) -> None:
+    # GitHub account IRIs are lowercase whatever a stage or model spelled;
+    # entities that come to share an id are merged.
+    state.assembled, produced = canonicalize_github_accounts(state.assembled)
+    _log("github_account_identity", "changes=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
 #: The assembled-output segment, in the order the route ran it.
 ASSEMBLED_CHAIN: list[Stage] = [
     Stage(name="validate_articles", run=_validate_articles, fail_open=False),
@@ -1471,6 +1493,9 @@ ASSEMBLED_CHAIN: list[Stage] = [
         fail_open=False,
     ),
     Stage(name="article_source_org_inference", run=_article_source_org, fail_open=False),
+    # Identity rules last, so they hold for whatever the stages above added.
+    Stage(name="ror_record_names", run=_ror_record_names, fail_open=True),
+    Stage(name="github_account_identity", run=_github_account_identity, fail_open=False),
 ]
 
 

@@ -194,8 +194,9 @@ def test_a_profile_goes_with_its_subject(flat_graph: list[dict[str, Any]]) -> No
     graphs = _graphs(_substrate(flat_graph))
     github = _ids(graphs[GITHUB_OUTPUT])
 
-    assert "urn:pulse:profile:github:ANTsX" in github
-    assert "urn:pulse:org-profile:github:ANTsX" in github
+    # Profile IRIs carry the GitHub login lowercased (one account, one profile).
+    assert "urn:pulse:profile:github:antsx" in github
+    assert "urn:pulse:org-profile:github:antsx" in github
     assert len(github) == EXPECTED_GITHUB_NODES
 
 
