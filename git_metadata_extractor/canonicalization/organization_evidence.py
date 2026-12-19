@@ -90,6 +90,44 @@ def _compact(value: str) -> str:
     return "".join(re.findall(r"[^\W\d_]+", value.casefold()))
 
 
+def _words(value: str) -> set[str]:
+    """The words of a text as written: "VirtusLab" is one word, not two."""
+    return set(re.findall(r"[^\W\d_]+", re.sub(r"\([^)]*\)", "", value).casefold()))
+
+
+_COMPOUND = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)+")
+
+
+def _variant_words(value: str) -> set[str]:
+    """The words a record's name is known by.
+
+    A hyphenated compound with a generic part is one word: "Bio-protocol" is
+    not "protocol", which would otherwise be all that is left of it.
+    """
+    value = re.sub(r"\([^)]*\)", "", value)
+    words: set[str] = set()
+    for compound in _COMPOUND.findall(value):
+        parts = compound.casefold().split("-")
+        if any(part in _GENERIC for part in parts):
+            words.add("".join(parts))
+            value = value.replace(compound, " ")
+    return words | _tokens(value)
+
+
+def _query_words(value: str) -> set[str]:
+    """The words of a text, and each pair of neighbours written as one.
+
+    "BioRad" and "Bio Rad" both contain "biorad", the one word "Bio-Rad" is
+    known by.
+    """
+    words = _tokens(value)
+    ordered = re.findall(
+        r"[^\W\d_]+",
+        re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"\([^)]*\)", "", value)).casefold(),
+    )
+    return words | {first + second for first, second in zip(ordered, ordered[1:], strict=False)}
+
+
 def organization_name_matches(
     record: dict[str, Any], *names: str | None, allow_generic_exact: bool = False,
 ) -> bool:
@@ -100,12 +138,15 @@ def organization_name_matches(
     enough when the candidate has another distinctive word (e.g. Housing).
     """
     queries = [name for name in names if isinstance(name, str) and name.strip()]
-    query_tokens = set().union(*(_tokens(name) for name in queries))
+    query_tokens = set().union(*(_query_words(name) for name in queries))
+    # An acronym is a word of the text, not part of one: "VirtusLab" does not
+    # spell VIRTUS.
+    written_words = set().union(*(_words(name) for name in queries))
     for acronym in record.get("acronyms") or []:
         if (
             isinstance(acronym, str)
             and len(acronym) >= _MIN_TOKEN_LENGTH
-            and acronym.casefold() in query_tokens
+            and acronym.casefold() in written_words
         ):
             return True
     variants = [record.get("name")]
@@ -118,7 +159,7 @@ def organization_name_matches(
         if not isinstance(variant, str):
             continue
         distinctive = {
-            word for word in _tokens(variant) if len(word) >= _MIN_TOKEN_LENGTH
+            word for word in _variant_words(variant) if len(word) >= _MIN_TOKEN_LENGTH
         } - _GENERIC
         if distinctive and distinctive <= query_tokens:
             return True

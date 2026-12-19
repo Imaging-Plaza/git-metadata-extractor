@@ -497,3 +497,11 @@ def test_a_country_is_not_the_organisation_named_after_it():
     assert winner is None
     assert "country" in reason
     assert _resolve("Research Institute of Japan", [institute]) == ["https://ror.org/052q6w778"]
+
+
+def test_an_acronym_inside_a_one_word_brand_does_not_name_the_record():
+    # WojciechMazur's company "VirtusLab" took the Inria facility VIRTUS.
+    hits = [_hit("VIRTUS: Nous, virtuels", 0.80, "03p28de55", acronyms="VIRTUS", location="Rennes, Brittany, France")]
+    winner, reason = _accept(hits, "VirtusLab")
+    assert winner is None
+    assert "not named" in reason

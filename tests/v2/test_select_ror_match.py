@@ -472,3 +472,32 @@ def test_namesakes_still_part_on_the_words_the_text_spells_out() -> None:
         [HEIDELBERG_OHIO, HEIDELBERG], country_bias=None, warnings=[], ror_query="Universität Heidelberg",
     )
     assert found is HEIDELBERG
+
+
+def test_a_brand_written_as_one_word_does_not_spell_an_acronym_inside_it() -> None:
+    # "VirtusLab" (the Kraków software company) went to the Inria facility
+    # VIRTUS: the acronym is half of a word the text writes as one.
+    virtus = {
+        **_ror("VIRTUS: Nous, virtuels", ror_id="https://ror.org/03p28de55", country="FR"),
+        "acronyms": ["VIRTUS"],
+        "labels": [{"label": "VIRTUS: The VIrtual Us", "iso639": "en"}],
+    }
+    assert _select_ror_match([virtus], country_bias=None, warnings=[], ror_query="VirtusLab") is None
+    assert _select_ror_match([virtus], country_bias=None, warnings=[], ror_query="VIRTUS") is virtus
+
+
+def test_a_generic_word_joined_to_a_name_is_part_of_it() -> None:
+    # "Protocol Labs" (@protocol) went to the publisher Bio-protocol: with
+    # "bio" set aside as generic, "protocol" was all that was left of its name.
+    bio_protocol = {
+        **_ror("Bio-protocol (United States)", ror_id="https://ror.org/04pvg6f08", country="US"),
+        "aliases": ["Bio-protocol"],
+        "types": ["company"],
+    }
+    for query in ("Protocol Labs", "@protocol"):
+        assert _select_ror_match([bio_protocol], country_bias=None, warnings=[], ror_query=query) is None
+    assert _select_ror_match([bio_protocol], country_bias=None, warnings=[], ror_query="Bio-protocol") is bio_protocol
+    # The compound is still found however the text joins it.
+    bio_rad = _ror("Bio-Rad Laboratories (United States)", ror_id="https://ror.org/03mnd8w66", country="US")
+    for query in ("Bio-Rad", "BioRad", "Bio Rad Laboratories"):
+        assert _select_ror_match([bio_rad], country_bias=None, warnings=[], ror_query=query) is bio_rad
