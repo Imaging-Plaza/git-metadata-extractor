@@ -501,3 +501,23 @@ def test_a_generic_word_joined_to_a_name_is_part_of_it() -> None:
     bio_rad = _ror("Bio-Rad Laboratories (United States)", ror_id="https://ror.org/03mnd8w66", country="US")
     for query in ("Bio-Rad", "BioRad", "Bio Rad Laboratories"):
         assert _select_ror_match([bio_rad], country_bias=None, warnings=[], ror_query=query) is bio_rad
+
+
+NATIONAL_LIBRARY_PH = {
+    **_ror("National Library of the Philippines", ror_id="https://ror.org/0018qct18", country="PH"),
+    "acronyms": ["NLP"],
+}
+
+
+def test_an_epfl_unit_is_not_looked_for_abroad() -> None:
+    # Mete Ismayilzada's Infoscience unit "NLP" (EPFL's NLP lab) took the
+    # National Library of the Philippines on its acronym.
+    warnings: list[str] = []
+    found = _select_ror_match(
+        [NATIONAL_LIBRARY_PH], country_bias="CH", warnings=warnings, ror_query="NLP", local_only=True,
+    )
+    assert found is None
+    assert any("cannot be it" in warning for warning in warnings)
+    # A Swiss record is still found.
+    epfl = {**_ror("École Polytechnique Fédérale de Lausanne", ror_id="https://ror.org/02s376052"), "acronyms": ["EPFL"]}
+    assert _select_ror_match([epfl], country_bias="CH", warnings=[], ror_query="EPFL", local_only=True) is epfl

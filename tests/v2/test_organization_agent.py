@@ -285,3 +285,27 @@ def test_an_infoscience_unit_carries_its_own_name() -> None:
     units = _OrgUnits("Swiss Finance Institute @ EPFL")
     result = _run_org("Swiss Finance Institute @ EPFL", units)
     assert result.data["_infoscience_name"] == "Swiss Finance Institute @ EPFL"
+
+
+class _NationalLibraryRor(MockRORProvider):
+    def search_organizations(self, query: str) -> list[dict[str, Any]]:
+        del query
+        return [
+            {
+                "id": "https://ror.org/0018qct18",
+                "name": "National Library of the Philippines",
+                "acronyms": ["NLP"],
+                "country": {"country_code": "PH"},
+            },
+        ]
+
+
+def test_an_infoscience_affiliation_takes_no_ror_record_abroad() -> None:
+    providers = ProviderSet(github=MockGitHubProvider(), infoscience=_OrgUnits(), ror=_NationalLibraryRor())
+    result = asyncio.run(
+        OrganizationAgentV2().run(
+            {"org_name": "NLP", "github_lookup_enabled": False, "epfl_unit": True}, providers,
+        ),
+    )
+    assert "0018qct18" not in repr(result.data)
+    assert result.data["_ror_country"] is None

@@ -109,15 +109,20 @@ def _suggests_swiss_organization(results: Any, *, candidate_name: str | None) ->
     )
 
 
-def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in one place
+def _select_ror_match(  # noqa: C901, PLR0911, PLR0913 - one decision, kept readable in one place
     ror_matches: list[dict[str, Any]],
     *,
     country_bias: str | None,
     warnings: list[str],
     ror_query: str,
     homepage: str | None = None,
+    local_only: bool = False,
 ) -> dict[str, Any] | None:
     """Return the ROR record the query names, or None.
+
+    With ``local_only``, a record outside ``country_bias`` is never taken: an
+    EPFL unit's name from Infoscience ("NLP") is not the National Library of
+    the Philippines, whose acronym it is.
 
     A record qualifies when its website does not conflict with the homepage,
     one of its own names or acronyms appears in the query, and it accounts for
@@ -187,6 +192,13 @@ def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in o
                     f"skipping top hit {records[0].get('id')} (country != {country_bias}) "
                     f"in favour of {local_qualified[0].get('id')}.",
                 )
+        elif qualified and local_only:
+            warnings.append(
+                f"{ror_query!r} names a unit of an institution in {country_bias}; "
+                f"no ROR record there fits it, and {qualified[0].get('id')} "
+                f"(country={_country(qualified[0])}) cannot be it.",
+            )
+            return None
         elif qualified:
             warnings.append(
                 f"ROR country-bias requested ({country_bias}) for {ror_query!r} "
@@ -399,6 +411,10 @@ class OrganizationAgentV2:
                     )
         else:
             warnings.append("Infoscience provider not configured for organization enrichment")
+        # A person's Infoscience affiliation is an EPFL unit, whatever the
+        # orgunit search made of it.
+        epfl_unit = context.get("epfl_unit") is True
+        swiss_hint = swiss_hint or epfl_unit
 
         ror_record: dict[str, Any] | None = None
         ror_parent_candidate: dict[str, Any] | None = None
@@ -426,6 +442,7 @@ class OrganizationAgentV2:
                             warnings=warnings,
                             ror_query=str(ror_query),
                             homepage=github_org.get("blog"),
+                            local_only=epfl_unit,
                         )
                     if isinstance(ror_record, dict):
                         ror_record = await _lift_to_namesake_parent(

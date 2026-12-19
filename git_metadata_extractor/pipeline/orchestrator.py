@@ -1516,7 +1516,26 @@ class PipelineOrchestrator:
                             include_repository_context=detected_type == "repository",
                         )
 
-        return list(contexts_by_org_name.values())
+        return self._mark_epfl_units(runtime_context, list(contexts_by_org_name.values()))
+
+    def _mark_epfl_units(
+        self, runtime_context: dict[str, Any], contexts: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Mark the organisations named by a person's Infoscience affiliation.
+
+        That affiliation is an EPFL unit ("NLP"): the organisation agent must
+        not look for it abroad.
+        """
+        epfl_units = {
+            name
+            for derivation in self._collect_stage_derivations(runtime_context, STAGE_PERSON_AGENT)
+            for name in derivation.get("infoscience_affiliations") or []
+            if isinstance(name, str)
+        }
+        for context in contexts:
+            if context.get("org_name") in epfl_units:
+                context["epfl_unit"] = True
+        return contexts
 
     @staticmethod
     def _collect_stage_payloads(
