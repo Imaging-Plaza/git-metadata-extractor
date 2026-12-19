@@ -121,3 +121,27 @@ def test_the_refiner_names_an_account_after_its_commit_author_name(monkeypatch):
         "pulse:gitAuthorName": "Dongdong Chen",
     }])
     assert result.reconciled.entities["persons"][0]["schema:name"] == "Dongdong Chen"
+
+
+def test_a_name_that_re_spaces_one_the_account_has_is_that_name():
+    assert name_tied_to_account("Maxime Song", ["maximesongidris"], [], known_as=["MaximeSONG"])
+    assert name_tied_to_account("Maxime Song", ["maximesongidris"], [], authored_as={"maximesong"})
+    assert not name_tied_to_account("Maxime Sung", ["maximesongidris"], [], known_as=["MaximeSONG"])
+
+
+def test_a_login_standing_in_for_a_name_is_not_a_name_to_re_space():
+    person = {"id": "https://github.com/mathurinm", "schema:name": "mathurinm"}
+    patch, warnings = stage._gate_person_name_patch(
+        person=person, patch={"schema:name": "Mathurin M"}, name_sources=stage._NameSources(),
+    )
+    assert "schema:name" not in patch
+    assert warnings
+
+
+def test_the_refiner_may_re_space_the_display_name():
+    person = {"id": "https://github.com/maximesongidris", "schema:name": "MaximeSONG"}
+    patch, warnings = stage._gate_person_name_patch(
+        person=person, patch={"schema:name": "Maxime Song"}, name_sources=stage._NameSources(),
+    )
+    assert patch == {"schema:name": "Maxime Song"}
+    assert not warnings

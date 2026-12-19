@@ -120,23 +120,32 @@ def _states(entry: str, tokens: list[str], accounts: list[str]) -> bool:
     return any(_word(account).search(rest) for account in accounts)
 
 
+def _letters(name: str) -> str:
+    return "".join(_WORD.findall(name.casefold()))
+
+
 def name_tied_to_account(
     name: str,
     accounts: Iterable[str],
     texts: Iterable[str],
     *,
     authored_as: Iterable[str] = (),
+    known_as: Iterable[str] = (),
 ) -> bool:
     """Whether a commit or one source entry states `name` with one of `accounts`.
 
     The account must appear apart from the name: a login that is one of the
-    name's own words is matched by the name, not by a link to it."""
+    name's own words is matched by the name, not by a link to it. A name that
+    only re-spaces or re-cases a commit author name or a display name the
+    account already has (`known_as`: "MaximeSONG" as "Maxime Song") is that
+    name."""
     tokens = _WORD.findall(name.casefold())
     if not tokens:
         return False
-    if _plain(name) in set(authored_as):
-        return True
     accounts = list(accounts)
+    letters = "".join(tokens)
+    if any(_letters(known) == letters for known in (*authored_as, *known_as)):
+        return True
     return any(
         _states(entry, tokens, accounts)
         for text in texts

@@ -507,11 +507,16 @@ def _gate_person_name_patch(
     if not isinstance(proposed, str) or not proposed.strip():
         return patch, []
     person_id = person.get("id")
+    accounts = person_accounts(person)
+    current = person.get("schema:name")
+    # The current name counts unless it is only the login standing in for one.
+    shown = [current] if isinstance(current, str) and current.casefold() not in accounts else []
     if name_tied_to_account(
         proposed,
-        person_accounts(person),
+        accounts,
         name_sources.texts,
         authored_as=name_sources.authored.get(person_id, ()),
+        known_as=shown,
     ):
         return patch, []
     pruned = {k: v for k, v in patch.items() if k != "schema:name"}
