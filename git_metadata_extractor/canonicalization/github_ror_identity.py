@@ -347,7 +347,10 @@ def acronym_supported(
     Many organisations share an acronym: "LINE" is a Japanese company on
     GitHub and a French laboratory in ROR. A shared website, a description
     that spells out the record's name, or a location in the record's country
-    is the second signal an acronym needs."""
+    is the second signal an acronym needs. A website that is not the record's
+    outweighs the description and the location."""
+    if website_kind == "conflict":
+        return False
     if website_kind in {"unit", "shared"}:
         return True
     text = f" {' '.join(words(description, drop_parenthetical=False))} "

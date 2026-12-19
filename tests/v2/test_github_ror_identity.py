@@ -284,6 +284,20 @@ def test_an_acronym_needs_a_second_signal(location, description, expected):
     assert relation.kind == expected, relation.reason
 
 
+def test_a_conflicting_website_outweighs_a_location_in_the_country():
+    lab = ror_names(
+        names=["Laboratoire d'Innovation et Numérique pour l'Éducation"],
+        acronyms=["LINE"],
+        links=["https://line.univ-cotedazur.eu"],
+        country="France",
+    )
+    relation = classify_github_organization(
+        handle="line", display_name="LINE", website="https://linecorp.example.com",
+        location="Paris, France", ror=lab,
+    )
+    assert relation.kind != SAME, relation.reason
+
+
 def test_record_snapshot_keeps_identity_names_and_websites():
     snapshot = ror_record_snapshot(
         {**EPFL, "external_ids": {"grid": "grid.5333.6"}, "status": None}

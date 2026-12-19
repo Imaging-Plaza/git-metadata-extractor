@@ -1245,9 +1245,10 @@ def _acronym_backed(
     acronym needs the website, a description naming the record, or a location
     in its country, as `classify_github_organization` requires."""
     context = org_context or {}
+    website = organization_website_matches(homepage, record)
     return acronym_supported(
         ror_names_from_record(record),
-        website_kind="shared" if organization_website_matches(homepage, record) is True else None,
+        website_kind={True: "shared", False: "conflict"}.get(website),
         description=context.get("description"),
         location=context.get("location"),
     )
