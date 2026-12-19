@@ -121,6 +121,17 @@ class TypeResolver(InternalModel, frozen=True):
     #: The `owl:sameAs` subproperty that bridges a member IRI to the canonical
     #: one when they differ. `None` where the ontology declares none.
     same_as: str | None = None
+    #: IRI prefixes, most authoritative first. A selected value comes from the
+    #: best-ranked records that give one, and with nothing to promote the
+    #: best-ranked IRI is the canonical one. Empty: every record counts alike.
+    iri_authority: tuple[str, ...] = ()
+
+    def authority(self, iri: str) -> int:
+        """Rank of `iri` in `iri_authority`; unlisted IRIs rank last."""
+        for rank, prefix in enumerate(self.iri_authority):
+            if iri.startswith(prefix):
+                return rank
+        return len(self.iri_authority)
 
 
 #: One resolver per canonical type. The registry *is* the extension point:

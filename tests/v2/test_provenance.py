@@ -34,6 +34,7 @@ from rdflib import Graph
 
 from git_metadata_extractor.unify.cluster import Record
 from git_metadata_extractor.unify.merge import (
+    RULE_AUTHORITY,
     RULE_FIRST_STABLE,
     RULE_MOST_COMPLETE_SOURCE,
 )
@@ -130,7 +131,8 @@ def test_a_contested_value_is_recorded(conflicting_runs: list[Record]) -> None:
     assert len(names) == 1
     assert names[0].subject == ORCID_IRI
     assert names[0].value == "Jane Doe"
-    assert names[0].kind == RULE_MOST_COMPLETE_SOURCE
+    # The ORCID record is the more authoritative kind of IRI for a person.
+    assert names[0].kind == RULE_AUTHORITY
     # The *output*, not the run: the ontology is specific that
     # `prov:wasDerivedFrom` names one platform's slice, because that is the
     # granularity which answers "which source said this".

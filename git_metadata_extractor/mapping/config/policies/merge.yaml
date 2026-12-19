@@ -46,6 +46,13 @@ resolvers:
     id_priority:
     - pulse:orcidIdentifier
     same_as: pulse:samePersonAs
+    # Whose record of a person counts, by the IRI it is filed under: a value
+    # (a name, say) is taken from the best-ranked records that give one, and
+    # the canonical IRI is the best-ranked one when no ORCID iD promotes.
+    iri_authority:
+    - https://orcid.org/
+    - https://infoscience.epfl.ch/
+    - https://github.com/
     # Legacy flat person records can carry email before profile projection.
     legacy_match_contracts:
       schema:email: canonical.platform_profile
@@ -56,6 +63,12 @@ resolvers:
     id_priority:
     - pulse:ror
     same_as: pulse:sameOrganizationAs
+    # A ROR record names a ROR organisation and an Infoscience unit names its
+    # unit; a GitHub display name ("VITA lab at EPFL") counts only alone.
+    iri_authority:
+    - https://ror.org/
+    - https://infoscience.epfl.ch/
+    - https://github.com/
   schema:ScholarlyArticle:
     match_keys:
     - pulse:doi

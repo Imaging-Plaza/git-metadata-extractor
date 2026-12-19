@@ -69,6 +69,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 RULE_ONLY_CANDIDATE = "only-candidate"
+#: The value given by the only records filed under the most authoritative
+#: kind of IRI (`iri_authority`): a ROR record over a GitHub display name.
+RULE_AUTHORITY = "authority"
 RULE_LATEST_OBSERVATION = "latest-observation"
 RULE_MOST_COMPLETE_SOURCE = "most-complete-source"
 #: Two or more different values were equally good, by time or by completeness.
@@ -155,10 +158,14 @@ def _promoted_iri(cluster: Cluster, resolver: TypeResolver) -> tuple[str, tuple[
             if promoted:
                 aliases = tuple(iri for iri in cluster.iris if iri != promoted)
                 return promoted, aliases
-    # Nothing to promote to. Prefer a source IRI that is not a `urn:` stub:
-    # a `urn:pulse:` id is what extraction falls back to when it knows no
-    # global identifier, so any real URL in the cluster is a better name.
-    ordered = sorted(cluster.iris, key=lambda iri: (iri.startswith("urn:"), iri))
+    # Nothing to promote to. Prefer the most authoritative kind of IRI (an
+    # Infoscience unit over a GitHub account), then one that is not a `urn:`
+    # stub: a `urn:pulse:` id is what extraction falls back to when it knows
+    # no global identifier, so any real URL in the cluster is a better name.
+    ordered = sorted(
+        cluster.iris,
+        key=lambda iri: (resolver.authority(iri), iri.startswith("urn:"), iri),
+    )
     canonical = ordered[0]
     return canonical, tuple(iri for iri in cluster.iris if iri != canonical)
 
@@ -186,26 +193,32 @@ def _select(  # noqa: PLR0913 — the recency inputs are keyword-only extras
     recency: bool = False,
 ) -> tuple[Any, Selection | None]:
     """Choose one value for `prop`, and describe the choice."""
-    candidates = cluster.values(prop)
-    if not candidates:
+    every = cluster.values(prop)
+    if not every:
         return None, None
+    cluster = _authoritative(cluster, prop, resolver)
+    candidates = cluster.values(prop)
     if len(candidates) == 1:
         return candidates[0], Selection(
             subject=subject,
             prop=prop,
             winner=candidates[0],
-            losers=(),
-            rule=RULE_ONLY_CANDIDATE,
+            losers=tuple(value for value in every if value != candidates[0]),
+            rule=RULE_ONLY_CANDIDATE if len(every) == 1 else RULE_AUTHORITY,
             source_graph=_graph_asserting(cluster, prop, candidates[0], outputs),
         )
 
     if recency and outputs:
         latest = _select_latest(cluster, prop, subject, candidates, outputs)
         if latest is not None:
+            if len(every) > len(candidates):
+                latest = latest.model_copy(update={
+                    "losers": tuple(value for value in every if value != latest.winner),
+                })
             return latest.winner, latest
 
     best_value, rule = _select_most_complete(cluster, prop, resolver, candidates)
-    losers = tuple(value for value in candidates if value != best_value)
+    losers = tuple(value for value in every if value != best_value)
     return best_value, Selection(
         subject=subject,
         prop=prop,
@@ -214,6 +227,25 @@ def _select(  # noqa: PLR0913 — the recency inputs are keyword-only extras
         rule=rule,
         source_graph=_graph_asserting(cluster, prop, best_value, outputs),
     )
+
+
+def _authoritative(cluster: Cluster, prop: str, resolver: TypeResolver) -> Cluster:
+    """The records with the best-ranked IRI among those that give `prop`.
+
+    A ROR record names a ROR organisation, an ORCID record a person; a GitHub
+    display name counts only where no better-ranked record gives one. The
+    rules after this one (recency, completeness) decide among what is left.
+    """
+    if not resolver.iri_authority:
+        return cluster
+    giving = [record for record in cluster.records if record.values(prop)]
+    if not giving:
+        return cluster
+    best = min(resolver.authority(record.iri) for record in giving)
+    kept = [record for record in giving if resolver.authority(record.iri) == best]
+    if len(kept) == len(cluster.records):
+        return cluster
+    return Cluster(entity_type=cluster.entity_type, records=kept)
 
 
 def _select_most_complete(
@@ -527,6 +559,7 @@ def contested_selections(entities: Iterable[MergedEntity]) -> list[Selection]:
 
 __all__ = [
     "RULE_AGGREGATED",
+    "RULE_AUTHORITY",
     "RULE_FIRST_STABLE",
     "RULE_LATEST_OBSERVATION",
     "RULE_MOST_COMPLETE_SOURCE",

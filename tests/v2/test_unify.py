@@ -35,6 +35,7 @@ from git_metadata_extractor.unify.cluster import (
     group_by_type,
 )
 from git_metadata_extractor.unify.merge import (
+    RULE_AUTHORITY,
     RULE_FIRST_STABLE,
     RULE_MOST_COMPLETE_SOURCE,
     RULE_ONLY_CANDIDATE,
@@ -386,7 +387,9 @@ def test_a_contested_single_value_picks_the_most_complete_source() -> None:
     selection = next(s for s in merged.selections if s.prop == "schema:name")
     assert selection.winner == "Jane Doe"
     assert selection.losers == ("jane",)
-    assert selection.rule == RULE_MOST_COMPLETE_SOURCE
+    # The ORCID record is also the most authoritative kind of IRI for a person,
+    # and that rule decides first.
+    assert selection.rule == RULE_AUTHORITY
     assert selection.source_graph == RUN_B
 
 
@@ -992,3 +995,60 @@ def test_two_runs_of_one_contribution_cluster_by_their_composite_id() -> None:
 
     assert report.by_type["pulse:Contribution"] == 1
     assert report.cross_graph_clusters == 1
+
+
+def _org(iri: str, graph: str, **props: Any) -> Record:
+    return Record(iri=iri, entity_type="org:Organization", graph=graph, properties=dict(props))
+
+
+VITA_GITHUB = "https://github.com/vita-epfl"
+VITA_UNIT = "https://infoscience.epfl.ch/entities/orgunit/8e3c94ac-a7ba-4206-9688-a73c59b5fc67"
+VITA_PROFILE = "urn:pulse:org-profile:github:vita-epfl"
+
+
+def test_an_infoscience_unit_names_and_identifies_the_lab_its_github_org_is() -> None:
+    """One repository files VITA under its Infoscience unit, another under its
+    GitHub org. Both carry the GitHub org profile, so they are one lab; the
+    unit is the better identity and the better source of its name, whichever
+    run came last."""
+    cluster = cluster_records(
+        [
+            _org(VITA_GITHUB, RUN_B, **{
+                "schema:name": ["VITA lab at EPFL"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+            _org(VITA_UNIT, RUN_A, **{
+                "schema:name": ["Visual Intelligence for Transportation Laboratory"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+        ],
+        RESOLVERS["org:Organization"],
+    )
+    assert len(cluster) == 1
+    merged = merge_cluster(cluster[0], default_policy())
+
+    assert merged.iri == VITA_UNIT
+    assert merged.aliases == (VITA_GITHUB,)
+    assert merged.properties["schema:name"] == ["Visual Intelligence for Transportation Laboratory"]
+    selection = next(s for s in merged.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+    assert selection.losers == ("VITA lab at EPFL",)
+
+
+def test_a_lower_ranked_record_still_gives_what_no_better_one_does() -> None:
+    cluster = cluster_records(
+        [
+            _org(VITA_GITHUB, RUN_B, **{
+                "schema:name": ["VITA lab at EPFL"],
+                "pulse:organizationType": [{"@id": "pulse:ResearchInstitution"}],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+            _org(VITA_UNIT, RUN_A, **{
+                "schema:name": ["Visual Intelligence for Transportation Laboratory"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+        ],
+        RESOLVERS["org:Organization"],
+    )[0]
+    merged = merge_cluster(cluster, default_policy())
+    assert merged.properties["pulse:organizationType"] == [{"@id": "pulse:ResearchInstitution"}]

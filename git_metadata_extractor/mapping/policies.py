@@ -44,6 +44,7 @@ class ResolverRule(DataModel, frozen=True):
     match_keys: list[str]
     id_priority: list[str] = Field(default_factory=list)
     same_as: str | None = None
+    iri_authority: list[str] = Field(default_factory=list)
     legacy_match_contracts: dict[str, str] = Field(default_factory=dict)
 
 
@@ -186,6 +187,9 @@ class MergeRules(PolicyHeader):
                 f"{kind} match fields",
             )
             _known(rule.id_priority, self.iri_templates, "identity template coverage")
+            if any(not prefix.startswith(("https://", "urn:")) for prefix in rule.iri_authority):
+                message = f"{kind}: iri_authority lists IRI prefixes"
+                raise ValueError(message)
             if rule.id_priority and rule.match_keys[:1] != rule.id_priority[:1]:
                 message = f"{kind}: highest-priority identity must be matched first"
                 raise ValueError(message)
