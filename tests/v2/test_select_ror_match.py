@@ -361,6 +361,29 @@ def test_the_agent_takes_the_parent_record_of_a_branch() -> None:
     assert "national branch" in warnings[0]
 
 
+def test_a_branch_whose_website_the_account_gives_is_kept() -> None:
+    germany = {
+        **_ror("BASF (Germany)", ror_id="https://ror.org/01q8f6705", country="DE"),
+        "links": ["https://www.basf.com"],
+    }
+    us = {**BASF_US, "links": ["https://www.basf.us"]}
+    providers = SimpleNamespace(ror=SimpleNamespace(get_organization=lambda _ror_id: germany))
+    warnings: list[str] = []
+    record = asyncio.run(_lift_to_namesake_parent(
+        us, providers=providers, ror_query="BASF", country=None, warnings=warnings,
+        homepage="https://basf.us",
+    ))
+    assert record is us
+    assert "kept" in warnings[0]
+    # A website the branch shares with its parent does not tell them apart.
+    shared = {**BASF_US, "links": ["https://www.basf.com"]}
+    record = asyncio.run(_lift_to_namesake_parent(
+        shared, providers=providers, ror_query="BASF", country=None, warnings=[],
+        homepage="https://www.basf.com",
+    ))
+    assert record is germany
+
+
 def test_a_handle_that_only_spells_an_acronym_is_not_the_record() -> None:
     """`@line` (a person's GitHub company) is LINE's GitHub account; ROR's
     LINE is a French education laboratory. The acronym alone is no tie."""

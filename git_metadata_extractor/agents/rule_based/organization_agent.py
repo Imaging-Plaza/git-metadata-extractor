@@ -230,16 +230,18 @@ def _namesake_root(record: dict[str, Any], query: str) -> Any:
     return parent.get("id") if parent else record.get("id")
 
 
-async def _lift_to_namesake_parent(
+async def _lift_to_namesake_parent(  # noqa: PLR0913 - one keyword per piece of evidence
     ror_record: dict[str, Any],
     *,
     providers: Any,
     ror_query: str,
     country: str | None,
     warnings: list[str],
+    homepage: Any = None,
 ) -> dict[str, Any]:
     """The record of the organisation a national branch belongs to, when the
-    text names the organisation and not the branch; the branch otherwise."""
+    text names the organisation and not the branch; the branch otherwise.
+    A website that is the branch's and not the parent's names the branch."""
     parent = namesake_parent(ror_record, ror_query, country=country)
     if parent is None:
         return ror_record
@@ -249,6 +251,15 @@ async def _lift_to_namesake_parent(
         warnings.append(f"ROR parent {parent['id']} of {ror_record.get('id')} not fetched: {exc}")
         return ror_record
     if not isinstance(record, dict) or not record.get("id"):
+        return ror_record
+    if (
+        organization_website_matches(homepage, ror_record) is True
+        and organization_website_matches(homepage, record) is not True
+    ):
+        warnings.append(
+            f"ROR {ror_record.get('id')} ({ror_record.get('name')}) is a national branch, kept: "
+            f"the website {homepage} is the branch's, not its parent's.",
+        )
         return ror_record
     warnings.append(
         f"ROR {ror_record.get('id')} ({ror_record.get('name')}) is a national branch; "
@@ -421,6 +432,7 @@ class OrganizationAgentV2:
                             ror_query=str(ror_query),
                             country="CH" if swiss_hint else None,
                             warnings=warnings,
+                            homepage=github_org.get("blog"),
                         )
                     # A record found by name for a GitHub organisation may be
                     # the organisation or the institution one of its labs
