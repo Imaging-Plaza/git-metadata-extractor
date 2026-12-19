@@ -43,6 +43,7 @@ from git_metadata_extractor.canonicalization.github_ror_identity import (
     UNRELATED,
     Relation,
     RorNames,
+    acronym_supported,
     classify_github_organization,
     ror_names,
     ror_names_from_record,
@@ -1235,6 +1236,23 @@ def _ror_acronyms(record: dict[str, Any]) -> set[str]:
     }
 
 
+def _acronym_backed(
+    record: dict[str, Any], org_context: dict[str, Any] | None, homepage: Any,
+) -> bool:
+    """Whether more than a shared acronym ties a GitHub org to a ROR record.
+
+    "LINE" is a Japanese company on GitHub and a French laboratory in ROR: the
+    acronym needs the website, a description naming the record, or a location
+    in its country, as `classify_github_organization` requires."""
+    context = org_context or {}
+    return acronym_supported(
+        ror_names_from_record(record),
+        website_kind="shared" if organization_website_matches(homepage, record) is True else None,
+        description=context.get("description"),
+        location=context.get("location"),
+    )
+
+
 def _has_country_qualifier(name: Any) -> bool:
     """A trailing `(...)` — ROR's per-country record suffix, e.g. 'Google (Canada)'."""
     return isinstance(name, str) and bool(re.search(r"\([^)]*\)\s*$", name))
@@ -1603,7 +1621,7 @@ async def _select_ror_parent(
     # scans the whole shortlist so a higher tier always wins over a lower one.
     #   A1 web-domain   (broadinstitute.org == www.broadinstitute.org)
     #   A2 external id  (shared grid/isni/wikidata/fundref)
-    #   A3 exact name / acronym (normalised equality)
+    #   A3 exact name (normalised equality), or acronym with a second signal
     if org_label:
         domain_matches = [
             hit for _score, hit in shortlist
@@ -1625,11 +1643,12 @@ async def _select_ror_parent(
                 return _stamp_match(hit, "A2_external_id", 0.99, handle, warnings)
     if org_name_keys:
         for _score, hit in shortlist:
-            if (
-                org_name_keys & (_ror_name_keys(hit) | _ror_acronyms(hit))
-                and organization_website_matches(homepage, hit) is not False
-            ):
+            if organization_website_matches(homepage, hit) is False:
+                continue
+            if org_name_keys & _ror_name_keys(hit):
                 return _stamp_match(hit, "A3_exact_name", 0.95, handle, warnings)
+            if org_name_keys & _ror_acronyms(hit) and _acronym_backed(hit, org_context, homepage):
+                return _stamp_match(hit, "A3_exact_acronym", 0.9, handle, warnings)
 
     # --- candidate selection: rule-based unambiguous winner, or the LLM picker ---
     mode = _ror_agent_mode()

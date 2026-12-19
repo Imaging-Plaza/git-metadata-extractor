@@ -208,3 +208,32 @@ def test_a1_umbrella_domain_defers_to_name_match() -> None:
         ),
     )
     assert pick is not None and pick["id"] == "nlm"
+
+
+def _line_lab():
+    hit = _hit_ext("ror:line", "Laboratoire d'Innovation et Numérique pour l'Éducation", acronyms=["LINE"])
+    hit["country"] = {"country_name": "France"}
+    return hit
+
+
+def test_a3_an_acronym_alone_does_not_make_a_parent() -> None:
+    """GitHub's `line` (LINE Corporation, Tokyo) is not the French LINE lab."""
+    warnings: list[str] = []
+    pick = asyncio.run(
+        _select_ror_parent(
+            handle="line", org_name="LINE", shortlist=[(1, _line_lab())],
+            parent_selector=None, org_context={"location": "Tokyo, Japan"}, warnings=warnings,
+        ),
+    )
+    assert pick is None or pick.get("_ror_match_tier") != "A3_exact_acronym"
+    assert pick is None or pick.get("_ror_match_tier") != "A3_exact_name"
+
+
+def test_a3_an_acronym_with_a_second_signal_makes_a_parent() -> None:
+    pick = asyncio.run(
+        _select_ror_parent(
+            handle="line-lab", org_name="LINE", shortlist=[(1, _line_lab())],
+            parent_selector=None, org_context={"location": "Nice, France"}, warnings=[],
+        ),
+    )
+    assert pick is not None and pick["_ror_match_tier"] == "A3_exact_acronym"

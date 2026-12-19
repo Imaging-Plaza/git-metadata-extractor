@@ -339,7 +339,7 @@ def _in_country(location: Any, ror: RorNames) -> bool:
     return f" {' '.join(ror.country)} " in place
 
 
-def _acronym_supported(
+def acronym_supported(
     ror: RorNames, *, website_kind: str | None, description: Any, location: Any,
 ) -> bool:
     """Whether something besides the acronym ties the account to the record.
@@ -378,7 +378,7 @@ def classify_github_organization(  # noqa: PLR0911, PLR0913 - one return per rel
 
     # An acronym is shared by too many organisations to be identity alone: it
     # needs a website, description or location that also points at the record.
-    acronym_allowed = _acronym_supported(
+    acronym_allowed = acronym_supported(
         ror, website_kind=website_kind, description=description, location=location,
     )
     for label, form in (("display name", name_words), ("handle", handle_words)):
