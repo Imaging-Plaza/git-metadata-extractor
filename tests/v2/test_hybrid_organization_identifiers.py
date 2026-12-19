@@ -121,3 +121,22 @@ def test_rescued_github_organization_survives_strict_and_projection(monkeypatch)
     assert_valid_profile(reconciled.entities["organizations"][0])
     assert reconciled.memberships[0]["org:organization"] == GITHUB
     assert reconciled.entities["persons"][0]["org:hasMembership"] == [membership_id]
+
+
+def test_a_rescued_organization_without_an_id_does_not_take_its_name_as_one(monkeypatch):
+    person_id = "https://github.com/example-person"
+    membership_id = f"{person_id}__{UUID}"
+    reconciled = ReconciledEntities(entities={"persons": [{
+        "id": person_id, "schema:name": "Example Person",
+        "_dropped_affiliations": [{"membership_id": membership_id,
+                                   "org_id": UUID, "org_name": "@example-lab"}],
+    }]})
+    monkeypatch.setattr(stage.RescueRefinerAgent, "run", AsyncMock(return_value=RescueRefinerOutput(
+        decisions=[RescueDecision(membership_id=membership_id, confidence=0.95)],
+    )))
+    asyncio.run(_run_rescue_pass(
+        reconciled=reconciled,
+        gathered_context={"repository": {"full_name": "example-lab/project", "readme_content": "Example Lab"}},
+    ))
+    for org in reconciled.entities.get("organizations", []):
+        assert org.get("schema:identifier") is None

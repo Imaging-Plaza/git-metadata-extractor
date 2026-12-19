@@ -24,6 +24,7 @@ INFOSCIENCE_PUBLICATION_BASE_URI = "https://infoscience.epfl.ch/entities/publica
 GITHUB_BASE_URI = "https://github.com/"
 ORCID_BASE_URI = "https://orcid.org/"
 ROR_BASE_URI = "https://ror.org/"
+_ROR_ID = re.compile(r"[0-9a-z]{9}")
 DOI_BASE_URI = "https://doi.org/"
 
 PERSON_UUID_NAMESPACE = uuid.UUID("bfc0a4f9-2ef5-59eb-9bf8-76ef425de91e")
@@ -177,13 +178,15 @@ def _normalize_orcid(orcid: str | None) -> str | None:
 
 
 def _normalize_ror(ror: str | None) -> str | None:
+    """The 9-character ROR id in `ror`, or None: a name or an `@handle` in an
+    identifier slot is not a ROR id and must not become `https://ror.org/<it>`."""
     if ror is None:
         return None
-    candidate = ror
-    lower_candidate = candidate.lower()
-    if lower_candidate.startswith(ROR_BASE_URI):
+    candidate = ror.strip()
+    if candidate.lower().startswith(ROR_BASE_URI):
         candidate = candidate.rsplit("/", maxsplit=1)[-1]
-    return _clean_text(candidate.lower())
+    candidate = candidate.lower()
+    return candidate if _ROR_ID.fullmatch(candidate) else None
 
 
 def _github_iri(handle: str | None) -> str | None:

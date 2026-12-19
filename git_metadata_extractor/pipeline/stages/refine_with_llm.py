@@ -2450,19 +2450,11 @@ async def _run_rescue_pass(
                 )
                 else "uuid"
             )
-            # `schema:identifier` is the catch-all required by the
-            # OrganizationShape's `sh:or` branch when no ROR / handle /
-            # infoscience id is available. When the rescue candidate's
-            # org_id is just a UUID (no recognisable scheme), fall back
-            # to the org name as the identifier so the stub clears
-            # strict validation. Otherwise the rescued Membership ends
-            # up pointing at an Org that gets SHACL-dropped, which then
-            # drops the Person too.
-            schema_identifier = (
-                org_id if org_id.startswith("https://ror.org/")
-                else org_name if id_source == "uuid"
-                else None
-            )
+            # An organisation's schema:identifier is its ROR id. A name in
+            # it fails the shape's pattern and, merged into an organisation
+            # without a ROR id, became that organisation's IRI
+            # (`https://ror.org/@lab-cosmo`), dropping it and its members.
+            schema_identifier = org_id if org_id.startswith("https://ror.org/") else None
             org_stub = {
                 "id": org_id,
                 "type": "org:Organization",

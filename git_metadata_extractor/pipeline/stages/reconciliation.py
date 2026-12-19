@@ -633,14 +633,10 @@ def _merge_organization_payload(
         elif key not in canonical:
             canonical[key] = None
 
-    canonical_ror = _organization_normalized_ror(canonical)
+    # An organisation's schema:identifier is its ROR id; only a ROR id moves.
+    canonical_ror = _organization_normalized_ror(canonical) or _organization_normalized_ror(candidate)
     if canonical_ror is not None:
         canonical["schema:identifier"] = canonical_ror
-    elif canonical.get("schema:identifier") is None and isinstance(
-        candidate.get("schema:identifier"),
-        str,
-    ):
-        canonical["schema:identifier"] = candidate["schema:identifier"]
 
     for field in ("schema:name", "pulse:OrganizationType"):
         if isinstance(canonical.get(field), str) and canonical.get(field):
