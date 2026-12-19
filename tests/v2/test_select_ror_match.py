@@ -359,3 +359,26 @@ def test_the_agent_takes_the_parent_record_of_a_branch() -> None:
     ))
     assert record is germany
     assert "national branch" in warnings[0]
+
+
+def test_a_handle_that_only_spells_an_acronym_is_not_the_record() -> None:
+    """`@line` (a person's GitHub company) is LINE's GitHub account; ROR's
+    LINE is a French education laboratory. The acronym alone is no tie."""
+    lab = _named("Laboratoire d'Innovation et Numérique pour l'Éducation", "048z62t22", "FR", acronyms=["LINE"])
+    assert _select_ror_match([lab], country_bias=None, warnings=[], ror_query="@line") is None
+
+
+def test_a_handle_spelling_an_acronym_with_the_records_website_is_the_record() -> None:
+    lab = {
+        **_named("Laboratoire d'Innovation et Numérique pour l'Éducation", "048z62t22", "FR", acronyms=["LINE"]),
+        "links": ["https://line.univ-cotedazur.eu"],
+    }
+    assert _select_ror_match(
+        [lab], country_bias=None, warnings=[], ror_query="@line", homepage="https://line.univ-cotedazur.eu",
+    ) is lab
+
+
+def test_the_same_acronym_as_free_text_still_names_the_record() -> None:
+    """Free text is how people write an acronym they mean: "EPFL"."""
+    epfl = _named("École Polytechnique Fédérale de Lausanne", "02s376052", "CH", acronyms=["EPFL"])
+    assert _select_ror_match([epfl], country_bias=None, warnings=[], ror_query="EPFL") is epfl

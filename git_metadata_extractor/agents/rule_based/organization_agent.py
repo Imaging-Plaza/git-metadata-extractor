@@ -143,6 +143,8 @@ def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in o
     def _website(record: dict[str, Any]) -> bool | None:
         return organization_website_matches(homepage, record)
 
+    handle = ror_query.strip().startswith("@")
+
     def _qualifies(record: dict[str, Any]) -> bool:
         website = _website(record)
         if (
@@ -152,6 +154,12 @@ def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in o
                 record, ror_query, allow_generic_exact=website is True,
             )
         ):
+            return False
+        if handle and website is not True and not organization_name_matches({**record, "acronyms": []}, ror_query):
+            # "@line" is the Japanese company's GitHub account, and LINE a
+            # French laboratory's acronym: a handle that only spells an
+            # acronym needs the website too, as `classify_github_organization`
+            # requires of a GitHub organisation.
             return False
         return website is True or not organization_unexplained_words(record, ror_query)
 
