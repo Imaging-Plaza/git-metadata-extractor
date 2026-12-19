@@ -76,6 +76,14 @@ def test_canonical_account_reference_lowercases_github_profile_iris_only() -> No
     )
 
 
+def test_a_person_without_an_account_still_meets_the_lowercase_organization() -> None:
+    # A person known by neither a GitHub account nor an ORCID iD is a urn:pulse id.
+    person = "urn:pulse:7d1f6c0e-2b9a-4d47-9a5e-0c3b2f1e8a11"
+    assert canonical_account_reference(f"{person}__https://github.com/BIOP") == (
+        f"{person}__https://github.com/biop"
+    )
+
+
 def test_resolvers_mint_lowercase_account_iris() -> None:
     assert resolve_person_id({"pulse:githubUsername": "https://github.com/RomainGuiet"}) == (
         "https://github.com/romainguiet",

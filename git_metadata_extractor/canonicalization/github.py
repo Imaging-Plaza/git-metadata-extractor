@@ -120,8 +120,7 @@ def canonical_account_reference(value: str) -> str:
     Accepts a plain id, a composite one or a GitHub profile IRI; anything else
     comes back unchanged.
     """
-    if value.startswith("urn:pulse:"):
-        return _PROFILE_IRI_RE.sub(lambda match: match[1] + match[2].lower(), value)
+    value = _PROFILE_IRI_RE.sub(lambda match: match[1] + match[2].lower(), value)
     if "github.com/" not in value:
         return value
     return _ACCOUNT_IRI_IN_ID_RE.sub(lambda match: _BASE + match[1].lower(), value)
