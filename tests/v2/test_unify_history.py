@@ -35,6 +35,7 @@ REPO = SEED
 PERSON = "https://orcid.org/0000-0002-1825-0097"
 INFOSCIENCE_PROFILE = "urn:pulse:profile:infoscience:marti"
 GITHUB_PROFILE = "urn:pulse:profile:github:martibosch"
+ORG = "https://ror.org/02s376052"
 DEC_2 = datetime(2026, 12, 2, 14, 38, tzinfo=timezone.utc)
 DEC_7 = datetime(2026, 12, 7, 9, 55, tzinfo=timezone.utc)
 PARTIAL = "https://open-pulse.epfl.ch/ontology#PartiallyAnsweredRetrieval"
@@ -122,6 +123,37 @@ def test_a_value_a_newer_answer_no_longer_gives_is_withdrawn() -> None:
     assert withdrawal.invalidated_at == DEC_7
     assert withdrawal.invalidated_by == b.run
     assert (report.superseded_records, report.withdrawn) == (1, 1)
+
+
+def test_a_membership_renamed_through_its_endpoints_is_not_withdrawn() -> None:
+    """The older run filed the person under GitHub, the newer under ORCID:
+    `jdoe__<org>` and `<orcid>__<org>` are one membership, not a lost one."""
+    a = _output("run-a", "pulse:GitHub", DEC_2)
+    b = _output("run-b", "pulse:GitHub", DEC_7)
+    account = "https://github.com/jdoe"
+    entities, report = _unify(
+        [
+            _record(
+                a, account, "schema:Person",
+                **{
+                    "pulse:hasProfile": [{"@id": GITHUB_PROFILE}],
+                    "org:hasMembership": [{"@id": f"{account}__{ORG}"}],
+                },
+            ),
+            _person(
+                b,
+                **{
+                    "pulse:hasProfile": [{"@id": GITHUB_PROFILE}],
+                    "org:hasMembership": [{"@id": f"{PERSON}__{ORG}"}],
+                },
+            ),
+        ],
+        [a, b],
+    )
+    person = entities[PERSON]
+    assert person.properties["org:hasMembership"] == [{"@id": f"{PERSON}__{ORG}"}]
+    assert person.withdrawals == ()
+    assert report.withdrawn == 0
 
 
 def test_a_refused_answer_withdraws_nothing() -> None:

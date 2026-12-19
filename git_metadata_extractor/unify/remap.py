@@ -146,7 +146,7 @@ def _remap_withdrawals(entity: Any, mapping: Mapping[str, str]) -> tuple[Any, ..
     out = []
     for withdrawal in entity.withdrawals:
         value = (
-            mapping.get(str(withdrawal.value), withdrawal.value)
+            remapped(str(withdrawal.value), mapping)
             if withdrawal.is_reference
             else withdrawal.value
         )
