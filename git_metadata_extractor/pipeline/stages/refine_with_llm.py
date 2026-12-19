@@ -78,6 +78,7 @@ from git_metadata_extractor.canonicalization.github import (
     github_org_iri,
     github_user_iri,
 )
+from git_metadata_extractor.canonicalization.infoscience import infoscience_org_iri
 from git_metadata_extractor.config import HybridRefinementConfig
 from git_metadata_extractor.models import DataModel, InternalModel
 from git_metadata_extractor.observation.evidence import (
@@ -2047,7 +2048,10 @@ def _infoscience_unit_name(org: dict[str, Any], pre_fetched: dict[str, Any]) -> 
         name = hit.get("name")
         if found.casefold() == uuid and isinstance(name, str) and name.strip():
             return name.strip()
-    return None
+    # The model may have found the unit with a search tool of its own.
+    trace = get_trace()
+    url = infoscience_org_iri(uuid)
+    return trace.record_name(url) if trace is not None and url else None
 
 
 def _take_ror_name(org: dict[str, Any], ror_name: str, *, registry: str = "ROR record") -> str | None:

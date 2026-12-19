@@ -317,3 +317,40 @@ def test_the_org_resolver_finds_the_unit_name_among_its_lookups() -> None:
     ]}
     assert _infoscience_unit_name(org, pre_fetched) == "Visual lntelligence for Transportation"
     assert _infoscience_unit_name(org, {"infoscience_orgunit_hits": []}) is None
+
+
+_VITA_HIT = {
+    "id": "4cac8d10-1387-56bd-8ccd-c59e5403c495", "score": 0.82, "collection": "organizations",
+    "org_uuid": VITA, "name": "Visual lntelligence for Transportation", "acronym": "VITA",
+    "infoscience_url": VITA,
+}
+
+
+def test_a_lookup_remembers_the_name_of_each_record_it_returned() -> None:
+    from git_metadata_extractor.observation.evidence import _record_names
+
+    other = {**_VITA_HIT, "name": "Visual Intelligence and Learning Lab",
+             "infoscience_url": VITA.replace("8e3c94ac", "8f5de1fa"), "org_uuid": None}
+    names = _record_names([_VITA_HIT, other])
+    assert names[VITA] == "Visual lntelligence for Transportation"
+    assert names[VITA.replace("8e3c94ac", "8f5de1fa")] == "Visual Intelligence and Learning Lab"
+    # A record naming two different URLs of its own is not attributable.
+    assert _record_names({"name": "x", "url": "https://a.org", "infoscience_url": VITA}) == {}
+
+
+def test_a_unit_the_model_found_with_its_own_search_takes_that_name() -> None:
+    from git_metadata_extractor.observation.evidence import _record_names
+    from git_metadata_extractor.observation.query_log import QueryLog, query_log_var
+    from git_metadata_extractor.pipeline.stages.refine_with_llm import _infoscience_unit_name
+
+    log = QueryLog("run-1", "vita-epfl/hybrid-feature-fusion")
+    token = query_log_var.set(log)
+    try:
+        query = log.evidence.start_query("infoscience_rag.search", {"query": "VITA"})
+        query.update(status="success", result_digest="d", names=_record_names([_VITA_HIT]))
+        org = {"identifiers": {"pulse:infoscienceOrganizationIdentifier": VITA}}
+        assert _infoscience_unit_name(org, {"infoscience_orgunit_hits": []}) == (
+            "Visual lntelligence for Transportation"
+        )
+    finally:
+        query_log_var.reset(token)

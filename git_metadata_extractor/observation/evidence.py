@@ -211,6 +211,36 @@ def _sources(value: Any) -> set[str]:
     return result
 
 
+_NAME_KEYS = ("name", "legalName", "display_name", "title")
+
+
+def _record_names(value: Any) -> dict[str, str]:
+    """URL -> name of each record in a lookup result that has one identifying
+    URL of its own and a name: what the source called the record it returned."""
+    found: dict[str, str] = {}
+    value = _plain(value)
+    if isinstance(value, dict):
+        own = {
+            key: item for key, item in value.items()
+            if isinstance(item, str) and not isinstance(item, bool)
+        }
+        urls = _sources(own)
+        name = next(
+            (own[key].strip() for key in _NAME_KEYS if isinstance(own.get(key), str) and own[key].strip()),
+            None,
+        )
+        if name and len(urls) == 1:
+            found[next(iter(urls))] = name
+        for item in value.values():
+            for url, other in _record_names(item).items():
+                found.setdefault(url, other)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            for url, other in _record_names(item).items():
+                found.setdefault(url, other)
+    return found
+
+
 def _normal(value: Any) -> Any:
     if isinstance(value, dict) and set(value) in ({"@id"}, {"id"}):
         return value.get("@id", value.get("id"))
@@ -554,9 +584,16 @@ class EvidenceTrace:
         # handle IRI built from a lowercased `@handle` names the same account.
         self._query_sources_loose: dict[str, set[str]] = {}
         self._query_passages: dict[str, set[str]] = {}
+        self._record_names: dict[str, str] = {}
 
     def identifier(self, kind: str) -> str:
         return f"urn:pulse:run:{self.run_id}:{kind}:{uuid4()}"
+
+    def record_name(self, url: str) -> str | None:
+        """The name a successful lookup of this run gave the record at `url`."""
+        with self._lock:
+            self._index_queries()
+            return self._record_names.get(url)
 
     def active_id(self) -> str | None:
         active = _active.get()
@@ -1125,6 +1162,8 @@ class EvidenceTrace:
                 )
             for passage in query.get("passages", ()):
                 self._query_passages.setdefault(passage, set()).add(identifier)
+            for url, name in (query.get("names") or {}).items():
+                self._record_names.setdefault(url, name)
 
     def _eligible_ids(self, scope: str | None) -> set[str]:
         return {query["id"] for query in self.eligible_queries(scope)}
@@ -1757,6 +1796,7 @@ class _ObservedProvider:
                     status="success",
                     ended=_now(),
                     sources=sorted(_sources(result)),
+                    names=_record_names(result),
                     values=sorted({_digest(v) for v in _values(result)}),
                     passages=sorted(
                         {
