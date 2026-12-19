@@ -1763,6 +1763,34 @@ def _attach_ror_parent_candidates(
     return handled
 
 
+async def _the_organisation_not_its_branch(
+    hit: dict[str, Any],
+    *,
+    providers: Any,
+    query: str,
+    homepage: Any,
+    warnings: list[str],
+) -> dict[str, Any]:
+    """The organisation a national branch belongs to, when the GitHub account
+    names the organisation: `microsoft` is Microsoft, not "Microsoft (Norway)",
+    whichever branch the search listed first. The organisation agent's rule
+    (`_lift_to_namesake_parent`): a website that is the branch's keeps it."""
+    # The organisation agent imports pipeline stages; importing it here at
+    # module level would close the loop.
+    from git_metadata_extractor.agents.rule_based.organization_agent import (  # noqa: PLC0415
+        _lift_to_namesake_parent,
+    )
+
+    if getattr(providers, "ror", None) is None:
+        return hit
+    lifted = await _lift_to_namesake_parent(
+        hit, providers=providers, ror_query=query, country=None, warnings=warnings, homepage=homepage,
+    )
+    if lifted is hit:
+        return hit
+    return {**lifted, **{key: hit[key] for key in ("_ror_match_tier", "_ror_match_confidence") if key in hit}}
+
+
 async def infer_github_handle_parents(
     assembled: AssembledOutput,
     *,
@@ -1901,6 +1929,13 @@ async def infer_github_handle_parents(
         )
         if chosen_hit is None:
             continue
+        chosen_hit = await _the_organisation_not_its_branch(
+            chosen_hit,
+            providers=providers,
+            query=org_name or handle,
+            homepage=(org_context or {}).get("homepage"),
+            warnings=warnings,
+        )
         chosen_ror_id = chosen_hit.get("id")
         if not isinstance(chosen_ror_id, str) or not chosen_ror_id:
             continue
