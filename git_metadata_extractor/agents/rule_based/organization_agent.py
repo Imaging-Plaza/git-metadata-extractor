@@ -208,9 +208,11 @@ def _select_ror_match(  # noqa: C901, PLR0911 - one decision, kept readable in o
     # Namesakes: the one that shares the text's own words, in its language.
     shared = {id(record): organization_shared_words(record, ror_query) for record in closest}
     closest = [record for record in closest if shared[id(record)] == max(shared.values())]
-    if len({_namesake_root(record, ror_query) for record in closest}) == 1:
+    if distance[id(closest[0])] == 0 and len({_namesake_root(record, ror_query) for record in closest}) == 1:
         # National branches of one organisation ("BASF (Norway)", "BASF
-        # (Canada)"): the caller takes the organisation they belong to.
+        # (Canada)"): the caller takes the organisation they belong to. Only
+        # when the text is that organisation's name: "Akka" is not "Akka
+        # Technologies", whichever of its branches.
         return next(
             (record for record in closest if namesake_parent(record, ror_query) is None),
             closest[0],

@@ -405,3 +405,70 @@ def test_the_same_acronym_as_free_text_still_names_the_record() -> None:
     """Free text is how people write an acronym they mean: "EPFL"."""
     epfl = _named("École Polytechnique Fédérale de Lausanne", "02s376052", "CH", acronyms=["EPFL"])
     assert _select_ror_match([epfl], country_bias=None, warnings=[], ror_query="EPFL") is epfl
+
+
+AKKA_FRANCE = {
+    **_ror("Akka Technologies (France)", ror_id="https://ror.org/02th50f93", country="FR"),
+    "types": ["company"],
+}
+AKKA_ITALY = {
+    **_ror("Akka Technologies (Italy)", ror_id="https://ror.org/016mr6c68", country="IT"),
+    "types": ["company"],
+    "relationships": {"parent": {"id": "https://ror.org/02th50f93", "name": "Akka Technologies (France)"}},
+}
+
+
+def test_branches_of_an_organisation_the_text_does_not_name_stay_unresolved() -> None:
+    # A GitHub profile's company "Akka" (the Akka project's company) was taken
+    # for the French engineering firm: the text names neither its branches nor
+    # the organisation they belong to, only a word of its name.
+    warnings: list[str] = []
+    found = _select_ror_match([AKKA_ITALY, AKKA_FRANCE], country_bias=None, warnings=warnings, ror_query="Akka")
+    assert found is None
+    assert warnings
+
+
+MANA_INSTITUTE = {
+    **_ror("Research Center for Materials Nanoarchitectonics", ror_id="https://ror.org/03614j208", country="JP"),
+    "aliases": ["International Center for Materials Nanoarchitectonics", "WPI-MANA"],
+    "acronyms": ["MANA"],
+}
+MANA_ASSOCIATION = {
+    **_ror("Metabolomics Association of North America", ror_id="https://ror.org/03rrr5t26", country="US"),
+    "acronyms": ["MANA"],
+}
+
+
+def test_an_alias_that_spells_an_acronym_does_not_settle_who_holds_it() -> None:
+    # "Mana" went to the Japanese institute because one of its aliases is
+    # "WPI-MANA"; the American association is MANA as much.
+    warnings: list[str] = []
+    found = _select_ror_match(
+        [MANA_INSTITUTE, MANA_ASSOCIATION], country_bias=None, warnings=warnings, ror_query="Mana",
+    )
+    assert found is None
+    assert warnings
+
+
+def test_a_name_that_is_an_acronym_elsewhere_does_not_settle_who_it_is() -> None:
+    # "ESRI" went to Esri (Canada), the one record whose name is the word;
+    # three institutes hold it as their acronym.
+    canada = {
+        **_ror("Esri (Canada)", ror_id="https://ror.org/0196q0t51", country="CA"),
+        "types": ["company"],
+        "relationships": {
+            "parent": {"id": "https://ror.org/0428exr50", "name": "Environmental Systems Research Institute (United States)"},
+        },
+    }
+    energy = {**_ror("Energy Safety Research Institute", ror_id="https://ror.org/026znxe07", country="GB"), "acronyms": ["ESRI"]}
+    social = {**_ror("Economic and Social Research Institute", ror_id="https://ror.org/04q0a4f84", country="IE"), "acronyms": ["ESRI"]}
+    assert _select_ror_match([energy, canada, social], country_bias=None, warnings=[], ror_query="ESRI") is None
+
+
+def test_namesakes_still_part_on_the_words_the_text_spells_out() -> None:
+    # The acronyms count as names, and "Universität Heidelberg" still shares
+    # more of its words with the German university than with the American.
+    found = _select_ror_match(
+        [HEIDELBERG_OHIO, HEIDELBERG], country_bias=None, warnings=[], ror_query="Universität Heidelberg",
+    )
+    assert found is HEIDELBERG

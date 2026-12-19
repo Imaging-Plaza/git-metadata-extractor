@@ -32,7 +32,8 @@ Decision rule
 Accept the top-1 ROR hit when ALL of:
   - the record's own name, alias or acronym appears in the query: a hit the
     semantic search finds similar is not named by the text, however high it
-    scores, AND
+    scores; a text that is only the record's country names the country
+    ("From Tokyo, Japan" is not the Research Institute of Japan), AND
   - top-1 score >= ``MIN_SCORE`` (default 0.55). An ``@handle`` needs
     ``UNCONFIRMED_MIN_SCORE`` (default 0.68): a handle that merely contains an
     institution's name is not that institution, AND
@@ -404,6 +405,12 @@ def _name_confirmed(hit: dict[str, Any], query: str, *, acronyms: bool = True) -
     )
 
 
+def _is_its_country(hit: dict[str, Any], query: str) -> bool:
+    """Whether the text is only the name of the country the record is in."""
+    location = _snippet_values(hit, "Location", ",")
+    return bool(location) and location[-1].casefold() == query.casefold().strip()
+
+
 def _accept(  # noqa: PLR0911 - one return per condition of the gate
     hits: list[dict[str, Any]], query: str, *, is_handle: bool = False,
 ) -> tuple[dict | None, str]:
@@ -418,6 +425,8 @@ def _accept(  # noqa: PLR0911 - one return per condition of the gate
     exact = _strip_country(top.get("name", "")).casefold() == query.casefold().strip()
     if not exact and not _name_confirmed(top, query):
         return None, f"top hit {top.get('name')!r} is not named in the text"
+    if not exact and _is_its_country(top, query):
+        return None, f"{query!r} is the country of {top.get('name')!r}, not its name"
     types = {(t or "").lower() for t in (top.get("types") or [])}
     if not (types & ACCEPTED_TYPES):
         return None, f"top types {sorted(types)!r} not a research org"

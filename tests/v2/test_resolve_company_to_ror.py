@@ -486,3 +486,14 @@ def test_shared_acronym_goes_to_the_holder_already_in_the_graph():
     )
     _run(reconciled, _StubProvider(hits={"SDSC": [better_known, SWISS]}))
     assert _membership_org_ids(reconciled, person_id="p1") == ["https://ror.org/02hdt9m26"]
+
+
+def test_a_country_is_not_the_organisation_named_after_it():
+    # A bio "From Tokyo, Japan." made the Research Institute of Japan an
+    # employer: its one distinctive word is the country it is in.
+    institute = _hit("Research Institute of Japan", 0.70, "052q6w778", location="Tokyo, Japan")
+    assert _resolve("Japan", [institute]) == []
+    winner, reason = _accept([institute], "Japan")
+    assert winner is None
+    assert "country" in reason
+    assert _resolve("Research Institute of Japan", [institute]) == ["https://ror.org/052q6w778"]

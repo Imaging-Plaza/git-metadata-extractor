@@ -222,10 +222,14 @@ def organization_shared_words(record: dict[str, Any], query: str) -> int:
 
     Breaks a tie between namesakes: "Universität Heidelberg" shares two words
     with "Ruprecht-Karls-Universität Heidelberg" and one with the American
-    "Heidelberg University"."""
+    "Heidelberg University". An acronym is one of the names: "MANA" shares its
+    one word as much with the institute it abbreviates as with the company
+    called Mana, so it settles nothing between them."""
     words = _tokens(_plain(query)) - {"of", "the"}
+    acronyms = [acronym for acronym in record.get("acronyms") or [] if isinstance(acronym, str)]
     return max(
-        (len(words & _tokens(_plain(name))) for name in _record_names(record)), default=0,
+        (len(words & _tokens(_plain(name))) for name in [*_record_names(record), *acronyms]),
+        default=0,
     )
 
 
