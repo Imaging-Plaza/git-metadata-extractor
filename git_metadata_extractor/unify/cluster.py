@@ -29,7 +29,7 @@ from git_metadata_extractor.canonicalization.github import canonical_account_ref
 from git_metadata_extractor.models import InternalModel
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from git_metadata_extractor.unify.policy import TypeResolver
 
@@ -172,6 +172,8 @@ def _key_index(
 def cluster_records(
     records: Iterable[Record],
     resolver: TypeResolver,
+    *,
+    same_iri: Callable[[str], str] = identity_iri,
 ) -> list[Cluster]:
     """Cluster `records` of one type using `resolver`'s ordered match keys.
 
@@ -179,7 +181,9 @@ def cluster_records(
     about `https://orcid.org/0000-...` are describing one entity by
     construction, whatever their other properties say. That is the common case
     in practice — extraction resolves identity per request — and the match keys
-    are what add the cases it cannot see.
+    are what add the cases it cannot see. `same_iri` is the form in which IRIs
+    are compared: `identity_iri`, or for an edge the id it will have once its
+    endpoints are merged.
     """
     items = list(records)
     if not items:
@@ -190,7 +194,7 @@ def cluster_records(
     # Same IRI, same entity. Unconditional and first.
     by_iri: dict[str, list[int]] = {}
     for index, record in enumerate(items):
-        by_iri.setdefault(identity_iri(record.iri), []).append(index)
+        by_iri.setdefault(same_iri(record.iri), []).append(index)
     for indices in by_iri.values():
         for other in indices[1:]:
             finder.union(indices[0], other)

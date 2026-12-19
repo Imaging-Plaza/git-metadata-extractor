@@ -25,6 +25,7 @@ data.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
@@ -35,6 +36,7 @@ from git_metadata_extractor.unify.cluster import (
     Record,
     cluster_records,
     group_by_type,
+    identity_iri,
 )
 from git_metadata_extractor.unify.history import OutputInfo, parse_time
 from git_metadata_extractor.unify.merge import (
@@ -45,9 +47,11 @@ from git_metadata_extractor.unify.merge import (
 )
 from git_metadata_extractor.unify.policy import default_policy
 from git_metadata_extractor.unify.remap import (
+    COMPOSITE_TYPES,
     alias_map,
     dangling_references,
     remap_entities,
+    remapped,
     stale_references,
 )
 
@@ -272,7 +276,14 @@ def unify_records(
     )
 
     merged: list[MergedEntity] = []
-    for entity_type, group in sorted(group_by_type(items).items()):
+    # Edges last. A membership or contribution is identified by its endpoints,
+    # so two edge records are one edge when their endpoints are one entity —
+    # known only once the endpoints are merged. Clustered by the id the remap
+    # will give them, two records of one edge become one entity here, with
+    # one selected start date, instead of two nodes under one IRI.
+    groups = sorted(group_by_type(items).items(), key=lambda item: (item[0] in COMPOSITE_TYPES, item[0]))
+    endpoints: dict[str, str] | None = None
+    for entity_type, group in groups:
         resolver = active.resolvers.get(entity_type)
         if resolver is None:
             # A type with no resolver is not an error: profiles, deposits and
@@ -281,7 +292,12 @@ def unify_records(
             # gap instead of vanishing.
             logger.debug("unify: no resolver for %s (%d records)", entity_type, len(group))
             continue
-        clusters = cluster_records(group, resolver)
+        same_iri = identity_iri
+        if entity_type in COMPOSITE_TYPES:
+            if endpoints is None:
+                endpoints = alias_map(merged)
+            same_iri = partial(_edge_key, endpoints=endpoints)
+        clusters = cluster_records(group, resolver, same_iri=same_iri)
         report.clusters += len(clusters)
         report.by_type[entity_type] = len(clusters)
         for cluster in clusters:
@@ -320,6 +336,11 @@ def unify_records(
         for prop in entity.dropped:
             report.dropped_properties[prop] = report.dropped_properties.get(prop, 0) + 1
     return merged, report
+
+
+def _edge_key(iri: str, *, endpoints: Mapping[str, str]) -> str:
+    """The id an edge will have once its endpoints are renamed."""
+    return remapped(identity_iri(iri), endpoints)
 
 
 def canonical_document(

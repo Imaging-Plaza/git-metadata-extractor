@@ -61,20 +61,22 @@ def alias_map(entities: Iterable[MergedEntity]) -> dict[str, str]:
     }
 
 
-def _remap_ref(ref: str, mapping: Mapping[str, str]) -> str:
-    """`ref` after the remap: renamed itself, or a composite id renamed through
-    its endpoints, exactly as the composite entity's own id is."""
-    return mapping.get(ref) or _remap_composite_id(ref, mapping)
+def remapped(ref: str, mapping: Mapping[str, str]) -> str:
+    """`ref` after the remap: renamed itself, then, if it is an edge's
+    composite id, rebuilt through its endpoints exactly as the edge's own id
+    is. An alias of an edge names the edge's canonical id, which is itself
+    rebuilt, so both steps apply."""
+    return _remap_composite_id(mapping.get(ref, ref), mapping)
 
 
 def _remap_scalar(value: Any, mapping: Mapping[str, str]) -> Any:
-    return _remap_ref(value, mapping) if isinstance(value, str) else value
+    return remapped(value, mapping) if isinstance(value, str) else value
 
 
 def _remap_value(value: Any, mapping: Mapping[str, str]) -> Any:
     if isinstance(value, dict):
         ref = value.get("@id")
-        if isinstance(ref, str) and (new := _remap_ref(ref, mapping)) != ref:
+        if isinstance(ref, str) and (new := remapped(ref, mapping)) != ref:
             return {**value, "@id": new}
         return {key: _remap_value(item, mapping) for key, item in value.items()}
     if isinstance(value, list):
@@ -282,5 +284,6 @@ __all__ = [
     "alias_map",
     "dangling_references",
     "remap_entities",
+    "remapped",
     "stale_references",
 ]

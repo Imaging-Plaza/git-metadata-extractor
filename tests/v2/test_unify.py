@@ -37,7 +37,6 @@ from git_metadata_extractor.unify.cluster import (
 from git_metadata_extractor.unify.merge import (
     RULE_AUTHORITY,
     RULE_FIRST_STABLE,
-    RULE_MOST_COMPLETE_SOURCE,
     RULE_ONLY_CANDIDATE,
     contested_selections,
     merge_cluster,
@@ -1232,3 +1231,65 @@ def test_a_reference_to_a_renamed_edge_follows_the_edge() -> None:
     assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
     assert report.stale == {}
     assert old_edge not in {ref for refs in report.dangling.values() for ref in refs}
+
+
+IDIAP_ROR = "https://ror.org/05932h694"
+IDIAP_GITHUB = "https://github.com/idiap"
+
+
+def _membership(iri: str, graph: str, member: str, organization: str, **props: Any) -> Record:
+    return Record(
+        iri=iri,
+        entity_type="org:Membership",
+        graph=graph,
+        properties={"org:member": [{"@id": member}], "org:organization": [{"@id": organization}], **props},
+    )
+
+
+def test_two_records_of_one_edge_are_one_edge_once_their_endpoints_merge() -> None:
+    """One run files the organisation under its GitHub account, a later one
+    under its ROR id; both say Salim works there. Once the organisation is one
+    entity, so is the membership: one node, one start date, not two nodes that
+    share an IRI and two `time:hasBeginning` values the shape forbids."""
+    salim = "https://github.com/salimkayal"
+    org_profile = {"pulse:hasOrganizationProfile": [{"@id": "urn:pulse:org-profile:github:idiap"}]}
+    merged, report = unify_records(
+        [
+            _org(IDIAP_GITHUB, RUN_A, **{"schema:name": ["Idiap"], **org_profile}),
+            _org(IDIAP_ROR, RUN_B, **{"pulse:ror": [IDIAP_ROR], **org_profile}),
+            _person(salim, RUN_A, **{"schema:name": ["Salim Kayal"]}),
+            _membership(f"{salim}__{IDIAP_GITHUB}", RUN_A, salim, IDIAP_GITHUB, **{"time:hasBeginning": ["2021-03-01"]}),
+            _membership(f"{salim}__{IDIAP_ROR}", RUN_B, salim, IDIAP_ROR, **{"time:hasBeginning": ["2021-03-01"]}),
+        ],
+    )
+    edges = [e for e in merged if e.entity_type == "org:Membership"]
+    assert [e.iri for e in edges] == [f"{salim}__{IDIAP_ROR}"]
+    assert edges[0].properties["time:hasBeginning"] == "2021-03-01"
+    assert edges[0].properties["org:organization"] == {"@id": IDIAP_ROR}
+    assert report.by_type["org:Membership"] == 1
+    assert report.stale == {}
+
+
+def test_a_reference_to_an_edges_old_spelling_follows_the_edge() -> None:
+    """The edge's records used two spellings of the person, and the person is
+    then renamed to their ORCID iD. A reference to either spelling of the edge
+    lands on its final id."""
+    old_edge = "https://github.com/EiffL__https://github.com/cosmostat"
+    new_edge = f"{ORCID_IRI}__https://github.com/cosmostat"
+    merged, report = unify_records(
+        [
+            _person("https://github.com/EiffL", RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "org:hasMembership": [{"@id": old_edge}],
+            }),
+            _membership(old_edge, RUN_A, "https://github.com/EiffL", "https://github.com/cosmostat"),
+            _membership(
+                "https://github.com/eiffl__https://github.com/cosmostat", RUN_B,
+                "https://github.com/eiffl", "https://github.com/cosmostat",
+            ),
+        ],
+    )
+    by_iri = _by_iri(merged)
+    assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
+    assert [e.iri for e in merged if e.entity_type == "org:Membership"] == [new_edge]
+    assert report.stale == {}
