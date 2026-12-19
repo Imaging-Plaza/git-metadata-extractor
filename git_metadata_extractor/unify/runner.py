@@ -303,7 +303,7 @@ def unify_records(
         for cluster in clusters:
             if len(cluster.graphs) > 1:
                 report.cross_graph_clusters += 1
-            merged.append(merge_cluster(cluster, active, outputs=outputs))
+            merged.append(merge_cluster(cluster, active, outputs=outputs, same_iri=same_iri))
 
     # A renamed entity leaves every edge that pointed at its old IRI dangling,
     # and `graph:canonical` is validated by closed shapes with `sh:class`

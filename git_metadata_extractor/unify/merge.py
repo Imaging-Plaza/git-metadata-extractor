@@ -58,7 +58,7 @@ from git_metadata_extractor.unify.policy import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
     from datetime import datetime
 
     from git_metadata_extractor.unify.cluster import Record
@@ -152,8 +152,14 @@ def _identifier_count(record: Record, resolver: TypeResolver) -> int:
     return sum(1 for key in resolver.match_keys if record.values(key))
 
 
-def _promoted_iri(cluster: Cluster, resolver: TypeResolver) -> tuple[str, tuple[str, ...]]:
-    """(canonical IRI, the other source IRIs) for this cluster."""
+def _promoted_iri(
+    cluster: Cluster, resolver: TypeResolver, *, same_iri: Callable[[str], str] = identity_iri,
+) -> tuple[str, tuple[str, ...]]:
+    """(canonical IRI, the other source IRIs) for this cluster.
+
+    `same_iri` is the form the cluster's IRIs were compared in, and the
+    canonical IRI is in that form: an edge clustered by the id its endpoints
+    give it is named by that id, so no alias of it is its own final name."""
     for prop in resolver.id_priority:
         for value in cluster.values(prop):
             promoted = _iri_for(prop, value)
@@ -167,7 +173,7 @@ def _promoted_iri(cluster: Cluster, resolver: TypeResolver) -> tuple[str, tuple[
         cluster.iris,
         key=lambda iri: (resolver.iri_rank(iri), iri.startswith("urn:"), iri),
     )
-    canonical = identity_iri(ordered[0])
+    canonical = same_iri(ordered[0])
     return canonical, _aliases(cluster, canonical)
 
 
@@ -451,6 +457,7 @@ def merge_cluster(
     *,
     capped: Iterable[str] | None = None,
     outputs: Mapping[str, OutputInfo] | None = None,
+    same_iri: Callable[[str], str] = identity_iri,
 ) -> MergedEntity:
     """Collapse one cluster into a canonical node.
 
@@ -474,7 +481,7 @@ def merge_cluster(
     # shapes are open, so it may carry properties canonical has no slot for —
     # copying one through publishes a graph the enforcing gate then refuses.
     allowed = canonical_properties_for(cluster.entity_type)
-    iri, aliases = _promoted_iri(cluster, resolver)
+    iri, aliases = _promoted_iri(cluster, resolver, same_iri=same_iri)
     kept, superseded = supersede(cluster.records, outputs or {})
     current = Cluster(entity_type=cluster.entity_type, records=kept)
 

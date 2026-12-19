@@ -554,6 +554,9 @@ def test_annotations_for_is_pure(conflicting_runs: list[Record]) -> None:
     assert [dict(entity.properties) for entity in merged] == before
 
 
+EXPECTED_RENAMES = 2
+
+
 def test_a_surviving_conflict_annotates_the_remapped_value() -> None:
     """The annotation has to quote the triple `graph:canonical` actually holds.
 
@@ -618,7 +621,8 @@ def test_a_surviving_conflict_annotates_the_remapped_value() -> None:
         ],
     )
 
-    assert report.remapped_references == 1
+    # The organization, and the membership whose id is built from it.
+    assert report.remapped_references == EXPECTED_RENAMES
     annotation = next(
         item for item in annotations_for(merged) if item.prop == "org:organization"
     )

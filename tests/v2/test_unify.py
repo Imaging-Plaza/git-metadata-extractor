@@ -1264,6 +1264,8 @@ def test_two_records_of_one_edge_are_one_edge_once_their_endpoints_merge() -> No
     )
     edges = [e for e in merged if e.entity_type == "org:Membership"]
     assert [e.iri for e in edges] == [f"{salim}__{IDIAP_ROR}"]
+    # Named by its final id from the start: no alias of the edge is that id.
+    assert f"{salim}__{IDIAP_ROR}" not in alias_map(merged)
     assert edges[0].properties["time:hasBeginning"] == "2021-03-01"
     assert edges[0].properties["org:organization"] == {"@id": IDIAP_ROR}
     assert report.by_type["org:Membership"] == 1
