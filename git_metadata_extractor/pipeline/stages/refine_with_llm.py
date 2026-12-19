@@ -976,6 +976,7 @@ def _materialize_person(
     proposal: DiscoveredPerson,
     existing_ids: set[str],
     dedup_index: dict[str, str] | None = None,
+    name_sources: _NameSources | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Convert a DiscoveredPerson into a SHACL-compliant Person entity.
 
@@ -986,6 +987,12 @@ def _materialize_person(
     at the same human under different @ids) — those get dropped rather
     than linked, per the project's "stay within the ontology, no
     `owl:sameAs` until reviewed" policy.
+
+    A GitHub account mentioned in the README is a person, but the name the
+    model gives it needs what a refiner's name needs (`_gate_person_name_patch`):
+    a commit or one source entry stating it with the account. Without one the
+    person is named by its login, as an account without a display name is,
+    and the warning says why.
     """
     if proposal.confidence < DISCOVERY_CONFIDENCE_FLOOR:
         return None, (
@@ -994,6 +1001,7 @@ def _materialize_person(
         )
     github_handle = _normalize_github_handle(proposal.pulse_githubUsername)
     orcid = _normalize_orcid(proposal.pulse_orcidIdentifier)
+    email = (proposal.schema_email or "").strip().lower()
     if not github_handle and not orcid:
         return None, (
             f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
@@ -1025,7 +1033,6 @@ def _materialize_person(
                     f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
                     f"(ORCID {orcid} already in graph as {existing_canonical})"
                 )
-        email = (proposal.schema_email or "").strip().lower()
         if email and "@" in email:
             existing_canonical = dedup_index.get(f"email:{email}")
             if existing_canonical:
@@ -1033,6 +1040,11 @@ def _materialize_person(
                     f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
                     f"(email {email} already in graph as {existing_canonical})"
                 )
+    name, note = (
+        (proposal.schema_name, None)
+        if orcid or name_sources is None
+        else _discovered_account_name(proposal, person_id, github_handle, email, name_sources)
+    )
     return (
         {
             "id": person_id,
@@ -1049,7 +1061,7 @@ def _materialize_person(
                 "pulse:githubUsername": github_user_iri(github_handle),
             },
             "idSource": id_source,
-            "schema:name": proposal.schema_name,
+            "schema:name": name,
             "pulse:githubUsername": github_user_iri(github_handle),
             "pulse:orcidIdentifier": orcid,
             "schema:email": proposal.schema_email or None,
@@ -1057,7 +1069,30 @@ def _materialize_person(
             "_discovery_reason": proposal.reason[:240] if proposal.reason else "",
             "_discovery_confidence": proposal.confidence,
         },
-        None,
+        note,
+    )
+
+
+def _discovered_account_name(
+    proposal: DiscoveredPerson,
+    person_id: str,
+    login: str,
+    email: str,
+    name_sources: _NameSources,
+) -> tuple[str | None, str | None]:
+    """The proposed name when a commit or a source entry ties it to the
+    account, else the login; with a warning when the login stands in."""
+    name = proposal.schema_name
+    if not name or name_tied_to_account(
+        name,
+        [login.casefold(), *([email] if "@" in email else [])],
+        name_sources.texts,
+        authored_as=name_sources.authored.get(person_id, ()),
+    ):
+        return name, None
+    return login, (
+        f"discovery_refiner: named {person_id} by its login — no commit or source entry "
+        f"ties the proposed name {name!r} to the account"
     )
 
 
@@ -2609,6 +2644,11 @@ async def _run_discovery_pass(
 
     if not readme_text and not citation_cff and not aux_files:
         return ([], stats)  # nothing to inspect
+    # What the model was shown, and the commits: what may tie a name to an account.
+    name_sources = _NameSources(
+        texts=[t for t in (readme_text, citation_cff, repo_description, *aux_files.values()) if t],
+        authored=git_author_names(reconciled.contributions),
+    )
 
     refiner = DiscoveryRefinerAgent()
     refiner_input = DiscoveryRefinerInput(
@@ -2645,9 +2685,9 @@ async def _run_discovery_pass(
         bucket: list[dict[str, Any]],
         bucket_ids: set[str],
     ) -> None:
+        if warning:
+            warnings.append(warning)
         if entity is None:
-            if warning:
-                warnings.append(warning)
             stats["rejected"] += 1
             return
         bucket.append(entity)
@@ -2705,7 +2745,7 @@ async def _run_discovery_pass(
                     break
         else:
             entity, warning = _materialize_person(
-                p, existing_person_ids, person_dedup_index,
+                p, existing_person_ids, person_dedup_index, name_sources,
             )
             _accept(entity, warning, person_bucket, existing_person_ids)
     for o in proposal.new_orgs[:DISCOVERY_REPLY_MAX_PER_TYPE]:

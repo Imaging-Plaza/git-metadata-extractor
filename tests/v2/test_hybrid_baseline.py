@@ -191,3 +191,30 @@ def test_extended_failures_mark_refinement_incomplete(monkeypatch):
     assert result.by_type["rescue"]["failed"] == 1
     assert result.by_type["discovery"]["failed"] == 1
     assert result.by_type["repo_signals"]["failed"] == 1
+
+
+def test_a_discovered_account_is_named_only_by_a_source_that_ties_the_name_to_it():
+    proposal = DiscoveredPerson(schema_name="Lukas Rytz", pulse_githubUsername="lrytz", confidence=0.9)
+    readme = stage._NameSources(texts=["- JVM backend: @sjrd, @tanishiking, @lrytz, @SolalPirelli"])
+    person, note = stage._materialize_person(proposal, set(), name_sources=readme)
+    assert person["id"] == "https://github.com/lrytz"
+    assert person["schema:name"] == "lrytz"
+    assert "Lukas Rytz" in note
+
+    stated = stage._NameSources(texts=["16-Nov-2026 (by Lukas Rytz, [@lrytz](https://github.com/lrytz)):"])
+    person, note = stage._materialize_person(proposal, set(), name_sources=stated)
+    assert (person["schema:name"], note) == ("Lukas Rytz", None)
+
+    committed = stage._NameSources(authored={"https://github.com/lrytz": {"lukas rytz"}})
+    person, note = stage._materialize_person(proposal, set(), name_sources=committed)
+    assert (person["schema:name"], note) == ("Lukas Rytz", None)
+
+
+def test_a_discovered_author_with_an_email_is_tied_by_the_entry_that_gives_it():
+    proposal = DiscoveredPerson(
+        schema_name="Martí Bosch", pulse_githubUsername="martibosch",
+        schema_email="marti.bosch@epfl.ch", confidence=0.85,
+    )
+    pyproject = stage._NameSources(texts=['authors = [\n  {name = "Martí Bosch", email = "marti.bosch@epfl.ch"}\n]'])
+    person, note = stage._materialize_person(proposal, set(), name_sources=pyproject)
+    assert (person["schema:name"], note) == ("Martí Bosch", None)
