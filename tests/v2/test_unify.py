@@ -29,10 +29,12 @@ from typing import Any
 
 import pytest
 
+from git_metadata_extractor.canonicalization.membership import membership_iri
 from git_metadata_extractor.unify.cluster import (
     Record,
     cluster_records,
     group_by_type,
+    todays_membership_ids,
 )
 from git_metadata_extractor.unify.merge import (
     RULE_AUTHORITY,
@@ -1258,14 +1260,21 @@ def test_two_records_of_one_edge_are_one_edge_once_their_endpoints_merge() -> No
             _org(IDIAP_GITHUB, RUN_A, **{"schema:name": ["Idiap"], **org_profile}),
             _org(IDIAP_ROR, RUN_B, **{"pulse:ror": [IDIAP_ROR], **org_profile}),
             _person(salim, RUN_A, **{"schema:name": ["Salim Kayal"]}),
-            _membership(f"{salim}__{IDIAP_GITHUB}", RUN_A, salim, IDIAP_GITHUB, **{"time:hasBeginning": ["2021-03-01"]}),
-            _membership(f"{salim}__{IDIAP_ROR}", RUN_B, salim, IDIAP_ROR, **{"time:hasBeginning": ["2021-03-01"]}),
+            _membership(
+                membership_iri(salim, IDIAP_GITHUB, "2021-03-01"), RUN_A, salim, IDIAP_GITHUB,
+                **{"time:hasBeginning": ["2021-03-01"]},
+            ),
+            _membership(
+                membership_iri(salim, IDIAP_ROR, "2021-03-01"), RUN_B, salim, IDIAP_ROR,
+                **{"time:hasBeginning": ["2021-03-01"]},
+            ),
         ],
     )
+    edge = membership_iri(salim, IDIAP_ROR, "2021-03-01")
     edges = [e for e in merged if e.entity_type == "org:Membership"]
-    assert [e.iri for e in edges] == [f"{salim}__{IDIAP_ROR}"]
+    assert [e.iri for e in edges] == [edge]
     # Named by its final id from the start: no alias of the edge is that id.
-    assert f"{salim}__{IDIAP_ROR}" not in alias_map(merged)
+    assert edge not in alias_map(merged)
     assert edges[0].properties["time:hasBeginning"] == "2021-03-01"
     assert edges[0].properties["org:organization"] == {"@id": IDIAP_ROR}
     assert report.by_type["org:Membership"] == 1
@@ -1295,3 +1304,56 @@ def test_a_reference_to_an_edges_old_spelling_follows_the_edge() -> None:
     assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
     assert [e.iri for e in merged if e.entity_type == "org:Membership"] == [new_edge]
     assert report.stale == {}
+
+
+def test_an_older_runs_dated_membership_meets_the_same_position_under_todays_id() -> None:
+    """Runs before memberships were keyed by their dates gave a dated ORCID
+    position the plain id. Today that id is the undated GitHub affiliation and
+    the position is `__<hash>`: the old record joins the position, and the
+    affiliation keeps no date it never had."""
+    old, new = "urn:pulse:output:run-a:orcid", "urn:pulse:output:run-b:orcid"
+    person, org = "https://orcid.org/0000-0002-1825-0097", "https://ror.org/02s376052"
+    plain = f"{person}__{org}"
+    dated = membership_iri(person, org, "2011-09-01")
+    start = {"time:hasBeginning": ["2011-09-01"]}
+    merged, _report = unify_records([
+        Record(iri=person, entity_type="schema:Person", graph=old,
+               properties={"org:hasMembership": [{"@id": plain}]}),
+        _membership(plain, old, person, org, **start),
+        Record(iri=person, entity_type="schema:Person", graph=new,
+               properties={"org:hasMembership": [{"@id": dated}, {"@id": plain}]}),
+        _membership(dated, new, person, org, **start),
+        _membership(plain, new, person, org),
+    ])
+    memberships = {e.iri: e for e in merged if e.entity_type == "org:Membership"}
+    assert set(memberships) == {dated, plain}
+    assert memberships[dated].properties["time:hasBeginning"] == "2011-09-01"
+    assert set(memberships[dated].graphs) == {old, new}
+    assert "time:hasBeginning" not in memberships[plain].properties
+    assert list(memberships[plain].graphs) == [new]
+    assert plain not in memberships[dated].aliases
+    [holder] = [e for e in merged if e.iri == person]
+    assert {ref["@id"] for ref in holder.properties["org:hasMembership"]} == {dated, plain}
+
+
+def test_an_older_runs_role_labelled_membership_is_the_undated_one() -> None:
+    old, new = "urn:pulse:output:run-a:github", "urn:pulse:output:run-b:github"
+    person, org = "https://github.com/ada", "https://ror.org/02s376052"
+    merged, _report = unify_records([
+        _membership(f"{person}__{org}__postdoc", old, person, org, **{"org:role": ["Postdoc"]}),
+        _membership(f"{person}__{org}", new, person, org),
+    ])
+    [membership] = [e for e in merged if e.entity_type == "org:Membership"]
+    assert membership.iri == f"{person}__{org}"
+    assert set(membership.graphs) == {old, new}
+
+
+def test_a_run_that_follows_todays_membership_rule_is_read_as_it_is() -> None:
+    graph = "urn:pulse:output:run-b:orcid"
+    person, org = "https://orcid.org/0000-0002-1825-0097", "https://ror.org/02s376052"
+    records = [
+        _membership(membership_iri(person, org, "2011-09-01"), graph, person, org,
+                    **{"time:hasBeginning": ["2011-09-01"]}),
+        _membership(f"{person}__{org}", graph, person, org),
+    ]
+    assert todays_membership_ids(records) == records

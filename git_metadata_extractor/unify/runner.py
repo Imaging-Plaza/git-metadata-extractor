@@ -37,6 +37,7 @@ from git_metadata_extractor.unify.cluster import (
     cluster_records,
     group_by_type,
     identity_iri,
+    todays_membership_ids,
 )
 from git_metadata_extractor.unify.history import OutputInfo, parse_time
 from git_metadata_extractor.unify.merge import (
@@ -269,7 +270,7 @@ def unify_records(
     and recency. Without it every record counts, as before.
     """
     active = policy or default_policy()
-    items = [record.with_identity_references() for record in records]
+    items = [record.with_identity_references() for record in todays_membership_ids(records)]
     report = UnifyReport(
         records_read=len(items),
         graphs_read=len({record.graph for record in items}),
