@@ -8,6 +8,8 @@ onto an ontology term (ROR `education` → `pulse:University`), or it drops the
 
 from __future__ import annotations
 
+import json
+
 # Boundary stubs keep production signatures.
 # ruff: noqa: ARG002
 import pytest
@@ -43,6 +45,11 @@ class Ror:
 class GitHub:
     def get_user(self, login):
         return {"login": login, "name": "Ada", "company": "@CuspAI"}
+
+
+class GitHubProfiles:
+    def get_user(self, login):
+        return {"login": login, "html_url": f"https://github.com/{login}"}
 
 
 def _statement(document, subject, predicate):
@@ -93,6 +100,35 @@ def test_a_second_value_of_a_multi_valued_property_borrows_no_source(trace):
 
     document = trace.document([{**person, "schema:name": "Ada Lovelace"}])
     assert _sources(_statement(document, PERSON, "schema:name")) == []
+
+
+def test_a_property_single_valued_on_another_class_borrows_no_source(trace):
+    """`schema:author` is single-valued on a contribution, not on an article:
+    a second author is an addition, not a rewrite of the first."""
+    article = {"id": "https://doi.org/10.1234/abc", "type": "schema:ScholarlyArticle"}
+    with activity("ArticleAgent.run", kind="rule_based"):
+        observe_provider(GitHubProfiles(), "github").get_user("ada")
+        trace.observe({**article, "schema:author": [{"id": PERSON}]})
+    authors = [{"id": PERSON}, {"id": "https://github.com/bob"}]
+    with activity("discovery_refiner", kind="model"):
+        trace.observe({**article, "schema:author": authors})
+
+    document = trace.document([{**article, "schema:author": authors}])
+    added = next(
+        node
+        for node in document["@graph"]
+        if node.get("rdf:subject") == {"@id": article["id"]}
+        and "github.com/bob" in json.dumps(node.get("rdf:object"))
+    )
+    first = next(
+        node
+        for node in document["@graph"]
+        if node.get("rdf:subject") == {"@id": article["id"]}
+        and PERSON in json.dumps(node.get("rdf:object"))
+    )
+    assert _sources(first) == _service(document, "github.get_user")
+    assert added["gme:evidenceKind"] == "model"
+    assert _sources(added) == []
 
 
 def test_an_organization_type_cites_the_registry_record_of_that_organization(trace):

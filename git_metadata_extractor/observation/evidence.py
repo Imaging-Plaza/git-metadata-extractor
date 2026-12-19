@@ -521,14 +521,20 @@ def _annotate(claim: dict[str, Any], reason: str | None, confidence: float | Non
 
 
 @lru_cache(maxsize=1)
-def _functional_properties() -> frozenset[str]:
-    """Local names (casefolded) of properties the canonical shapes allow once."""
+@lru_cache(maxsize=64)
+def _functional_properties(types: frozenset[str]) -> frozenset[str]:
+    """Local names (casefolded) of properties the canonical shapes allow once
+    on an entity of these types. A property capped on one class (`schema:author`
+    on a contribution) can repeat on another (an article)."""
     from git_metadata_extractor.schema.generated.canonical import (  # noqa: PLC0415
         SINGLE_VALUED_BY_TARGET_CLASS,
     )
 
     return frozenset(
-        _local(prop) for props in SINGLE_VALUED_BY_TARGET_CLASS.values() for prop in props
+        _local(prop)
+        for target, props in SINGLE_VALUED_BY_TARGET_CLASS.items()
+        if target in types
+        for prop in props
     )
 
 
@@ -577,6 +583,7 @@ class EvidenceTrace:
         self._by_form: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
         self._token_subjects: dict[str, set[str]] = {}
         self._subject_tokens: dict[str, set[str]] = {}
+        self._subject_types: dict[str, set[str]] = {}
         self._query_order: dict[str, int] = {}
         self._query_values: dict[str, set[str]] = {}
         self._query_sources: dict[str, set[str]] = {}
@@ -874,6 +881,11 @@ class EvidenceTrace:
     def _register(self, entity: dict[str, Any]) -> None:
         """Note the identity tokens of an entity, so its other ids are found."""
         subject = _subject(entity)
+        declared = entity.get("@type", entity.get("type"))
+        self._subject_types.setdefault(subject, set()).update(
+            item for item in (declared if isinstance(declared, list) else [declared])
+            if isinstance(item, str)
+        )
         values: list[Any] = [subject]
         identifiers = entity.get("identifiers")
         if isinstance(identifiers, dict):
@@ -956,17 +968,22 @@ class EvidenceTrace:
         to its title, a resolver renaming an organization) states a value no
         lookup returned, but it worked from the value it replaces: the new
         statement is derived from that value's lookups. A claim that cites or
-        matches a lookup of its own needs none."""
+        matches a lookup of its own needs none. An entity whose type the trace
+        never saw borrows nothing."""
         subject, predicate, _ = key
+        members = list(dict.fromkeys([subject, *family]))
+        types = frozenset(
+            item for member in members for item in self._subject_types.get(member, ())
+        )
         if (
             claim.get("query")
             or claim.get("matches")
-            or _local(predicate) not in _functional_properties()
+            or _local(predicate) not in _functional_properties(types)
         ):
             return
         earlier = [
             candidate
-            for member in dict.fromkeys([subject, *family])
+            for member in members
             for candidate in self._by_subject.get(member, ())
             if candidate[1] == predicate and candidate != key and self._valid_key(candidate)
         ]
