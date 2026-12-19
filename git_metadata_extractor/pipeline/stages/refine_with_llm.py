@@ -43,6 +43,7 @@ from git_metadata_extractor.agents.llm.refiners import (
     RepositoryRefinerAgent,
     RepositoryRefinerInput,
 )
+from git_metadata_extractor.agents.llm.refiners.call import stage_deadline
 from git_metadata_extractor.agents.llm.refiners.discovery import (
     DiscoveredArticle,
     DiscoveredOrg,
@@ -2986,16 +2987,17 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913
     limits = HybridRefinementConfig.from_env()
     working = reconciled.model_copy(deep=True)
     try:
-        result = await asyncio.wait_for(
-            _run_refinement(
-                reconciled=working, gathered_context=gathered_context,
-                org_refiner=org_refiner, repo_refiner=repo_refiner,
-                person_refiner=person_refiner, membership_refiner=membership_refiner,
-                epfl_graph_provider=epfl_graph_provider, providers=providers,
-                max_concurrency=max_concurrency, limits=limits,
-            ),
-            timeout=limits.timeout_seconds,
-        )
+        with stage_deadline(limits.timeout_seconds):
+            result = await asyncio.wait_for(
+                _run_refinement(
+                    reconciled=working, gathered_context=gathered_context,
+                    org_refiner=org_refiner, repo_refiner=repo_refiner,
+                    person_refiner=person_refiner, membership_refiner=membership_refiner,
+                    epfl_graph_provider=epfl_graph_provider, providers=providers,
+                    max_concurrency=max_concurrency, limits=limits,
+                ),
+                timeout=limits.timeout_seconds,
+            )
     except TimeoutError:
         return RefineWithLLMResult(
             reconciled=reconciled, failed_count=1,

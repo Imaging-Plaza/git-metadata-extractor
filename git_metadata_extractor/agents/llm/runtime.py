@@ -53,6 +53,10 @@ class LLMRuntimeError(RuntimeError):
     """Base error for v2 LLM runtime failures."""
 
 
+class LLMTimeoutError(LLMRuntimeError):
+    """Raised when a model call does not finish within its timeout."""
+
+
 class LLMRuntimeConfigError(LLMRuntimeError):
     """Raised when runtime model configuration is invalid or incomplete."""
 
