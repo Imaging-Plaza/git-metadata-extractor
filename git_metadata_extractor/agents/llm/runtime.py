@@ -204,7 +204,9 @@ def _history_for_final_answer(messages: list[Any]) -> list[Any] | None:
     """The run so far, ending in a request that asks for the answer.
 
     A response whose tool calls were never run is dropped: the history may
-    not end in calls without results. None when no tool result is left."""
+    not end in calls without results. The last request may hold only the
+    retry prompt for an answer that failed validation: the tool results
+    before it are still there. None when no tool result is left."""
     history = list(messages)
     while history and isinstance(history[-1], ModelResponse):
         if not history[-1].tool_calls:
@@ -212,9 +214,13 @@ def _history_for_final_answer(messages: list[Any]) -> list[Any] | None:
         history.pop()
     if not history or not isinstance(history[-1], ModelRequest):
         return None
-    last = history[-1]
-    if not any(isinstance(part, ToolReturnPart) for part in last.parts):
+    if not any(
+        isinstance(part, ToolReturnPart)
+        for message in history if isinstance(message, ModelRequest)
+        for part in message.parts
+    ):
         return None
+    last = history[-1]
     history[-1] = ModelRequest(parts=[*last.parts, UserPromptPart(_FINAL_ANSWER_PROMPT)])
     return history
 

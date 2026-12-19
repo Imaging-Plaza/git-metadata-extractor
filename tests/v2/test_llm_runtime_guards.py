@@ -121,3 +121,64 @@ def test_unrun_tool_calls_are_dropped_before_the_final_answer() -> None:
     assert len(history) == 1
     assert history[0].parts[0] == returned.parts[0]
     assert _history_for_final_answer([ModelRequest(parts=[])]) is None
+
+
+
+_SEARCHES_WITHIN_THE_LIMIT = 3
+
+
+def test_a_refiner_whose_last_answer_was_refused_at_the_limit_still_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run can reach its limit just after an answer failed validation.
+
+    The last request then carries only the retry prompt, yet the search
+    results before it are still there to answer from."""
+    import asyncio
+
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    import git_metadata_extractor.agents.llm.runtime as runtime_module
+    from git_metadata_extractor.agents.llm.refiners.input_budget import (
+        run_refiner_prompt,
+    )
+
+    class _Patch(InternalModel):
+        ror: str | None = None
+
+    searched: list[int] = []
+
+    def model(_messages, info: AgentInfo) -> ModelResponse:
+        answer = info.output_tools[0].name
+        if not info.function_tools:
+            return ModelResponse(parts=[ToolCallPart(answer, {"ror": "https://ror.org/02hdt9m26"})])
+        if len(searched) < _SEARCHES_WITHIN_THE_LIMIT:
+            searched.append(1)
+            return ModelResponse(parts=[ToolCallPart("search", {"query": "SDSC"})])
+        return ModelResponse(parts=[ToolCallPart(answer, {"ror": ["not", "a", "string"]})])
+
+    async def search(query: str) -> str:
+        return f"Swiss Data Science Center ({query})"
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(runtime_module, "load_model_config", lambda _analysis: [{"provider": "openai", "model": "gpt-test"}])
+    monkeypatch.setattr(runtime_module, "validate_config", lambda _config: True)
+    monkeypatch.setattr(runtime_module, "create_pydantic_ai_model", lambda _config: FunctionModel(model))
+
+    result = asyncio.run(
+        run_refiner_prompt(
+            runtime_module.V2LLMRuntime(), system_prompt="Resolve.",
+            user_prompt='Resolve this organisation.\n\n```json\n{"name": "SDSC"}\n```',
+            output_type=_Patch, tools=[search],
+        ),
+    )
+    payload = result.payload if isinstance(result.payload, dict) else result.payload.model_dump()
+    assert payload["ror"] == "https://ror.org/02hdt9m26"
+
+
+def test_no_final_answer_without_a_tool_result() -> None:
+    from pydantic_ai.messages import ModelRequest, RetryPromptPart, UserPromptPart
+
+    from git_metadata_extractor.agents.llm.runtime import _history_for_final_answer
+
+    refused = ModelRequest(parts=[RetryPromptPart("bad answer", tool_name="final_result", tool_call_id="1")])
+    assert _history_for_final_answer([ModelRequest(parts=[UserPromptPart("go")]), refused]) is None
