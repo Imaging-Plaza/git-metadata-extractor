@@ -14,7 +14,9 @@ Three rewrites, and the last two are the ones that are easy to miss:
    by `{a}__{b}` over their endpoints, so renaming an endpoint changes the
    *identity* of the edge, not just a field inside it. Rewriting the reference
    and leaving the id is how you get a membership whose id claims one person
-   and whose `schema:author` claims another.
+   and whose `schema:author` claims another. A reference *to* an edge (a
+   person's `org:hasMembership`) is rebuilt the same way, or it names the
+   edge's old id.
 3. **Selections.** `merge` records what it chose *before* this pass runs, so a
    `Selection` whose winner is a reference can name an IRI that the remap then
    replaces. The provenance writer quotes that value into
@@ -59,11 +61,21 @@ def alias_map(entities: Iterable[MergedEntity]) -> dict[str, str]:
     }
 
 
+def _remap_ref(ref: str, mapping: Mapping[str, str]) -> str:
+    """`ref` after the remap: renamed itself, or a composite id renamed through
+    its endpoints, exactly as the composite entity's own id is."""
+    return mapping.get(ref) or _remap_composite_id(ref, mapping)
+
+
+def _remap_scalar(value: Any, mapping: Mapping[str, str]) -> Any:
+    return _remap_ref(value, mapping) if isinstance(value, str) else value
+
+
 def _remap_value(value: Any, mapping: Mapping[str, str]) -> Any:
     if isinstance(value, dict):
         ref = value.get("@id")
-        if isinstance(ref, str) and ref in mapping:
-            return {**value, "@id": mapping[ref]}
+        if isinstance(ref, str) and (new := _remap_ref(ref, mapping)) != ref:
+            return {**value, "@id": new}
         return {key: _remap_value(item, mapping) for key, item in value.items()}
     if isinstance(value, list):
         return [_remap_value(item, mapping) for item in value]
@@ -156,7 +168,7 @@ def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str
     The subject is taken from the entity rather than remapped, because a
     composite id is rebuilt from its endpoints and is not itself in `mapping`.
     """
-    winner = mapping.get(str(selection.winner), selection.winner)
+    winner = _remap_scalar(selection.winner, mapping)
     # Losers that remap onto the winner were never a disagreement: two runs
     # named the same entity differently, and resolving identity dissolved the
     # conflict. Keeping them would report a contested value whose winner and
@@ -165,7 +177,7 @@ def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str
     losers = tuple(
         remapped
         for loser in selection.losers
-        if (remapped := mapping.get(str(loser), loser)) != winner
+        if (remapped := _remap_scalar(loser, mapping)) != winner
     )
     if (subject, winner, losers) == (selection.subject, selection.winner, selection.losers):
         return selection
@@ -198,7 +210,7 @@ def stale_references(
                 ref
                 for value in entity.properties.values()
                 for ref in _references(value)
-                if ref in known
+                if ref in known or _remap_composite_id(ref, mapping) != ref
             },
         )
         if stale:

@@ -1202,3 +1202,33 @@ def test_a_name_that_only_resembles_the_login_is_a_name() -> None:
         ],
     )
     assert merged[0].properties["schema:name"] == ["Maria Masid"]
+
+
+def test_a_reference_to_a_renamed_edge_follows_the_edge() -> None:
+    """The person is renamed to their ORCID iD, so their membership's id is
+    rebuilt from its endpoints; the person's own `org:hasMembership` must name
+    the rebuilt id, not the old one, or it dangles."""
+    old_edge = "https://github.com/eiffl__https://github.com/cosmostat"
+    merged, report = unify_records(
+        [
+            _person("https://github.com/eiffl", RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "org:hasMembership": [{"@id": old_edge}],
+            }),
+            Record(
+                iri=old_edge,
+                entity_type="org:Membership",
+                graph=RUN_A,
+                properties={
+                    "org:member": [{"@id": "https://github.com/eiffl"}],
+                    "org:organization": [{"@id": "https://github.com/cosmostat"}],
+                },
+            ),
+        ],
+    )
+    new_edge = f"{ORCID_IRI}__https://github.com/cosmostat"
+    by_iri = _by_iri(merged)
+    assert new_edge in by_iri
+    assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
+    assert report.stale == {}
+    assert old_edge not in {ref for refs in report.dangling.values() for ref in refs}
