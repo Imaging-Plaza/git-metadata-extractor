@@ -25,12 +25,25 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
+from git_metadata_extractor.canonicalization.github import canonical_account_reference
 from git_metadata_extractor.models import InternalModel
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     from git_metadata_extractor.unify.policy import TypeResolver
+
+
+def identity_iri(iri: str) -> str:
+    """The form under which two spellings of one entity's IRI compare equal.
+
+    GitHub logins are case-insensitive, and the substrate is append-only: runs
+    before account IRIs were minted lowercase filed `https://github.com/EiffL`
+    where later runs file `https://github.com/eiffl`. Reading every run through
+    today's rule is what lets the two meet; the spelling a run used survives as
+    an alias of the canonical entity.
+    """
+    return canonical_account_reference(iri)
 
 
 class Record(InternalModel):
@@ -42,6 +55,16 @@ class Record(InternalModel):
     #: named graph is what attributes these triples to a source.
     graph: str
     properties: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def platform(self) -> str | None:
+        """The platform whose graph asserted this record, from the graph name.
+
+        Substrate graphs are `urn:pulse:output:{run}:{platform}`.
+        """
+        if not self.graph.startswith("urn:pulse:output:"):
+            return None
+        return self.graph.rsplit(":", 1)[-1] or None
 
     def values(self, prop: str) -> list[Any]:
         """`prop`'s values as a flat list, references reduced to their IRI."""
@@ -58,6 +81,25 @@ class Record(InternalModel):
             elif item not in (None, ""):
                 out.append(item)
         return out
+
+    def with_identity_references(self) -> Record:
+        """This record with every reference it makes in `identity_iri` form.
+
+        Its own IRI is kept as the run wrote it, so the canonical entity can
+        list that spelling as an alias; what it points at is compared, chosen
+        between and remapped in one form only.
+        """
+        return self.model_copy(
+            update={"properties": {prop: _identity_refs(value) for prop, value in self.properties.items()}},
+        )
+
+
+def _identity_refs(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_identity_refs(item) for item in value]
+    if isinstance(value, dict) and isinstance(value.get("@id"), str):
+        return {**value, "@id": identity_iri(value["@id"])}
+    return value
 
 
 class Cluster(InternalModel):
@@ -148,7 +190,7 @@ def cluster_records(
     # Same IRI, same entity. Unconditional and first.
     by_iri: dict[str, list[int]] = {}
     for index, record in enumerate(items):
-        by_iri.setdefault(record.iri, []).append(index)
+        by_iri.setdefault(identity_iri(record.iri), []).append(index)
     for indices in by_iri.values():
         for other in indices[1:]:
             finder.union(indices[0], other)
@@ -208,4 +250,5 @@ __all__ = [
     "Record",
     "cluster_records",
     "group_by_type",
+    "identity_iri",
 ]

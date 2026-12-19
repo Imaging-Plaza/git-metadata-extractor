@@ -265,7 +265,7 @@ def unify_records(
     and recency. Without it every record counts, as before.
     """
     active = policy or default_policy()
-    items = list(records)
+    items = [record.with_identity_references() for record in records]
     report = UnifyReport(
         records_read=len(items),
         graphs_read=len({record.graph for record in items}),

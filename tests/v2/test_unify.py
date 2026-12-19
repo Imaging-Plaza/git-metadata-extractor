@@ -1052,3 +1052,153 @@ def test_a_lower_ranked_record_still_gives_what_no_better_one_does() -> None:
     )[0]
     merged = merge_cluster(cluster, default_policy())
     assert merged.properties["pulse:organizationType"] == [{"@id": "pulse:ResearchInstitution"}]
+
+
+# --------------------------------------------------------------------------
+# GitHub accounts spelled in two cases
+# --------------------------------------------------------------------------
+
+
+def test_two_spellings_of_one_github_account_are_one_person() -> None:
+    """Runs before account IRIs were lowercase filed `HapeMask`; later runs file
+    `hapemask`. One account: the canonical entity takes the lowercase IRI and
+    keeps the old spelling as an alias, and its profile reference is one."""
+    merged, report = unify_records(
+        [
+            _person("https://github.com/HapeMask", RUN_A, **{
+                "schema:name": ["Gabe Schwartz"],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:HapeMask"}],
+            }),
+            _person("https://github.com/hapemask", RUN_B, **{
+                "schema:name": ["Gabe Schwartz"],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:hapemask"}],
+            }),
+        ],
+    )
+    assert report.by_type["schema:Person"] == 1
+    (person,) = merged
+    assert person.iri == "https://github.com/hapemask"
+    assert person.aliases == ("https://github.com/HapeMask",)
+    assert person.properties["pulse:hasProfile"] == [{"@id": "urn:pulse:profile:github:hapemask"}]
+
+
+def test_an_old_spelling_meets_an_orcid_person_through_its_profile() -> None:
+    """The ORCID person's run wrote the profile as `EiffL`; a later run knows
+    only the lowercase account. The profile is one account, so one person, and
+    both spellings of the account IRI point at the ORCID iD."""
+    merged, _ = unify_records(
+        [
+            _person(ORCID_IRI, RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:EiffL"}],
+            }),
+            _person("https://github.com/EiffL", RUN_A, **{
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:EiffL"}],
+            }),
+            _person("https://github.com/eiffl", RUN_B, **{
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:eiffl"}],
+            }),
+        ],
+    )
+    (person,) = merged
+    assert person.iri == ORCID_IRI
+    assert set(person.aliases) == {"https://github.com/EiffL", "https://github.com/eiffl"}
+
+
+def test_an_edge_filed_under_two_spellings_is_one_edge_renamed_with_its_person() -> None:
+    contributions = [
+        Record(
+            iri=f"https://github.com/{login}__https://github.com/acme/tool",
+            entity_type="pulse:Contribution",
+            graph=graph,
+            properties={
+                "pulse:contributionTo": [{"@id": "https://github.com/acme/tool"}],
+                "schema:author": [{"@id": f"https://github.com/{login}"}],
+            },
+        )
+        for login, graph in (("HapeMask", RUN_A), ("hapemask", RUN_B))
+    ]
+    person = _person("https://github.com/HapeMask", RUN_A, **{
+        "pulse:orcidIdentifier": [ORCID],
+    })
+    merged, report = unify_records([*contributions, person])
+
+    assert report.by_type["pulse:Contribution"] == 1
+    assert report.stale == {}
+    edge = next(e for e in merged if e.entity_type == "pulse:Contribution")
+    assert edge.iri == f"{ORCID_IRI}__https://github.com/acme/tool"
+    assert edge.properties["schema:author"] == {"@id": ORCID_IRI}
+
+
+def test_a_repository_keeps_its_spelling() -> None:
+    """Only account IRIs are case-folded: a repository IRI is not an account."""
+    merged, report = unify_records(
+        [
+            Record(iri="https://github.com/Acme/Tool", entity_type="schema:SoftwareSourceCode", graph=RUN_A),
+            Record(iri="https://github.com/acme/tool", entity_type="schema:SoftwareSourceCode", graph=RUN_B),
+        ],
+    )
+    assert report.by_type["schema:SoftwareSourceCode"] == EXPECTED_TWO
+    assert {e.iri for e in merged} == {"https://github.com/Acme/Tool", "https://github.com/acme/tool"}
+
+
+BIOP_UNIT = "https://infoscience.epfl.ch/entities/orgunit/939e45d9-7ba7-4f08-83c5-9f131eea32d1"
+INFOSCIENCE_RUN = "urn:pulse:output:run-a:infoscience"
+
+
+def test_the_platform_that_asserted_a_name_outranks_the_iri_it_is_filed_under() -> None:
+    """The GitHub graph files BIOP under its Infoscience unit, with GitHub's
+    display name; the Infoscience graph files the unit's own name under the
+    same IRI. Same IRI, so only the platform tells the records apart, and the
+    Infoscience record names the unit even when GitHub was observed later."""
+    cluster = cluster_records(
+        [
+            _org(BIOP_UNIT, INFOSCIENCE_RUN, **{"schema:name": ["BioImaging and Optics Core Facility"]}),
+            _org(BIOP_UNIT, RUN_B, **{"schema:name": ["BioImaging And Optics Platform (BIOP)"]}),
+        ],
+        RESOLVERS["org:Organization"],
+    )
+    (merged,) = [merge_cluster(c, default_policy()) for c in cluster]
+    assert merged.properties["schema:name"] == ["BioImaging and Optics Core Facility"]
+    selection = next(s for s in merged.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+
+
+SUPERMAXISTE_UNIT = "https://infoscience.epfl.ch/entities/person/c93eb528-4dc7-4532-99a7-37aaaaaaaaaa"
+
+
+def test_a_login_standing_in_for_a_name_loses_to_a_real_name_from_an_older_run() -> None:
+    """A later run that read only GitHub names the person by their login; an
+    earlier one knew their name. The login is a name only when nothing better
+    is known, so recency does not get to choose it."""
+    profile = {"pulse:hasProfile": [{"@id": "urn:pulse:profile:github:supermaxiste"}]}
+    merged, _ = unify_records(
+        [
+            _person(SUPERMAXISTE_UNIT, RUN_A, **{"schema:name": ["Stefan Milosavljevic"], **profile}),
+            _person(SUPERMAXISTE_UNIT, RUN_B, **{"schema:name": ["supermaxiste"], **profile}),
+        ],
+    )
+    (person,) = merged
+    assert person.properties["schema:name"] == ["Stefan Milosavljevic"]
+    selection = next(s for s in person.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+    assert selection.losers == ("supermaxiste",)
+
+
+def test_a_login_is_still_a_name_when_nothing_else_names_the_account() -> None:
+    merged, _ = unify_records(
+        [_person("https://github.com/supermaxiste", RUN_B, **{"schema:name": ["supermaxiste"]})],
+    )
+    assert merged[0].properties["schema:name"] == ["supermaxiste"]
+
+
+def test_a_name_that_only_resembles_the_login_is_a_name() -> None:
+    """`Maria Masid` spells the login `mariamasid` with a space: a real name."""
+    profile = {"pulse:hasProfile": [{"@id": "urn:pulse:profile:github:mariamasid"}]}
+    merged, _ = unify_records(
+        [
+            _person("https://github.com/mariamasid", RUN_A, **{"schema:name": ["Maria Masid"], **profile}),
+            _person("https://github.com/mariamasid", RUN_B, **{"schema:name": ["MariaMasid"], **profile}),
+        ],
+    )
+    assert merged[0].properties["schema:name"] == ["Maria Masid"]

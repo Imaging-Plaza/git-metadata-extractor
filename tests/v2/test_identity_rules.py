@@ -66,6 +66,16 @@ def test_canonical_account_reference_handles_composites_and_leaves_repositories(
     assert canonical_account_reference("https://orcid.org/0000-0002-1825-0097") == "https://orcid.org/0000-0002-1825-0097"
 
 
+def test_canonical_account_reference_lowercases_github_profile_iris_only() -> None:
+    assert canonical_account_reference("urn:pulse:profile:github:HapeMask") == "urn:pulse:profile:github:hapemask"
+    assert canonical_account_reference("urn:pulse:org-profile:github:BIOP") == "urn:pulse:org-profile:github:biop"
+    assert canonical_account_reference("urn:pulse:profile:gitlab:HapeMask") == "urn:pulse:profile:gitlab:HapeMask"
+    assert (
+        canonical_account_reference("urn:pulse:profile:github:enterprise.example:HapeMask")
+        == "urn:pulse:profile:github:enterprise.example:HapeMask"
+    )
+
+
 def test_resolvers_mint_lowercase_account_iris() -> None:
     assert resolve_person_id({"pulse:githubUsername": "https://github.com/RomainGuiet"}) == (
         "https://github.com/romainguiet",

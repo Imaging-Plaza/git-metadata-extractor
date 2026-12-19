@@ -38,11 +38,16 @@ from __future__ import annotations
 
 import logging
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from pydantic import Field
 
 from git_metadata_extractor.mapping import load_policy
+from git_metadata_extractor.mapping.policies import AuthoritySource
 from git_metadata_extractor.models import InternalModel
+
+if TYPE_CHECKING:
+    from git_metadata_extractor.unify.cluster import Record
 
 _MERGE_RULES = load_policy("policies.merge")
 
@@ -121,17 +126,31 @@ class TypeResolver(InternalModel, frozen=True):
     #: The `owl:sameAs` subproperty that bridges a member IRI to the canonical
     #: one when they differ. `None` where the ontology declares none.
     same_as: str | None = None
-    #: IRI prefixes, most authoritative first. A selected value comes from the
+    #: Sources, most authoritative first. A selected value comes from the
     #: best-ranked records that give one, and with nothing to promote the
-    #: best-ranked IRI is the canonical one. Empty: every record counts alike.
-    iri_authority: tuple[str, ...] = ()
+    #: best-ranked kind of IRI is the canonical one. Empty: every record
+    #: counts alike.
+    authority: tuple[AuthoritySource, ...] = ()
 
-    def authority(self, iri: str) -> int:
-        """Rank of `iri` in `iri_authority`; unlisted IRIs rank last."""
-        for rank, prefix in enumerate(self.iri_authority):
-            if iri.startswith(prefix):
+    def iri_rank(self, iri: str) -> int:
+        """Rank of the source whose IRIs `iri` is one of; unlisted rank last."""
+        for rank, source in enumerate(self.authority):
+            if iri.startswith(source.iri):
                 return rank
-        return len(self.iri_authority)
+        return len(self.authority)
+
+    def rank(self, record: Record) -> tuple[int, int]:
+        """How much `record` counts: the platform that asserted it, then its IRI.
+
+        The platform first, because records of one entity are often filed
+        under one IRI: the GitHub graph files BIOP under its Infoscience unit
+        with GitHub's display name, beside the Infoscience graph's own record.
+        """
+        platform = next(
+            (rank for rank, source in enumerate(self.authority) if source.platform == record.platform),
+            len(self.authority),
+        )
+        return platform, self.iri_rank(record.iri)
 
 
 #: One resolver per canonical type. The registry *is* the extension point:

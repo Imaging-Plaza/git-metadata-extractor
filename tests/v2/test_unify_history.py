@@ -15,6 +15,7 @@ from typing import Any
 from git_metadata_extractor.unify.cluster import Record
 from git_metadata_extractor.unify.history import ANSWERED, OutputInfo, supersede
 from git_metadata_extractor.unify.merge import (
+    RULE_AUTHORITY,
     RULE_LATEST_OBSERVATION,
     RULE_MOST_COMPLETE_SOURCE,
     RULE_TIE,
@@ -305,10 +306,29 @@ def test_the_newer_star_count_wins_whatever_the_order() -> None:
 
 
 def test_two_values_at_the_latest_time_are_a_recorded_tie() -> None:
-    """Two sources in one run disagreeing on a name."""
+    """Two sources in one run, neither ranked above the other, disagreeing on a name."""
+    gitlab = _output("run-b", "pulse:GitLab", DEC_7)
+    openalex = _output("run-b", "pulse:OpenAlex", DEC_7)
+    winners = set()
+    for order in (1, -1):
+        records = [
+            _person(gitlab, **{"schema:name": ["martibosch"]}),
+            _person(openalex, **{"schema:name": ["Martí Bosch"]}),
+        ][::order]
+        entities, _ = _unify(records, [gitlab, openalex])
+        selection = next(
+            s for s in entities[PERSON].selections if s.prop == "schema:name"
+        )
+        assert selection.rule == RULE_TIE
+        winners.add(selection.winner)
+    assert len(winners) == 1
+
+
+def test_an_orcid_record_names_a_person_over_a_github_login() -> None:
+    """The same disagreement between ORCID and GitHub is no tie: the ORCID
+    record is the person's own, whichever order the records come in."""
     github = _output("run-b", "pulse:GitHub", DEC_7)
     orcid = _output("run-b", "pulse:ORCID", DEC_7)
-    winners = set()
     for order in (1, -1):
         records = [
             _person(github, **{"schema:name": ["martibosch"]}),
@@ -318,9 +338,8 @@ def test_two_values_at_the_latest_time_are_a_recorded_tie() -> None:
         selection = next(
             s for s in entities[PERSON].selections if s.prop == "schema:name"
         )
-        assert selection.rule == RULE_TIE
-        winners.add(selection.winner)
-    assert len(winners) == 1
+        assert selection.rule == RULE_AUTHORITY
+        assert selection.winner == "Martí Bosch"
 
 
 def test_without_times_recency_falls_back_to_completeness() -> None:

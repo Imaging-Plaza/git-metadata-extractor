@@ -37,13 +37,14 @@ by the order the store returned the records in.
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
 from git_metadata_extractor.mapping import load_policy
 from git_metadata_extractor.models import InternalModel
-from git_metadata_extractor.unify.cluster import Cluster
+from git_metadata_extractor.unify.cluster import Cluster, Record, identity_iri
 from git_metadata_extractor.unify.history import (
     Withdrawal,
     observed_at,
@@ -69,8 +70,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 RULE_ONLY_CANDIDATE = "only-candidate"
-#: The value given by the only records filed under the most authoritative
-#: kind of IRI (`iri_authority`): a ROR record over a GitHub display name.
+#: The value given by the only records from the most authoritative source
+#: (`authority`): a ROR record over a GitHub display name, and any real name
+#: over a GitHub login standing in for one.
 RULE_AUTHORITY = "authority"
 RULE_LATEST_OBSERVATION = "latest-observation"
 RULE_MOST_COMPLETE_SOURCE = "most-complete-source"
@@ -156,18 +158,30 @@ def _promoted_iri(cluster: Cluster, resolver: TypeResolver) -> tuple[str, tuple[
         for value in cluster.values(prop):
             promoted = _iri_for(prop, value)
             if promoted:
-                aliases = tuple(iri for iri in cluster.iris if iri != promoted)
-                return promoted, aliases
+                return promoted, _aliases(cluster, promoted)
     # Nothing to promote to. Prefer the most authoritative kind of IRI (an
     # Infoscience unit over a GitHub account), then one that is not a `urn:`
     # stub: a `urn:pulse:` id is what extraction falls back to when it knows
     # no global identifier, so any real URL in the cluster is a better name.
     ordered = sorted(
         cluster.iris,
-        key=lambda iri: (resolver.authority(iri), iri.startswith("urn:"), iri),
+        key=lambda iri: (resolver.iri_rank(iri), iri.startswith("urn:"), iri),
     )
-    canonical = ordered[0]
-    return canonical, tuple(iri for iri in cluster.iris if iri != canonical)
+    canonical = identity_iri(ordered[0])
+    return canonical, _aliases(cluster, canonical)
+
+
+def _aliases(cluster: Cluster, canonical: str) -> tuple[str, ...]:
+    """Every IRI the cluster's records used, and its identity form, but `canonical`.
+
+    Both spellings: the one a run wrote is how older data refers to the
+    entity, and the identity form is how the references this pass read do.
+    """
+    seen: dict[str, None] = {}
+    for iri in cluster.iris:
+        seen.setdefault(iri, None)
+        seen.setdefault(identity_iri(iri), None)
+    return tuple(iri for iri in seen if iri != canonical)
 
 
 #: Bare identifier value -> the IRI form the canonical layer uses as a node id.
@@ -230,22 +244,58 @@ def _select(  # noqa: PLR0913 — the recency inputs are keyword-only extras
 
 
 def _authoritative(cluster: Cluster, prop: str, resolver: TypeResolver) -> Cluster:
-    """The records with the best-ranked IRI among those that give `prop`.
+    """The best-ranked records among those that give `prop`.
 
     A ROR record names a ROR organisation, an ORCID record a person; a GitHub
     display name counts only where no better-ranked record gives one. The
     rules after this one (recency, completeness) decide among what is left.
     """
-    if not resolver.iri_authority:
-        return cluster
     giving = [record for record in cluster.records if record.values(prop)]
+    if prop == _NAME:
+        giving = _named(giving, _logins(cluster))
     if not giving:
         return cluster
-    best = min(resolver.authority(record.iri) for record in giving)
-    kept = [record for record in giving if resolver.authority(record.iri) == best]
-    if len(kept) == len(cluster.records):
+    if resolver.authority:
+        best = min(resolver.rank(record) for record in giving)
+        giving = [record for record in giving if resolver.rank(record) == best]
+    if len(giving) == len(cluster.records):
         return cluster
-    return Cluster(entity_type=cluster.entity_type, records=kept)
+    return Cluster(entity_type=cluster.entity_type, records=giving)
+
+
+_NAME = "schema:name"
+
+#: A GitHub account, as an account IRI or a profile IRI, in identity form.
+_LOGIN_RE = re.compile(r"^(?:https://github\.com/|urn:pulse:[a-z-]+:github:)([a-z0-9-]{1,39})$")
+
+
+def _logins(cluster: Cluster) -> set[str]:
+    """The GitHub logins of the accounts the cluster's records are or point to."""
+    found: set[str] = set()
+    for record in cluster.records:
+        refs = [record.iri, *record.values("pulse:hasProfile"), *record.values("pulse:hasOrganizationProfile")]
+        for ref in refs:
+            if isinstance(ref, str) and (match := _LOGIN_RE.match(identity_iri(ref))):
+                found.add(match[1])
+    return found
+
+
+def _named(records: list[Record], logins: set[str]) -> list[Record]:
+    """`records` without those whose name is only the account's login.
+
+    GitHub shows the login where an account has no display name, and a run
+    that read only GitHub files that as the name (`supermaxiste`). It is a
+    name only when nothing better is known: a record that gives a real name,
+    from any source and however long ago, outranks it.
+    """
+    if not logins:
+        return records
+    named = [
+        record
+        for record in records
+        if any(str(value).casefold() not in logins for value in record.values(_NAME))
+    ]
+    return named or records
 
 
 def _select_most_complete(

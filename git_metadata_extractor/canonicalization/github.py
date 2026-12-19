@@ -109,11 +109,19 @@ _ACCOUNT_IRI_IN_ID_RE = re.compile(
 )
 
 
+#: A profile IRI minted for a GitHub account (`urn:pulse:profile:github:Login`,
+#: `urn:pulse:org-profile:github:Login`); `profile_iri` lowercases the login.
+_PROFILE_IRI_RE = re.compile(r"^(urn:pulse:[a-z-]+:github:)([A-Za-z0-9-]{1,39})$")
+
+
 def canonical_account_reference(value: str) -> str:
     """`value` with every GitHub account IRI in it made canonical (lowercase).
 
-    Accepts a plain id or a composite one; anything else comes back unchanged.
+    Accepts a plain id, a composite one or a GitHub profile IRI; anything else
+    comes back unchanged.
     """
+    if value.startswith("urn:pulse:"):
+        return _PROFILE_IRI_RE.sub(lambda match: match[1] + match[2].lower(), value)
     if "github.com/" not in value:
         return value
     return _ACCOUNT_IRI_IN_ID_RE.sub(lambda match: _BASE + match[1].lower(), value)
