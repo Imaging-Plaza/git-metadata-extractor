@@ -113,6 +113,80 @@ def _record_contributor_coverage(
     return coverage.model_dump()
 
 
+def _fork_parent(repository_metadata: dict[str, Any]) -> str | None:
+    """The `owner/repo` a fork was made from: its parent, else its network root."""
+    if not repository_metadata.get("fork"):
+        return None
+    for key in ("parent", "source"):
+        node = repository_metadata.get(key)
+        if not isinstance(node, dict):
+            continue
+        # GIMIE's fork target, the network root's fallback, is a full URL.
+        for value in (node.get("full_name"), node.get("html_url")):
+            if not isinstance(value, str):
+                continue
+            name = value.strip().removeprefix("https://github.com/").strip("/")
+            if name.count("/") == 1:
+                return name
+    return None
+
+
+def _without_upstream_contributors(
+    full_name: str,
+    repository_metadata: dict[str, Any],
+    lookup: ContributorLookup,
+    providers: ProviderSet,
+) -> ContributorLookup:
+    """A fork's contributors, less the people its parent already lists.
+
+    GitHub lists everyone whose commits a fork's default branch holds, so a fork
+    repeats its parent's contributors. Decision D2 (2026-12-21) keeps only those
+    who worked on the fork itself, read as: listed by the fork, not by the
+    parent. The parent's list is capped too, so this is approximate: someone who
+    committed to both is dropped, and an upstream contributor past the parent's
+    cut-off is kept. When the parent's list cannot be read the fork records no
+    contributors rather than its parent's, with coverage `unavailable`.
+    """
+    parent = _fork_parent(repository_metadata)
+    if parent is None or not lookup.contributors:
+        return lookup
+    try:
+        upstream = providers.github.get_contributors_with_coverage(parent)
+    except Exception as exc:  # noqa: BLE001 — degrade to no contributors, below
+        logger.warning(
+            "Contributors of %s, parent of fork %s, failed: %s",
+            parent,
+            full_name,
+            exc,
+        )
+        upstream = None
+    if upstream is None or not upstream.fetched:
+        coverage = lookup.coverage.model_copy(
+            update={
+                "status": "unavailable",
+                "reason": "fork_parent_contributors_unavailable",
+                "fork_of": parent,
+                "upstream_excluded": len(lookup.contributors),
+            },
+        )
+        return lookup.model_copy(update={"contributors": [], "coverage": coverage})
+    upstream_logins = {
+        str(row.get("login") or "").lower() for row in upstream.contributors
+    }
+    own = [
+        row
+        for row in lookup.contributors
+        if str(row.get("login") or "").lower() not in upstream_logins
+    ]
+    coverage = lookup.coverage.model_copy(
+        update={
+            "fork_of": parent,
+            "upstream_excluded": len(lookup.contributors) - len(own),
+        },
+    )
+    return lookup.model_copy(update={"contributors": own, "coverage": coverage})
+
+
 def _resolve_bookends_top_n() -> int:
     """How many contributors get a `get_commit_bookends` lookup.
 
@@ -546,7 +620,12 @@ def _optional_repository_context(
         return None
 
     try:
-        lookup = providers.github.get_contributors_with_coverage(full_name)
+        lookup = _without_upstream_contributors(
+            full_name,
+            repository_metadata,
+            providers.github.get_contributors_with_coverage(full_name),
+            providers,
+        )
         contributors = lookup.contributors
         contributor_coverage = _record_contributor_coverage(full_name, lookup, warnings)
     except Exception as exc:  # noqa: BLE001
@@ -748,13 +827,20 @@ async def gather_context(  # noqa: C901, PLR0915
 
         try:
             lookup = await asyncio.to_thread(providers.github.get_contributors_with_coverage, full_name)
-            contributors = lookup.contributors
         except Exception as exc:  # noqa: BLE001
             raise RequiredProviderUnavailableError(
                 provider="github",
                 operation="repository contributors lookup",
                 cause=exc,
             ) from exc
+        lookup = await asyncio.to_thread(
+            _without_upstream_contributors,
+            full_name,
+            repository_metadata,
+            lookup,
+            providers,
+        )
+        contributors = lookup.contributors
 
         contributor_coverage = _record_contributor_coverage(full_name, lookup, warnings)
         cap_warning = await asyncio.to_thread(

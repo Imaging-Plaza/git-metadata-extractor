@@ -19,6 +19,11 @@ class ContributorCoverage(DataModel):
     fallback_reason: str | None = None
     pages_fetched: int = 0
     returned_count: int = 0
+    #: The parent repository (`owner/repo`) when this is a fork's list, whose
+    #: own contributors were taken out of it.
+    fork_of: str | None = None
+    #: How many listed accounts were taken out as the parent's contributors.
+    upstream_excluded: int = 0
 
 
 class ContributorLookup(DataModel):

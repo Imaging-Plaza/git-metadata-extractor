@@ -258,3 +258,66 @@ def test_repository_context_raises_when_required_github_call_fails() -> None:
 
     with pytest.raises(RequiredProviderUnavailableError, match="repository metadata lookup"):
         asyncio.run(gather_context("repository", url_info, providers))
+
+
+class _ForkGitHubProvider(_DummyGitHubProvider):
+    """A fork of `upstream/Hello-World` whose list repeats its parent's people."""
+
+    def get_repository(self, full_name: str) -> dict[str, Any]:
+        return {
+            **super().get_repository(full_name),
+            "fork": True,
+            "parent": {"html_url": None, "full_name": "upstream/Hello-World"},
+        }
+
+    def get_contributors(self, full_name: str) -> list[dict[str, Any]]:
+        if full_name == "upstream/Hello-World":
+            return [{"login": "Alice"}, {"login": "bob"}]
+        return [{"login": "alice"}, {"login": "bob"}, {"login": "carol"}]
+
+
+_FORK = GitHubURLClassification(
+    normalized_url="https://github.com/octocat/Hello-World",
+    detected_type=GitHubURLType.REPOSITORY,
+    owner="octocat",
+    repo="Hello-World",
+)
+
+
+def test_a_fork_lists_only_the_people_its_parent_does_not() -> None:
+    """Decision D2 (2026-12-21): a fork's contributors are its own, not its parent's."""
+    providers = ProviderSet(github=_ForkGitHubProvider())
+
+    bundle = asyncio.run(gather_context("repository", _FORK, providers))
+
+    repository = bundle.context["repository"]
+    assert [row["login"] for row in repository["contributors"]] == ["carol"]
+    coverage = repository["contributor_coverage"]
+    assert (coverage["fork_of"], coverage["upstream_excluded"]) == (
+        "upstream/Hello-World",
+        2,
+    )
+
+
+def test_a_fork_whose_parent_cannot_be_read_lists_nobody() -> None:
+    """Without the parent's list the fork's own people cannot be told apart."""
+
+    class _UnreadableParent(_ForkGitHubProvider):
+        def get_contributors(self, full_name: str) -> list[dict[str, Any]]:
+            if full_name == "upstream/Hello-World":
+                message = "github unavailable"
+                raise RuntimeError(message)
+            return super().get_contributors(full_name)
+
+    bundle = asyncio.run(
+        gather_context("repository", _FORK, ProviderSet(github=_UnreadableParent())),
+    )
+
+    repository = bundle.context["repository"]
+    assert repository["contributors"] == []
+    coverage = repository["contributor_coverage"]
+    assert (coverage["status"], coverage["reason"]) == (
+        "unavailable",
+        "fork_parent_contributors_unavailable",
+    )
+    assert any("fork_parent_contributors_unavailable" in w for w in bundle.warnings)
