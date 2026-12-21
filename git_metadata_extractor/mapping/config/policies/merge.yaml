@@ -8,6 +8,8 @@ dispositions:
   org:hasUnit: union
   org:unitOf: union
   pulse:discipline: union
+  pulse:countedWork: union
+  pulse:describedBy: union
   pulse:hasAuthoredArticle: union
   pulse:hasContribution: union
   pulse:hasDeposit: union

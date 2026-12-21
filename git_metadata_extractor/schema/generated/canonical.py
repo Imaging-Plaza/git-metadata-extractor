@@ -60,6 +60,48 @@ class ArticleModel(BaseModel):
     )
 
 
+class CitationCountModel(BaseModel):
+    """pulse:CitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    dct_source: str = Field(
+        ...,
+        alias="dct:source",
+        description="The bibliographic source that made the count, e.g. <https://openalex.org/>.",
+    )
+    prov_generatedAtTime: datetime = Field(
+        ..., alias="prov:generatedAtTime", description="Counted At"
+    )
+    pulse_citationCount: int = Field(
+        ...,
+        alias="pulse:citationCount",
+        description="Distinct works citing any of the counted works.",
+    )
+    pulse_citationYear: int | None = Field(
+        None,
+        alias="pulse:citationYear",
+        description="Publication year of the citing works counted. Absent: all years.",
+    )
+    pulse_citationsOf: str = Field(
+        ...,
+        alias="pulse:citationsOf",
+        description="The software whose describing works are counted.",
+    )
+    pulse_countedWork: list[str] = Field(
+        ...,
+        alias="pulse:countedWork",
+        min_length=1,
+        description="A describing work of the software (pulse:describedBy) whose citations are included.",
+    )
+
+
 class ContributionModel(BaseModel):
     """pulse:Contribution
 
@@ -473,6 +515,11 @@ class RepositoryModel(BaseModel):
         extra="forbid",
     )
 
+    pulse_describedBy: list[str] | None = Field(
+        None,
+        alias="pulse:describedBy",
+        description="The work(s) that describe this software, which its authors ask to be cited for it (e.g. a CITATION.cff preferred-citation). Each is also a schema:citation.",
+    )
     pulse_discipline: list[Discipline] | None = Field(
         None,
         alias="pulse:discipline",
@@ -546,6 +593,7 @@ class RepositoryModel(BaseModel):
 #: `sh:targetClass` -> the model generated for its shape.
 MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "schema:ScholarlyArticle": ArticleModel,
+    "pulse:CitationCount": CitationCountModel,
     "pulse:Contribution": ContributionModel,
     "pulse:Deposit": DepositModel,
     "org:Membership": MembershipModel,
@@ -562,6 +610,15 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
 #: the shapes at generation time so no consumer has to re-derive it.
 SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
     "schema:ScholarlyArticle": frozenset({}),
+    "pulse:CitationCount": frozenset(
+        {
+            "dct:source",
+            "prov:generatedAtTime",
+            "pulse:citationCount",
+            "pulse:citationYear",
+            "pulse:citationsOf",
+        }
+    ),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionTo",

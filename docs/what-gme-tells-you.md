@@ -122,6 +122,7 @@ to follow the story.
     "schema:programmingLanguage": ["Python", "Jupyter Notebook"],
     "schema:dateCreated": "2023-03-14T09:30:00Z",
     "schema:citation": [{"@id": "https://doi.org/10.5555/cell-counter.2024"}],
+    "pulse:describedBy": [{"@id": "https://doi.org/10.5555/cell-counter.2024"}],
     "pulse:ownedBy": {"@id": "https://github.com/example-imaging-lab"},
     "pulse:repositoryType": "pulse:Software",
     "pulse:discipline": ["wd:Q7141", "wd:Q844240"],
@@ -259,8 +260,8 @@ The [API reference](v2-api-reference.md#response) lists every response field.
 
 ## Every field, in plain words
 
-The ontology defines ten kinds of things and 78 fields for this answer. The
-tables below list all of them. The **Status** column says what to expect:
+The ontology defines eleven kinds of things and 85 fields. The tables below
+list all of them. The **Status** column says what to expect:
 
 - **Required**: the ontology insists on it. If GME cannot find a required value,
   it still returns everything else and adds a warning.
@@ -285,7 +286,8 @@ repository.
 | `schema:license` | The license that says how others may reuse the code, as a link to the [SPDX license list](https://spdx.org/licenses/) | BSD 3-Clause | Optional |
 | `schema:programmingLanguage` | The programming languages the code is written in | Python, Jupyter Notebook | Optional |
 | `schema:dateCreated` | When the repository was created | 14 March 2023 | Optional |
-| `schema:citation` | Publications the authors ask you to cite when you use the software, read from files such as `CITATION.cff` | the paper | Optional |
+| `schema:citation` | Publications linked to the software: the ones its authors ask you to cite, and articles GME found about it | the paper | Optional |
+| `pulse:describedBy` | The paper that describes the software itself, which its authors ask you to cite, read from `CITATION.cff`, `CITATION.bib` or a "How to cite" section of the README. Related work the README mentions is never one | the paper | Optional |
 | `pulse:repositoryStars` | How many people starred (bookmarked) it on GitHub, at the time of the extraction | 42 | Optional |
 | `pulse:repositoryForks` | How many copies (forks) other people made of it | 7 | Optional |
 | `pulse:repositoryType` | What the repository mainly holds: software, data, documentation… ([values](#repository-types)) | `pulse:Software` | Optional |
@@ -462,6 +464,23 @@ listed for completeness:
 | `pulse:projectOutput` | The repositories and papers it produced |
 | `time:hasBeginning` | When it started |
 | `time:hasEnd` | When it ended |
+
+### Citation count (`pulse:CitationCount`)
+
+How many works cite the paper that describes a piece of software. **GME does
+not produce citation counts**: Open Pulse counts them later from
+`pulse:describedBy`, with OpenAlex, and keeps each count run in its own dated
+graph. A count changes every day while the repository's description does not,
+so it is not part of this answer. Its six fields are listed for completeness:
+
+| Field | What it means |
+|---|---|
+| `pulse:citationsOf` | The software whose paper is counted (required) |
+| `pulse:countedWork` | The papers counted together, such as the preprint and the journal version: a work citing both counts once (required) |
+| `pulse:citationCount` | How many distinct works cite them (required) |
+| `pulse:citationYear` | The year of the citing works, when the count is for one year only |
+| `prov:generatedAtTime` | When the count was made (required) |
+| `dct:source` | Who counted, such as OpenAlex (required) |
 
 ## What the codes mean
 

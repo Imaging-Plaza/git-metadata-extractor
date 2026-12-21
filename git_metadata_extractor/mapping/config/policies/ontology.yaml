@@ -19,6 +19,7 @@ raw_passthrough:
   - schema:author
   - schema:license
   - schema:citation
+  - pulse:describedBy
   - schema:dateCreated
   - schema:programmingLanguage
   - pulse:ownedBy
@@ -64,6 +65,7 @@ canonical_passthrough:
   - schema:author
   - schema:license
   - schema:citation
+  - pulse:describedBy
   - schema:dateCreated
   - schema:programmingLanguage
   - pulse:ownedBy
@@ -89,6 +91,7 @@ canonical_passthrough:
   - pulse:gitAuthorEmail
 iri_properties:
 - pulse:codeOfConduct
+- pulse:describedBy
 - pulse:externalReference
 - pulse:fundingConfig
 - pulse:publicCodeManifest

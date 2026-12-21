@@ -544,6 +544,11 @@ class RawRepositoryModel(BaseModel):
     pulse_dependsOn: list[str] | None = Field(
         None, alias="pulse:dependsOn", description="Depends On"
     )
+    pulse_describedBy: list[str] | None = Field(
+        None,
+        alias="pulse:describedBy",
+        description="The work(s) that describe this software, which its authors ask to be cited for it (e.g. a CITATION.cff preferred-citation). Each is also a schema:citation.",
+    )
     pulse_discipline: list[Discipline] | None = Field(
         None, alias="pulse:discipline", description="Discipline"
     )

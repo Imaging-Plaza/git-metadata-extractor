@@ -43,6 +43,7 @@ def _shapes(filename: str):
 def test_canonical_layer_contains_the_expected_entity_shapes() -> None:
     assert set(_shapes("ontology-shapes-canonical.ttl")) == {
         "ArticleShape",
+        "CitationCountShape",
         "ContributionShape",
         "DepositShape",
         "MembershipShape",

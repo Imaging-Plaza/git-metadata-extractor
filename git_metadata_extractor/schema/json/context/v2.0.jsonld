@@ -30,6 +30,9 @@
     "schema:citation": {
       "@type": "@id"
     },
+    "pulse:describedBy": {
+      "@type": "@id"
+    },
     "org:organization": {
       "@type": "@id"
     },

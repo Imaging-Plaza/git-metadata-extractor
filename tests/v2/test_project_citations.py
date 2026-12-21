@@ -23,7 +23,11 @@ from git_metadata_extractor.pipeline.stages.context_gather import (
     gather_context,
 )
 from git_metadata_extractor.pipeline.stages.jsonld_build import build_jsonld_output
-from git_metadata_extractor.pipeline.stages.output_assembly import assemble_output
+from git_metadata_extractor.pipeline.stages.output_assembly import (
+    _link_articles_to_root_repo,
+    _promote_project_citations,
+    assemble_output,
+)
 from git_metadata_extractor.pipeline.stages.raw_projection import project_raw
 from git_metadata_extractor.pipeline.stages.reconciliation import reconcile_entities
 from git_metadata_extractor.providers.detection.models import (
@@ -138,7 +142,8 @@ def test_requested_citation_survives_without_infoscience_in_both_layers(
     assert not strict.invalid_entities, strict.warnings
     assembled = assemble_output(reconciled, strict)
     intermediate = build_jsonld_output(
-        assembled=assembled, jsonld_context=load_jsonld_context(),
+        assembled=assembled,
+        jsonld_context=load_jsonld_context(),
     )
     canonical = project_canonical(intermediate["@graph"])
     raw = project_raw(intermediate["@graph"], run_id="citation-test")
@@ -146,7 +151,47 @@ def test_requested_citation_survives_without_infoscience_in_both_layers(
     raw_repo = next(n for n in raw["@graph"] if n["@id"] == repo["id"])
     for node in (canonical_repo, raw_repo):
         assert node.get("schema:citation") == [{"@id": expected}]
+        assert node.get("pulse:describedBy") == [{"@id": expected}]
     assert "_project_citations" not in json.dumps(intermediate)
+
+
+def test_only_the_requested_paper_describes_the_software():
+    """A linked article is a citation; only the requested paper is the software's own.
+
+    `schema:citation` collects every article the extraction links to the
+    repository, so counting citations through it would credit a tool with the
+    papers its README mentions. `pulse:describedBy` keeps the paper the
+    repository asks to be cited for.
+    """
+    own = "https://doi.org/10.1234/own-paper"
+    related = "https://doi.org/10.1234/related-work"
+    root = {
+        "id": "https://github.com/owner/tool",
+        "type": "schema:SoftwareSourceCode",
+        "_project_citations": [
+            {"iri": own, "source": "CITATION.cff"},
+            {"iri": own, "source": "README"},
+            {"iri": "https://example.org/not-a-paper", "source": "README"},
+        ],
+    }
+    article = {"id": related, "type": "schema:ScholarlyArticle"}
+
+    _promote_project_citations([root, article])
+    root, _ = _link_articles_to_root_repo(root, [article])
+
+    assert root["schema:citation"] == [own, related]
+    assert root["pulse:describedBy"] == [own]
+    assert "_project_citations" not in root
+
+
+def test_a_repository_without_a_requested_paper_has_no_describing_work():
+    root = {
+        "id": "https://github.com/owner/tool",
+        "type": "schema:SoftwareSourceCode",
+        "_project_citations": [],
+    }
+    _promote_project_citations([root])
+    assert "pulse:describedBy" not in root
 
 
 @pytest.mark.parametrize("context_path", ["direct", "gathered", "optional"])
