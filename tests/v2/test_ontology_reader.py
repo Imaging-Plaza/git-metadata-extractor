@@ -53,6 +53,7 @@ def test_canonical_layer_contains_the_expected_entity_shapes() -> None:
         "PlatformProfileShape",
         "ProjectShape",
         "RepositoryShape",
+        "YearlyCitationCountShape",
     }
 
 
@@ -99,19 +100,48 @@ def test_organization_identity_is_ror_or_a_profile() -> None:
     assert flattened == {"pulse:ror", "pulse:hasOrganizationProfile"}
 
 
-def test_sh_or_with_a_branch_requiring_no_value_yields_no_alternatives() -> None:
-    """An article's citation count comes with its date, but neither is needed.
+_SH_OR_FIXTURE = """\
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix pulse: <https://open-pulse.epfl.ch/ontology#> .
+@prefix schema: <http://schema.org/> .
 
-    `ArticleShape` says so with `sh:or ( [count maxCount 0] [date minCount 1] )`.
-    Read as identity alternatives, that would demand a count or a date on every
-    article, rejecting articles the shape accepts. It is left to SHACL.
+pulse:OptionalPairShape a sh:NodeShape ;
+    sh:targetClass schema:Thing ;
+    sh:or (
+        [ sh:property [ sh:path pulse:citationCount ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path pulse:citationCountDate ; sh:minCount 1 ] ]
+    ) .
+
+pulse:EitherShape a sh:NodeShape ;
+    sh:targetClass schema:Organization ;
+    sh:or (
+        [ sh:property [ sh:path pulse:ror ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path pulse:hasOrganizationProfile ; sh:minCount 1 ] ]
+    ) .
+"""
+
+
+def test_sh_or_with_a_branch_requiring_no_value_yields_no_alternatives(
+    tmp_path: Path,
+) -> None:
+    """A branch that requires no value is not an identity alternative.
+
+    `sh:or ( [count maxCount 0] [date minCount 1] )` accepts a node with
+    neither. Read as identity alternatives, it would demand a count or a date
+    of every node, rejecting nodes the shape accepts, so it is left to SHACL.
+    An `sh:or` whose every branch requires a value is still read.
     """
-    article = _shapes("ontology-shapes-canonical.ttl")["ArticleShape"]
+    from ontology_reader import read_shapes  # noqa: PLC0415
 
-    assert article.identity_alternatives == []
-    for path in ("pulse:citationCount", "pulse:citationCountDate"):
-        constraint = next(p for p in article.properties if p.path == path)
-        assert not constraint.required
+    path = tmp_path / "shapes.ttl"
+    path.write_text(_SH_OR_FIXTURE)
+    shapes = {shape.local_name: shape for shape in read_shapes(path)}
+
+    assert shapes["OptionalPairShape"].identity_alternatives == []
+    assert shapes["EitherShape"].identity_alternatives == [
+        ["pulse:ror"],
+        ["pulse:hasOrganizationProfile"],
+    ]
 
 
 def test_inline_and_named_property_shapes_are_both_read() -> None:

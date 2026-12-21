@@ -416,13 +416,13 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
         out["pulse:keyword"] = keywords
 
     # The deposit read from the article's own fields, and any the article
-    # describes inline (its OpenAlex record), plus its yearly citation counts.
+    # describes inline (its OpenAlex record), plus its citation count nodes.
     # Each deposit reference sits in the slice of its own platform, except one
     # a citation document named: the document, not that platform, said it.
     first = _deposit(node, out["@id"])
     if first is not None and _cited_by_document(node):
         first[_DESCRIBED_BY_DOCUMENT] = True
-    deposits, yearly = article_companions(
+    deposits, counts = article_companions(
         node,
         out["@id"],
         deposit_mapping="raw.deposit",
@@ -430,9 +430,9 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
     )
     if deposits:
         out["pulse:hasDeposit"] = [{"@id": d["@id"]} for d in deposits]
-    if yearly:
-        out["pulse:hasYearlyCitationCount"] = [{"@id": y["@id"]} for y in yearly]
-    return out, [*deposits, *yearly]
+    if counts:
+        out["pulse:hasCitationCount"] = [{"@id": counts[0]["@id"]}]
+    return out, [*deposits, *counts]
 
 
 _PAIR = {

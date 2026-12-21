@@ -37,31 +37,21 @@ class ArticleModel(BaseModel):
         extra="forbid",
     )
 
-    pulse_citationCount: int | None = Field(
-        None,
-        alias="pulse:citationCount",
-        description="Works citing this article, as a bibliographic source reported it on the pulse:citationCountDate.",
-    )
-    pulse_citationCountDate: date | None = Field(
-        None,
-        alias="pulse:citationCountDate",
-        description="When the citation counts were read from the bibliographic source.",
-    )
     pulse_doi: list[
         Annotated[str, Field(pattern="^10\\.\\d{4,9}/[-._;()/:a-zA-Z0-9]+$")]
     ] = Field(
         ..., alias="pulse:doi", min_length=1, description="Standard DOI validation."
+    )
+    pulse_hasCitationCount: str | None = Field(
+        None,
+        alias="pulse:hasCitationCount",
+        description="How many works cite this article, and on what date that was read.",
     )
     pulse_hasDeposit: list[str] = Field(
         ...,
         alias="pulse:hasDeposit",
         min_length=1,
         description="Platform-specific deposits of this article (e.g. its Zenodo record, its Infoscience entry, its arXiv submission). Each carries that platform's own internal ID, access right, publisher and publication date.",
-    )
-    pulse_hasYearlyCitationCount: list[str] | None = Field(
-        None,
-        alias="pulse:hasYearlyCitationCount",
-        description="The citation count for one publication year of the citing works.",
     )
     schema_author: list[str] = Field(
         ...,
@@ -87,14 +77,17 @@ class CitationCountModel(BaseModel):
     )
 
     pulse_citationCount: int = Field(
-        ...,
-        alias="pulse:citationCount",
-        description="Works citing the article that were published in that year.",
+        ..., alias="pulse:citationCount", description="Works citing the article."
     )
-    pulse_citationYear: int = Field(
+    pulse_citationCountDate: date = Field(
         ...,
-        alias="pulse:citationYear",
-        description="Publication year of the citing works counted.",
+        alias="pulse:citationCountDate",
+        description="When the count was read from the bibliographic source.",
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None,
+        alias="pulse:hasYearlyCitationCount",
+        description="The count for one publication year of the citing works, read on the same date.",
     )
 
 
@@ -586,6 +579,29 @@ class RepositoryModel(BaseModel):
     )
 
 
+class YearlyCitationCountModel(BaseModel):
+    """pulse:YearlyCitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int = Field(
+        ...,
+        alias="pulse:citationCount",
+        description="Works citing the article that were published in that year.",
+    )
+    pulse_citationYear: int = Field(
+        ...,
+        alias="pulse:citationYear",
+        description="Publication year of the citing works counted.",
+    )
+
+
 #: `sh:targetClass` -> the model generated for its shape.
 MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "schema:ScholarlyArticle": ArticleModel,
@@ -599,16 +615,17 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "pulse:PlatformProfile": PlatformProfileModel,
     "schema:Project": ProjectModel,
     "schema:SoftwareSourceCode": RepositoryModel,
+    "pulse:YearlyCitationCount": YearlyCitationCountModel,
 }
 
 
 #: Properties this layer gives `sh:maxCount 1`, per target class. Read off
 #: the shapes at generation time so no consumer has to re-derive it.
 SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
-    "schema:ScholarlyArticle": frozenset(
+    "schema:ScholarlyArticle": frozenset({"pulse:hasCitationCount"}),
+    "pulse:CitationCount": frozenset(
         {"pulse:citationCount", "pulse:citationCountDate"}
     ),
-    "pulse:CitationCount": frozenset({"pulse:citationCount", "pulse:citationYear"}),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionTo",
@@ -662,5 +679,8 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "pulse:repositoryHandle",
             "pulse:repositoryStars",
         }
+    ),
+    "pulse:YearlyCitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationYear"}
     ),
 }

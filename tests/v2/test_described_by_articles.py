@@ -17,6 +17,7 @@ import pytest
 from git_metadata_extractor.pipeline.run import ASSEMBLED_CHAIN
 from git_metadata_extractor.pipeline.stages import described_by_articles as stage
 from git_metadata_extractor.pipeline.stages.canonical_projection import (
+    citation_counts,
     project_canonical,
 )
 from git_metadata_extractor.pipeline.stages.jsonld_build import (
@@ -37,6 +38,8 @@ from git_metadata_extractor.validation.layers import Layer, validate_layer
 
 REPO = "https://github.com/example/tool"
 DOI = "https://doi.org/10.1000/tool-paper"
+#: The article's citation count node; its years are `{COUNT}:<year>`.
+COUNT = "urn:pulse:citations:10.1000/tool-paper"
 ARXIV = "https://arxiv.org/abs/2401.01234v2"
 JOURNAL_DOI = "https://doi.org/10.1000/journal-version"
 CARBERRY = "https://orcid.org/0000-0002-1825-0097"
@@ -220,9 +223,9 @@ def test_a_declared_doi_becomes_an_article_with_its_counts(
     [article] = _by_type(out, "schema:ScholarlyArticle")
     assert article["id"] == DOI
     assert article["schema:name"] == "Tool: a toolkit for example science"
-    assert article["pulse:citationCount"] == 42  # noqa: PLR2004
-    assert article["pulse:citationCountDate"]
-    assert article["pulse:hasYearlyCitationCount"] == [
+    assert _count(article)["pulse:citationCount"] == 42  # noqa: PLR2004
+    assert _count(article)["pulse:citationCountDate"]
+    assert _count(article)["pulse:hasYearlyCitationCount"] == [
         {"pulse:citationYear": 2025, "pulse:citationCount": 17},
         {"pulse:citationYear": 2026, "pulse:citationCount": 21},
     ]
@@ -364,7 +367,7 @@ def test_an_article_already_in_the_graph_is_enriched_not_duplicated(
     assert article["id"] == existing["id"]
     assert article["schema:name"] == "Tool (Infoscience title)"
     assert article["schema:author"] == ["https://github.com/octo"]
-    assert article["pulse:citationCount"] == 42  # noqa: PLR2004
+    assert _count(article)["pulse:citationCount"] == 42  # noqa: PLR2004
     # No author stubs: the article's authors were left alone.
     assert [p["id"] for p in _by_type(out, "schema:Person")] == [
         "https://github.com/octo",
@@ -433,8 +436,8 @@ def test_a_cache_hit_keeps_the_date_the_count_was_read(
 
     assert session.calls == []
     [article] = _by_type(out, "schema:ScholarlyArticle")
-    assert article["pulse:citationCountDate"] == "2026-10-01"
-    assert article["pulse:citationCount"] == 42  # noqa: PLR2004
+    assert _count(article)["pulse:citationCountDate"] == "2026-10-01"
+    assert _count(article)["pulse:citationCount"] == 42  # noqa: PLR2004
 
 
 def test_an_expired_entry_is_read_again(
@@ -453,8 +456,8 @@ def test_an_expired_entry_is_read_again(
 
     assert len(session.calls) == 1
     [article] = _by_type(out, "schema:ScholarlyArticle")
-    assert article["pulse:citationCount"] == 99  # noqa: PLR2004
-    assert article["pulse:citationCountDate"] != "2026-01-01"
+    assert _count(article)["pulse:citationCount"] == 99  # noqa: PLR2004
+    assert _count(article)["pulse:citationCountDate"] != "2026-01-01"
     # And the fresh answer is cached for the next run.
     again = _Session([])
     _run(monkeypatch, _assembled(DOI), again, cache=cache)
@@ -477,6 +480,11 @@ def test_an_unknown_doi_is_cached_too(
 # --------------------------------------------------------------------------
 # the projections
 # --------------------------------------------------------------------------
+
+
+def _count(article: dict[str, Any]) -> dict[str, Any]:
+    """The inline citation count the stage writes on a flat article."""
+    return article["pulse:hasCitationCount"]
 
 
 def _projected(assembled: AssembledOutput) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -512,13 +520,18 @@ def test_both_layers_conform_with_a_new_article(
 
     nodes = _nodes(canonical)
     article = nodes[DOI]
-    assert article["pulse:citationCount"] == 42  # noqa: PLR2004
     assert article["pulse:hasDeposit"] == [{"@id": "urn:pulse:deposit:openalex:W1"}]
-    assert {ref["@id"] for ref in article["pulse:hasYearlyCitationCount"]} == {
-        "urn:pulse:citations:10.1000/tool-paper:2025",
-        "urn:pulse:citations:10.1000/tool-paper:2026",
+    assert article["pulse:hasCitationCount"] == [{"@id": COUNT}]
+    count = nodes[COUNT]
+    assert count["@type"] == "pulse:CitationCount"
+    assert count["pulse:citationCount"] == 42  # noqa: PLR2004
+    assert count["pulse:citationCountDate"]
+    assert {ref["@id"] for ref in count["pulse:hasYearlyCitationCount"]} == {
+        f"{COUNT}:2025",
+        f"{COUNT}:2026",
     }
-    year_2025 = nodes["urn:pulse:citations:10.1000/tool-paper:2025"]
+    year_2025 = nodes[f"{COUNT}:2025"]
+    assert year_2025["@type"] == "pulse:YearlyCitationCount"
     assert year_2025["pulse:citationCount"] == 17  # noqa: PLR2004
     assert nodes["urn:pulse:deposit:openalex:W1"]["schema:publisher"] == "Example Press"
     ada = nodes["https://openalex.org/A2"]
@@ -530,13 +543,28 @@ def test_both_layers_conform_with_a_new_article(
 
     graphs = {g["@id"]: _nodes(g) for g in substrate["@graph"]}
     openalex = graphs["urn:pulse:output:cited:openalex"]
-    assert {
-        DOI,
-        "urn:pulse:deposit:openalex:W1",
-        "urn:pulse:citations:10.1000/tool-paper:2025",
-    } <= set(openalex)
+    # The count, and the yearly parts it names, sit with the article slice.
+    assert {DOI, "urn:pulse:deposit:openalex:W1", COUNT, f"{COUNT}:2025"} <= set(
+        openalex,
+    )
     result = validate_layer(substrate, Layer.SUBSTRATE, quads=True)
     assert result.conforms, result.violations
+
+
+@pytest.mark.parametrize(
+    "described",
+    [
+        {"pulse:citationCount": 42},
+        {"pulse:citationCountDate": "2026-12-21"},
+        {"pulse:citationCount": -1, "pulse:citationCountDate": "2026-12-21"},
+    ],
+    ids=["count-without-date", "date-without-count", "negative-count"],
+)
+def test_a_count_is_minted_only_with_its_date(described: dict[str, Any]) -> None:
+    """`CitationCountShape` needs the count and its date together."""
+    article = {"@id": DOI, "pulse:doi": DOI, "pulse:hasCitationCount": described}
+
+    assert citation_counts(article) == []
 
 
 def test_an_enriched_infoscience_article_keeps_each_source_in_its_slice(
@@ -574,18 +602,19 @@ def test_an_enriched_infoscience_article_keeps_each_source_in_its_slice(
     openalex = graphs["urn:pulse:output:cited:openalex"]
     # Infoscience said what the article is and where it deposited it.
     assert infoscience[DOI]["schema:name"] == "Tool"
-    assert "pulse:citationCount" not in infoscience[DOI]
+    assert "pulse:hasCitationCount" not in infoscience[DOI]
     assert (
         "urn:pulse:deposit:infoscience:0f6a4a8e-7d0b-4a8f-9a3c-1b2c3d4e5f60"
         in infoscience
     )
     # OpenAlex said how often it is cited, and where it holds its record.
-    assert openalex[DOI]["pulse:citationCount"] == 42  # noqa: PLR2004
+    assert openalex[DOI]["pulse:hasCitationCount"] == [{"@id": COUNT}]
+    assert openalex[COUNT]["pulse:citationCount"] == 42  # noqa: PLR2004
     assert openalex[DOI]["pulse:hasDeposit"] == [
         {"@id": "urn:pulse:deposit:openalex:W1"},
     ]
     assert "urn:pulse:deposit:openalex:W1" in openalex
-    assert "urn:pulse:citations:10.1000/tool-paper:2026" in openalex
+    assert f"{COUNT}:2026" in openalex
     assert validate_layer(substrate, Layer.SUBSTRATE, quads=True).conforms
 
 

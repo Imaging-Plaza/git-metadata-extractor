@@ -474,38 +474,60 @@ def described_deposits(
     return deposits
 
 
-def citation_count_iri(doi: str, year: int) -> str:
-    """One article's citations in one year: the same node in every run."""
-    return f"urn:pulse:citations:{doi.lower()}:{year}"
+def citation_count_iri(doi: str, year: int | None = None) -> str:
+    """An article's citation count, or one year of it: the same node in every run."""
+    base = f"urn:pulse:citations:{doi.lower()}"
+    return base if year is None else f"{base}:{year}"
 
 
-def yearly_citation_counts(node: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """`pulse:CitationCount` nodes from the article's inline yearly counts.
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
-    Keyed by DOI and year, so the unifier sees one node per article and year
-    and keeps the latest count. An article without a DOI gets none.
+
+def citation_counts(node: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The article's `pulse:CitationCount` node, then its yearly nodes.
+
+    Read from the article's inline `pulse:hasCitationCount`. Keyed by DOI (and
+    year), so the unifier sees one node per article (and year) and keeps the
+    latest reading. Nothing is minted without a DOI, or without both the count
+    and its date: `CitationCountShape` requires the two together.
     """
     doi = bare_doi(
-        node.get("schema:identifier") or node.get("pulse:doi") or node.get("@id")
+        node.get("schema:identifier") or node.get("pulse:doi") or node.get("@id"),
     )
-    if not doi:
+    described = node.get("pulse:hasCitationCount")
+    if isinstance(described, list):
+        described = described[0] if described else None
+    if not doi or not isinstance(described, dict):
         return []
-    counts: dict[str, dict[str, Any]] = {}
-    for item in _as_list(node.get("pulse:hasYearlyCitationCount")):
+    count = described.get("pulse:citationCount")
+    date = described.get("pulse:citationCountDate")
+    if not _is_count(count) or _is_empty(date):
+        return []
+    yearly: dict[str, dict[str, Any]] = {}
+    for item in _as_list(described.get("pulse:hasYearlyCitationCount")):
         if not isinstance(item, dict):
             continue
         year = item.get("pulse:citationYear")
-        count = item.get("pulse:citationCount")
-        if not isinstance(year, int) or not isinstance(count, int) or count < 0:
+        year_count = item.get("pulse:citationCount")
+        if not isinstance(year, int) or not _is_count(year_count):
             continue
         iri = citation_count_iri(doi, year)
-        counts[iri] = {
+        yearly[iri] = {
             "@id": iri,
-            "@type": "pulse:CitationCount",
+            "@type": "pulse:YearlyCitationCount",
             "pulse:citationYear": year,
-            "pulse:citationCount": count,
+            "pulse:citationCount": year_count,
         }
-    return list(counts.values())
+    total: dict[str, Any] = {
+        "@id": citation_count_iri(doi),
+        "@type": "pulse:CitationCount",
+        "pulse:citationCount": count,
+        "pulse:citationCountDate": date,
+    }
+    if yearly:
+        total["pulse:hasYearlyCitationCount"] = [{"@id": iri} for iri in yearly]
+    return [total, *yearly.values()]
 
 
 def article_companions(
@@ -515,7 +537,8 @@ def article_companions(
     deposit_mapping: str,
     first_deposit: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """An article's deposits (the one read from its fields first) and yearly counts."""
+    """An article's deposits (the one read from its fields first) and its
+    citation count nodes (the count first, then its years)."""
     deposits: dict[str, dict[str, Any]] = {}
     for deposit in [
         first_deposit,
@@ -523,7 +546,7 @@ def article_companions(
     ]:
         if deposit is not None:
             deposits.setdefault(deposit["@id"], deposit)
-    return list(deposits.values()), yearly_citation_counts(node)
+    return list(deposits.values()), citation_counts(node)
 
 
 def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
@@ -532,7 +555,7 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
     if doi:
         out["pulse:doi"] = [doi]
 
-    deposits, yearly = article_companions(
+    deposits, counts = article_companions(
         node,
         out["@id"],
         deposit_mapping="canonical.deposit",
@@ -540,9 +563,9 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
     )
     if deposits:
         out["pulse:hasDeposit"] = [{"@id": d["@id"]} for d in deposits]
-    if yearly:
-        out["pulse:hasYearlyCitationCount"] = [{"@id": y["@id"]} for y in yearly]
-    return out, [*deposits, *yearly]
+    if counts:
+        out["pulse:hasCitationCount"] = [{"@id": counts[0]["@id"]}]
+    return out, [*deposits, *counts]
 
 
 #: Types projected without minting any companion nodes.
@@ -627,10 +650,10 @@ __all__ = [
     "bare_handle",
     "bare_orcid",
     "citation_count_iri",
+    "citation_counts",
     "deposit_iri",
     "described_deposits",
     "profile_iri",
     "profile_urls",
     "project_canonical",
-    "yearly_citation_counts",
 ]

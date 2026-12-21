@@ -31,8 +31,6 @@ raw_passthrough:
   - schema:author
   - schema:sourceOrganization
   - schema:dateCreated
-  - pulse:citationCount
-  - pulse:citationCountDate
   pulse:Contribution:
   - pulse:contributionTo
   - schema:author
@@ -78,8 +76,6 @@ canonical_passthrough:
   - schema:name
   - schema:author
   - schema:sourceOrganization
-  - pulse:citationCount
-  - pulse:citationCountDate
   org:Membership:
   - org:organization
   - org:role
@@ -137,11 +133,9 @@ registry_platforms:
 source_by_property:
   pulse:orcidIdentifier: pulse:ORCID
   pulse:ror: pulse:ROR
-  # Only OpenAlex counts citations, so an article's counts sit in the OpenAlex
+  # Only OpenAlex counts citations, so an article's count sits in the OpenAlex
   # slice even when another source (Infoscience, a CITATION.cff) described it.
-  pulse:citationCount: pulse:OpenAlex
-  pulse:citationCountDate: pulse:OpenAlex
-  pulse:hasYearlyCitationCount: pulse:OpenAlex
+  pulse:hasCitationCount: pulse:OpenAlex
 # References to companion nodes that name their own platform, routed value by
 # value: a person's profiles, and an article's deposits.
 profile_ref_properties:

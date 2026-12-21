@@ -11,11 +11,12 @@ OpenAlex work record (`providers.openalex`) and:
   authors and name are left as they are;
 - otherwise **creates** it: name, DOI, authors and the OpenAlex record.
 
-Either way the article gets its citation count as OpenAlex reported it, the
-date OpenAlex reported it (`pulse:citationCountDate`: when the record was read,
-which a cache hit does not change), and one count per publication year of the
-citing works. A count is a reading on a date, like a repository's stars, so
-the unifier keeps the latest (`merge.yaml` `recency_properties`).
+Either way the article gets its citation count (`pulse:hasCitationCount`):
+how many works cite it as OpenAlex reported it, the date OpenAlex reported it
+(`pulse:citationCountDate`: when the record was read, which a cache hit does
+not change), and one count per publication year of the citing works. A count
+is a reading on a date, like a repository's stars, so the unifier keeps the
+latest (`merge.yaml` `recency_properties`).
 
 **One work, one article.** Two declared IRIs OpenAlex resolves to one work
 (a preprint OpenAlex merged into its journal version) become one article, and
@@ -28,12 +29,13 @@ matched against the graph. One without is known by their OpenAlex author id,
 which the projections turn into an OpenAlex profile, so PersonShape's
 "ORCID or a profile" rule holds and the IRI is the same in every run.
 
-**What it writes on the flat article** (read by both projections):
-`pulse:citationCount`, `pulse:citationCountDate`, and two lists of inline
-descriptions that the projections mint as nodes: `pulse:hasDeposit` (the
-OpenAlex record, a `pulse:Deposit`) and `pulse:hasYearlyCitationCount` (one
-`pulse:CitationCount` per year). Public keys, because the canonical
-projection reads the public payload and never sees `_` fields.
+**What it writes on the flat article** (read by both projections): inline
+descriptions that the projections mint as nodes, `pulse:hasDeposit` (the
+OpenAlex record, a `pulse:Deposit`) and `pulse:hasCitationCount` (a
+`pulse:CitationCount` with its count, its date and a
+`pulse:hasYearlyCitationCount` list, one `pulse:YearlyCitationCount` per
+year). Public keys, because the canonical projection reads the public payload
+and never sees `_` fields.
 
 **Fails open.** When OpenAlex cannot be read, the repository keeps its bare
 `describedBy` IRIs and the run records a warning. A DOI OpenAlex does not know
@@ -269,14 +271,17 @@ def _record_counts(
         ]
         article["pulse:hasDeposit"] = [*kept, deposit]
     count = work.get("cited_by_count")
-    if not isinstance(count, int):
+    # A count is a reading on a date: one without the other is never written.
+    if not isinstance(count, int) or not fetched_on:
         return
-    article["pulse:citationCount"] = count
-    article["pulse:citationCountDate"] = fetched_on
-    article["pulse:hasYearlyCitationCount"] = [
-        {"pulse:citationYear": item["year"], "pulse:citationCount": item["count"]}
-        for item in work.get("counts_by_year") or []
-    ]
+    article["pulse:hasCitationCount"] = {
+        "pulse:citationCount": count,
+        "pulse:citationCountDate": fetched_on,
+        "pulse:hasYearlyCitationCount": [
+            {"pulse:citationYear": item["year"], "pulse:citationCount": item["count"]}
+            for item in work.get("counts_by_year") or []
+        ],
+    }
 
 
 def _new_article(

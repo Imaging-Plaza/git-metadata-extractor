@@ -161,12 +161,6 @@ class RawArticleModel(BaseModel):
         extra="forbid",
     )
 
-    pulse_citationCount: int | None = Field(
-        None, alias="pulse:citationCount", description="Citation Count"
-    )
-    pulse_citationCountDate: date | None = Field(
-        None, alias="pulse:citationCountDate", description="Citation Count Date"
-    )
     pulse_conceptDoi: str | None = Field(
         None,
         alias="pulse:conceptDoi",
@@ -186,14 +180,14 @@ class RawArticleModel(BaseModel):
     pulse_fileCount: int | None = Field(
         None, alias="pulse:fileCount", description="Files"
     )
+    pulse_hasCitationCount: str | None = Field(
+        None, alias="pulse:hasCitationCount", description="Citation Count"
+    )
     pulse_hasDeposit: list[str] | None = Field(
         None, alias="pulse:hasDeposit", description="Has Deposit"
     )
     pulse_hasExternalIdentifier: list[str] | None = Field(
         None, alias="pulse:hasExternalIdentifier", description="Has External Identifier"
-    )
-    pulse_hasYearlyCitationCount: list[str] | None = Field(
-        None, alias="pulse:hasYearlyCitationCount", description="Yearly Citation Count"
     )
     pulse_keyword: list[str] | None = Field(
         None, alias="pulse:keyword", description="Keyword"
@@ -249,8 +243,11 @@ class RawCitationCountModel(BaseModel):
     pulse_citationCount: int | None = Field(
         None, alias="pulse:citationCount", description="Citation Count"
     )
-    pulse_citationYear: int | None = Field(
-        None, alias="pulse:citationYear", description="Citation Year"
+    pulse_citationCountDate: date | None = Field(
+        None, alias="pulse:citationCountDate", description="Citation Count Date"
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None, alias="pulse:hasYearlyCitationCount", description="Yearly Citation Count"
     )
 
 
@@ -725,6 +722,25 @@ class RawRepositoryModel(BaseModel):
     schema_url: str | None = Field(None, alias="schema:url", description="Homepage")
 
 
+class RawYearlyCitationCountModel(BaseModel):
+    """pulse:YearlyCitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int | None = Field(
+        None, alias="pulse:citationCount", description="Citation Count"
+    )
+    pulse_citationYear: int | None = Field(
+        None, alias="pulse:citationYear", description="Citation Year"
+    )
+
+
 class SourceSnapshotModel(BaseModel):
     """pulse:SourceSnapshot
 
@@ -768,6 +784,7 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "schema:Person": RawPersonModel,
     "pulse:PlatformProfile": RawPlatformProfileModel,
     "schema:SoftwareSourceCode": RawRepositoryModel,
+    "pulse:YearlyCitationCount": RawYearlyCitationCountModel,
     "pulse:SourceSnapshot": SourceSnapshotModel,
 }
 
@@ -796,10 +813,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
     "pulse:Funding": frozenset({"schema:funder", "time:hasEnd"}),
     "schema:ScholarlyArticle": frozenset(
         {
-            "pulse:citationCount",
-            "pulse:citationCountDate",
             "pulse:conceptDoi",
             "pulse:fileCount",
+            "pulse:hasCitationCount",
             "pulse:partOfRun",
             "pulse:version",
             "schema:dateCreated",
@@ -808,7 +824,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:license",
         }
     ),
-    "pulse:CitationCount": frozenset({"pulse:citationCount", "pulse:citationYear"}),
+    "pulse:CitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationCountDate"}
+    ),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionCount",
@@ -913,6 +931,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:description",
             "schema:url",
         }
+    ),
+    "pulse:YearlyCitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationYear"}
     ),
     "pulse:SourceSnapshot": frozenset(
         {

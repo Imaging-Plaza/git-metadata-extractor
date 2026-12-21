@@ -89,6 +89,8 @@ resolvers:
     match_keys: []
   pulse:CitationCount:
     match_keys: []
+  pulse:YearlyCitationCount:
+    match_keys: []
   pulse:Contribution:
     match_keys: []
   org:Membership:
@@ -110,8 +112,8 @@ kept_when_absent:
 recency_properties:
 - pulse:repositoryStars
 - pulse:repositoryForks
-# A paper's citation counts, as OpenAlex reported them on a date: a total on
-# the article, and one per year on its pulse:CitationCount nodes.
+# A paper's citation count, as OpenAlex reported it on a date
+# (pulse:CitationCount), and its yearly parts (pulse:YearlyCitationCount).
 - pulse:citationCount
 - pulse:citationCountDate
 - schema:name

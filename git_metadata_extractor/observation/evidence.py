@@ -314,6 +314,7 @@ _PART_LINKS = frozenset(
         "pulse:hasProfile",
         "pulse:hasOrganizationProfile",
         "pulse:hasDeposit",
+        "pulse:hasCitationCount",
         "pulse:hasYearlyCitationCount",
     },
 )

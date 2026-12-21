@@ -84,12 +84,14 @@ _NAMES_SUBJECT: tuple[str, ...] = (
     "schema:author",
 )
 #: The reverse direction routes by the *copy* that names the dependent: an
-#: article's OpenAlex deposit and yearly counts are named by its OpenAlex slice,
-#: its Infoscience deposit by its Infoscience slice.
+#: article's OpenAlex deposit and citation count are named by its OpenAlex
+#: slice, its Infoscience deposit by its Infoscience slice. A dependent's own
+#: dependents (the count's yearly parts) follow it.
 _NAMED_BY_SUBJECT: tuple[str, ...] = (
     "org:hasMembership",
     "pulse:hasContribution",
     "pulse:hasDeposit",
+    "pulse:hasCitationCount",
     "pulse:hasYearlyCitationCount",
 )
 
@@ -227,7 +229,12 @@ def _claimed_dependents(
     nodes: Iterable[Mapping[str, Any]],
     anchored: Mapping[str, list[str]],
 ) -> dict[str, str]:
-    """Reverse index: dependent id -> the graph of the entity that claims it."""
+    """Reverse index: dependent id -> the graph of the entity that claims it.
+
+    Transitive: a dependent that names dependents of its own (an article's
+    citation count names its yearly parts) passes its graph on to them.
+    """
+    nodes = list(nodes)
     claimed: dict[str, str] = {}
     for node in nodes:
         graphs = anchored.get(str(node.get("@id")))
@@ -237,12 +244,24 @@ def _claimed_dependents(
         part_of = node.get("pulse:partOfRun")
         own = str(part_of.get("@id")) if isinstance(part_of, dict) else None
         graph = own if own in graphs else graphs[0]
-        for key in _NAMED_BY_SUBJECT:
-            value = node.get(key)
-            for ref in value if isinstance(value, list) else [value]:
-                if isinstance(ref, dict) and ref.get("@id"):
-                    claimed.setdefault(str(ref["@id"]), graph)
+        _claim(node, graph, claimed)
+    grew = True
+    while grew:
+        before = len(claimed)
+        for node in nodes:
+            node_id = str(node.get("@id"))
+            if node_id in claimed and not anchored.get(node_id):
+                _claim(node, claimed[node_id], claimed)
+        grew = len(claimed) > before
     return claimed
+
+
+def _claim(node: Mapping[str, Any], graph: str, claimed: dict[str, str]) -> None:
+    for key in _NAMED_BY_SUBJECT:
+        value = node.get(key)
+        for ref in value if isinstance(value, list) else [value]:
+            if isinstance(ref, dict) and ref.get("@id"):
+                claimed.setdefault(str(ref["@id"]), graph)
 
 
 def build_substrate(  # noqa: PLR0913 — one keyword per piece of run context

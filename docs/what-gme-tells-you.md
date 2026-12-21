@@ -260,7 +260,7 @@ The [API reference](v2-api-reference.md#response) lists every response field.
 
 ## Every field, in plain words
 
-The ontology defines eleven kinds of things and 84 fields. The tables below
+The ontology defines twelve kinds of things and 85 fields. The tables below
 list all of them. The **Status** column says what to expect:
 
 - **Required**: the ontology insists on it. If GME cannot find a required value,
@@ -426,15 +426,13 @@ A paper, thesis or other publication connected to the software or its people.
 | `schema:author` | The people who wrote it | Josiah and Sam | Required |
 | `pulse:hasDeposit` | The places where it was published or archived ([see deposits](#deposit-pulsedeposit)) | the Infoscience record | Required |
 | `schema:sourceOrganization` | The organization it comes from | EPFL | Optional |
-| `pulse:citationCount` | How many works cite it, as OpenAlex reported it | | Optional, see below |
-| `pulse:citationCountDate` | The day OpenAlex reported that count | | Optional, always with a count |
-| `pulse:hasYearlyCitationCount` | The count for each year of the citing works ([see citation counts](#citation-count-pulsecitationcount)) | | Optional, see below |
+| `pulse:hasCitationCount` | How many works cite it, and on what day OpenAlex reported that ([see citation counts](#citation-count-pulsecitationcount)) | | Optional, see below |
 
-The three citation fields are filled for the papers a repository asks to be
-cited for (its `pulse:describedBy`), when GME runs with
-`V2_DESCRIBED_BY_ARTICLES_ENABLED`. They are off in the example. A count is
-true on its date, like a repository's stars: GME reuses an OpenAlex record for
-up to 90 days, and the date stays the day it was read.
+The citation count is filled for the papers a repository asks to be cited for
+(its `pulse:describedBy`), when GME runs with
+`V2_DESCRIBED_BY_ARTICLES_ENABLED`. It is off in the example. A count is true
+on its date, like a repository's stars: GME reuses an OpenAlex record for up to
+90 days, and the date stays the day it was read.
 
 ### Deposit (`pulse:Deposit`)
 
@@ -476,10 +474,21 @@ listed for completeness:
 
 ### Citation count (`pulse:CitationCount`)
 
-How many works published in one year cite an article, as OpenAlex reported it
-on the article's `pulse:citationCountDate`. An article has one per year that
-cites it (OpenAlex gives the last ten years). Not in the example, for the
-reason given [above](#scholarly-article-schemascholarlyarticle).
+How many works cite an article, as OpenAlex reported it on one day. An article
+has at most one, and a count never comes without its date, nor a date without
+its count. Not in the example, for the reason given
+[above](#scholarly-article-schemascholarlyarticle).
+
+| Field | What it means |
+|---|---|
+| `pulse:citationCount` | How many works cite the article (required) |
+| `pulse:citationCountDate` | The day OpenAlex reported that count (required) |
+| `pulse:hasYearlyCitationCount` | The count for each year of the citing works ([see below](#yearly-citation-count-pulseyearlycitationcount)) |
+
+### Yearly citation count (`pulse:YearlyCitationCount`)
+
+The part of a citation count made up of the works published in one year, read
+on the same day. OpenAlex gives the last ten years.
 
 | Field | What it means |
 |---|---|

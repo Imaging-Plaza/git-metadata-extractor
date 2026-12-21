@@ -170,6 +170,9 @@
       "@type": "@id",
       "@container": "@set"
     },
+    "pulse:hasCitationCount": {
+      "@type": "@id"
+    },
     "pulse:hasContribution": {
       "@type": "@id",
       "@container": "@set"
