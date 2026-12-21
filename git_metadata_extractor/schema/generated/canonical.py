@@ -37,6 +37,16 @@ class ArticleModel(BaseModel):
         extra="forbid",
     )
 
+    pulse_citationCount: int | None = Field(
+        None,
+        alias="pulse:citationCount",
+        description="Works citing this article, as a bibliographic source reported it on the pulse:citationCountDate.",
+    )
+    pulse_citationCountDate: date | None = Field(
+        None,
+        alias="pulse:citationCountDate",
+        description="When the citation counts were read from the bibliographic source.",
+    )
     pulse_doi: list[
         Annotated[str, Field(pattern="^10\\.\\d{4,9}/[-._;()/:a-zA-Z0-9]+$")]
     ] = Field(
@@ -47,6 +57,11 @@ class ArticleModel(BaseModel):
         alias="pulse:hasDeposit",
         min_length=1,
         description="Platform-specific deposits of this article (e.g. its Zenodo record, its Infoscience entry, its arXiv submission). Each carries that platform's own internal ID, access right, publisher and publication date.",
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None,
+        alias="pulse:hasYearlyCitationCount",
+        description="The citation count for one publication year of the citing works.",
     )
     schema_author: list[str] = Field(
         ...,
@@ -71,34 +86,15 @@ class CitationCountModel(BaseModel):
         extra="forbid",
     )
 
-    dct_source: str = Field(
-        ...,
-        alias="dct:source",
-        description="The bibliographic source that made the count, e.g. <https://openalex.org/>.",
-    )
-    prov_generatedAtTime: datetime = Field(
-        ..., alias="prov:generatedAtTime", description="Counted At"
-    )
     pulse_citationCount: int = Field(
         ...,
         alias="pulse:citationCount",
-        description="Distinct works citing any of the counted works.",
+        description="Works citing the article that were published in that year.",
     )
-    pulse_citationYear: int | None = Field(
-        None,
+    pulse_citationYear: int = Field(
+        ...,
         alias="pulse:citationYear",
-        description="Publication year of the citing works counted. Absent: all years.",
-    )
-    pulse_citationsOf: str = Field(
-        ...,
-        alias="pulse:citationsOf",
-        description="The software whose describing works are counted.",
-    )
-    pulse_countedWork: list[str] = Field(
-        ...,
-        alias="pulse:countedWork",
-        min_length=1,
-        description="A describing work of the software (pulse:describedBy) whose citations are included.",
+        description="Publication year of the citing works counted.",
     )
 
 
@@ -609,16 +605,10 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
 #: Properties this layer gives `sh:maxCount 1`, per target class. Read off
 #: the shapes at generation time so no consumer has to re-derive it.
 SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
-    "schema:ScholarlyArticle": frozenset({}),
-    "pulse:CitationCount": frozenset(
-        {
-            "dct:source",
-            "prov:generatedAtTime",
-            "pulse:citationCount",
-            "pulse:citationYear",
-            "pulse:citationsOf",
-        }
+    "schema:ScholarlyArticle": frozenset(
+        {"pulse:citationCount", "pulse:citationCountDate"}
     ),
+    "pulse:CitationCount": frozenset({"pulse:citationCount", "pulse:citationYear"}),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionTo",

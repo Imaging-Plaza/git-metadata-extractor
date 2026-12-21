@@ -1320,6 +1320,35 @@ PAYLOAD_CHAIN: list[Stage] = [
 # --------------------------------------------------------------------------
 
 
+async def _described_by_articles(state: PipelineState) -> None:
+    # First, so the article checks below see the articles it adds.
+    from git_metadata_extractor.pipeline.stages.described_by_articles import (  # noqa: PLC0415
+        described_by_articles,
+    )
+
+    before = len(state.assembled.related_entities)
+    state.assembled, produced = await described_by_articles(
+        state.assembled,
+        cache=state.cache,
+    )
+    _log(
+        "described_by_articles",
+        "added=%d warnings=%d",
+        len(state.assembled.related_entities) - before,
+        len(produced),
+        state=state,
+    )
+    state.warn_all(produced)
+
+
+def _described_by_articles_applies(_state: PipelineState) -> bool:
+    from git_metadata_extractor.pipeline.stages.described_by_articles import (  # noqa: PLC0415
+        enabled,
+    )
+
+    return enabled()
+
+
 def _validate_articles(state: PipelineState) -> None:
     state.assembled, produced = validate_articles(
         state.assembled,
@@ -1478,6 +1507,14 @@ def _github_account_identity(state: PipelineState) -> None:
 
 #: The assembled-output segment, in the order the route ran it.
 ASSEMBLED_CHAIN: list[Stage] = [
+    # Papers a repository declares, from OpenAlex. Off unless enabled; when
+    # OpenAlex cannot be read, the declared IRIs stay bare.
+    Stage(
+        name="described_by_articles",
+        run=_described_by_articles,
+        applies=_described_by_articles_applies,
+        fail_open=True,
+    ),
     Stage(name="validate_articles", run=_validate_articles, fail_open=False),
     Stage(name="author_class_validation", run=_author_class_validation, fail_open=False),
     Stage(name="link_veracity_seconds", run=_record_link_veracity_seconds, fail_open=False),

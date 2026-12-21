@@ -19,9 +19,6 @@
     "coar-access": "http://purl.org/coar/access_right/",
     "coar-resource": "http://purl.org/coar/resource_type/",
     "datacite": "http://purl.org/spar/datacite/",
-    "dct:source": {
-      "@type": "@id"
-    },
     "org:hasMembership": {
       "@type": "@id",
       "@container": "@set"
@@ -69,11 +66,11 @@
     "pulse:citationCount": {
       "@type": "xsd:integer"
     },
+    "pulse:citationCountDate": {
+      "@type": "xsd:date"
+    },
     "pulse:citationYear": {
       "@type": "xsd:integer"
-    },
-    "pulse:citationsOf": {
-      "@type": "@id"
     },
     "pulse:codeOfConduct": {
       "@type": "@id"
@@ -96,10 +93,6 @@
       "@type": "@id"
     },
     "pulse:contributor": {
-      "@type": "@id",
-      "@container": "@set"
-    },
-    "pulse:countedWork": {
       "@type": "@id",
       "@container": "@set"
     },
@@ -209,6 +202,10 @@
     },
     "pulse:hasWiki": {
       "@type": "xsd:boolean"
+    },
+    "pulse:hasYearlyCitationCount": {
+      "@type": "@id",
+      "@container": "@set"
     },
     "pulse:identifierScheme": {
       "@type": "@id"

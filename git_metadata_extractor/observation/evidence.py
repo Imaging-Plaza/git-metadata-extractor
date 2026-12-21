@@ -314,6 +314,7 @@ _PART_LINKS = frozenset(
         "pulse:hasProfile",
         "pulse:hasOrganizationProfile",
         "pulse:hasDeposit",
+        "pulse:hasYearlyCitationCount",
     },
 )
 #: Steps that apply rules; a model decision is traced through its inputs instead.

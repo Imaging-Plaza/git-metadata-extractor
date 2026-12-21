@@ -277,13 +277,23 @@ def _base(node: Mapping[str, Any], node_type: str) -> dict[str, Any]:
     return out
 
 
+#: Flat person fields whose value is an account URL, one profile each. The
+#: OpenAlex author id comes from `described_by_articles`: an author known only
+#: by it still has a profile, which PersonShape's identity rule needs.
+PERSON_PROFILE_KEYS = (
+    "pulse:githubUsername",
+    "pulse:infosciencePersonIdentifier",
+    "pulse:openalexAuthorIdentifier",
+)
+
+
 def _project_person(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     out = _base(node, "schema:Person")
     subject = out["@id"]
     profiles: list[dict[str, Any]] = []
 
     urls = _as_list(node.get("schema:url"))
-    for key in ("pulse:githubUsername", "pulse:infosciencePersonIdentifier"):
+    for key in PERSON_PROFILE_KEYS:
         profile = _platform_profile(
             handle_value=node.get(key),
             subject_iri=subject,
@@ -421,16 +431,118 @@ def _deposit(node: Mapping[str, Any], article_iri: str) -> dict[str, Any] | None
     return deposit
 
 
+def described_deposits(
+    node: Mapping[str, Any],
+    article_iri: str,
+    *,
+    mapping: str,
+) -> list[dict[str, Any]]:
+    """Deposits the flat article describes inline under `pulse:hasDeposit`.
+
+    `described_by_articles` writes the OpenAlex record this way: the platform,
+    its id there, the publication date and publisher it gives. The canonical
+    projection reads the public payload, where only public keys survive, so
+    the description travels under the property it becomes. A description
+    without the platform, id or date `DepositShape` requires mints nothing.
+    """
+    deposits: list[dict[str, Any]] = []
+    for described in _as_list(node.get("pulse:hasDeposit")):
+        if not isinstance(described, dict):
+            continue
+        platform = described.get("pulse:platform")
+        internal_id = described.get("pulse:platformInternalId")
+        published = described.get("schema:datePublished")
+        if not (
+            isinstance(platform, str) and isinstance(internal_id, str) and internal_id
+        ):
+            continue
+        if _is_empty(published):
+            continue
+        deposits.append(
+            map_fields(
+                mapping,
+                {
+                    "id": deposit_iri(platform, internal_id),
+                    "platform": platform,
+                    "platformInternalId": internal_id,
+                    "datePublished": published,
+                    "publisher": described.get("schema:publisher"),
+                    "depositOf": {"@id": article_iri},
+                },
+            ),
+        )
+    return deposits
+
+
+def citation_count_iri(doi: str, year: int) -> str:
+    """One article's citations in one year: the same node in every run."""
+    return f"urn:pulse:citations:{doi.lower()}:{year}"
+
+
+def yearly_citation_counts(node: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """`pulse:CitationCount` nodes from the article's inline yearly counts.
+
+    Keyed by DOI and year, so the unifier sees one node per article and year
+    and keeps the latest count. An article without a DOI gets none.
+    """
+    doi = bare_doi(
+        node.get("schema:identifier") or node.get("pulse:doi") or node.get("@id")
+    )
+    if not doi:
+        return []
+    counts: dict[str, dict[str, Any]] = {}
+    for item in _as_list(node.get("pulse:hasYearlyCitationCount")):
+        if not isinstance(item, dict):
+            continue
+        year = item.get("pulse:citationYear")
+        count = item.get("pulse:citationCount")
+        if not isinstance(year, int) or not isinstance(count, int) or count < 0:
+            continue
+        iri = citation_count_iri(doi, year)
+        counts[iri] = {
+            "@id": iri,
+            "@type": "pulse:CitationCount",
+            "pulse:citationYear": year,
+            "pulse:citationCount": count,
+        }
+    return list(counts.values())
+
+
+def article_companions(
+    node: Mapping[str, Any],
+    article_iri: str,
+    *,
+    deposit_mapping: str,
+    first_deposit: dict[str, Any] | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """An article's deposits (the one read from its fields first) and yearly counts."""
+    deposits: dict[str, dict[str, Any]] = {}
+    for deposit in [
+        first_deposit,
+        *described_deposits(node, article_iri, mapping=deposit_mapping),
+    ]:
+        if deposit is not None:
+            deposits.setdefault(deposit["@id"], deposit)
+    return list(deposits.values()), yearly_citation_counts(node)
+
+
 def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     out = _base(node, "schema:ScholarlyArticle")
     doi = bare_doi(node.get("schema:identifier") or node.get("pulse:doi"))
     if doi:
         out["pulse:doi"] = [doi]
 
-    deposit = _deposit(node, out["@id"])
-    if deposit is not None:
-        out["pulse:hasDeposit"] = [{"@id": deposit["@id"]}]
-    return out, ([deposit] if deposit is not None else [])
+    deposits, yearly = article_companions(
+        node,
+        out["@id"],
+        deposit_mapping="canonical.deposit",
+        first_deposit=_deposit(node, out["@id"]),
+    )
+    if deposits:
+        out["pulse:hasDeposit"] = [{"@id": d["@id"]} for d in deposits]
+    if yearly:
+        out["pulse:hasYearlyCitationCount"] = [{"@id": y["@id"]} for y in yearly]
+    return out, [*deposits, *yearly]
 
 
 #: Types projected without minting any companion nodes.
@@ -509,11 +621,16 @@ def project_canonical(nodes: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 __all__ = [
+    "PERSON_PROFILE_KEYS",
+    "article_companions",
     "bare_doi",
     "bare_handle",
     "bare_orcid",
+    "citation_count_iri",
     "deposit_iri",
+    "described_deposits",
     "profile_iri",
     "profile_urls",
     "project_canonical",
+    "yearly_citation_counts",
 ]

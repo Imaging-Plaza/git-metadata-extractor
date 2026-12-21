@@ -99,6 +99,21 @@ def test_organization_identity_is_ror_or_a_profile() -> None:
     assert flattened == {"pulse:ror", "pulse:hasOrganizationProfile"}
 
 
+def test_sh_or_with_a_branch_requiring_no_value_yields_no_alternatives() -> None:
+    """An article's citation count comes with its date, but neither is needed.
+
+    `ArticleShape` says so with `sh:or ( [count maxCount 0] [date minCount 1] )`.
+    Read as identity alternatives, that would demand a count or a date on every
+    article, rejecting articles the shape accepts. It is left to SHACL.
+    """
+    article = _shapes("ontology-shapes-canonical.ttl")["ArticleShape"]
+
+    assert article.identity_alternatives == []
+    for path in ("pulse:citationCount", "pulse:citationCountDate"):
+        constraint = next(p for p in article.properties if p.path == path)
+        assert not constraint.required
+
+
 def test_inline_and_named_property_shapes_are_both_read() -> None:
     """`sh:property pulse:NameShape` and `sh:property [ ... ]` must both work."""
     org = _shapes("ontology-shapes-canonical.ttl")["OrganizationShape"]

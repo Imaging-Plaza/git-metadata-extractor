@@ -161,6 +161,12 @@ class RawArticleModel(BaseModel):
         extra="forbid",
     )
 
+    pulse_citationCount: int | None = Field(
+        None, alias="pulse:citationCount", description="Citation Count"
+    )
+    pulse_citationCountDate: date | None = Field(
+        None, alias="pulse:citationCountDate", description="Citation Count Date"
+    )
     pulse_conceptDoi: str | None = Field(
         None,
         alias="pulse:conceptDoi",
@@ -185,6 +191,9 @@ class RawArticleModel(BaseModel):
     )
     pulse_hasExternalIdentifier: list[str] | None = Field(
         None, alias="pulse:hasExternalIdentifier", description="Has External Identifier"
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None, alias="pulse:hasYearlyCitationCount", description="Yearly Citation Count"
     )
     pulse_keyword: list[str] | None = Field(
         None, alias="pulse:keyword", description="Keyword"
@@ -223,6 +232,25 @@ class RawArticleModel(BaseModel):
     schema_name: list[str] | None = Field(None, alias="schema:name")
     schema_sourceOrganization: list[str] | None = Field(
         None, alias="schema:sourceOrganization", description="Source Organization"
+    )
+
+
+class RawCitationCountModel(BaseModel):
+    """pulse:CitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int | None = Field(
+        None, alias="pulse:citationCount", description="Citation Count"
+    )
+    pulse_citationYear: int | None = Field(
+        None, alias="pulse:citationYear", description="Citation Year"
     )
 
 
@@ -732,6 +760,7 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "pulse:ExtractionOutput": ExtractionOutputModel,
     "pulse:Funding": FundingModel,
     "schema:ScholarlyArticle": RawArticleModel,
+    "pulse:CitationCount": RawCitationCountModel,
     "pulse:Contribution": RawContributionModel,
     "org:Membership": RawMembershipModel,
     "pulse:OrganizationProfile": RawOrganizationProfileModel,
@@ -767,6 +796,8 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
     "pulse:Funding": frozenset({"schema:funder", "time:hasEnd"}),
     "schema:ScholarlyArticle": frozenset(
         {
+            "pulse:citationCount",
+            "pulse:citationCountDate",
             "pulse:conceptDoi",
             "pulse:fileCount",
             "pulse:partOfRun",
@@ -777,6 +808,7 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:license",
         }
     ),
+    "pulse:CitationCount": frozenset({"pulse:citationCount", "pulse:citationYear"}),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionCount",

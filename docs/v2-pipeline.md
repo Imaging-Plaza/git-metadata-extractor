@@ -78,7 +78,8 @@ Flag defaults are under [environment flags](#environment-flags).
 | | `output_assembly` | always | split the graph into root / related / excluded |
 | | `critic_exclusions` | always | add critic-dropped entities to `excluded` |
 | | `link_veracity` | `llm` + `V2_LINK_VERACITY_ENABLED`, not in snapshot mode | verify URLs (Selenium + LLM); promote failed-ID entities and prune dead links |
-| `ASSEMBLED_CHAIN` | `validate_articles` | always | drop placeholder / sentinel-DOI articles |
+| `ASSEMBLED_CHAIN` | `described_by_articles` | `V2_DESCRIBED_BY_ARTICLES_ENABLED`, not in snapshot mode | each paper a repository declares (`pulse:describedBy`) becomes an article from its OpenAlex record, with its citation count, the date OpenAlex reported it, and the count per year; fails open, leaving bare IRIs |
+| | `validate_articles` | always | drop placeholder / sentinel-DOI articles |
 | | `author_class_validation` | always | `validate_author_classes`: drop `schema:author` refs that are not a Person |
 | | `ownership_check` | always | `validate_ownership`: strip mismatched `pulse:owns` |
 | | `owner_inference` | always | `infer_owners`: link observed owners via `pulse:owns` / `pulse:ownedBy` |
@@ -199,6 +200,10 @@ links, validator results and model usage; cache hits are labelled reuse.
 | `V2_CONTRIBUTOR_BOOKENDS_WORKERS` | `4` | of those lookups, how many run at once; `1` runs them one at a time |
 | `V2_PIPELINE_CACHE_ENABLED` | `true` | whole-response cache |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `false` returns the v2-shaped graph |
+| `V2_DESCRIBED_BY_ARTICLES_ENABLED` | `false` | `described_by_articles`: one OpenAlex request per 50 declared papers not in the cache |
+| `V2_DESCRIBED_BY_MAX_AUTHORS` | `25` | authors kept on an article `described_by_articles` creates |
+| `V2_OPENALEX_CACHE_TTL_DAYS` | `90` | how long an OpenAlex work record, and so its citation count, is reused; a DOI OpenAlex does not know is asked again after a week |
+| `OPENALEX_MAILTO`, `OPENALEX_API_KEY` | unset | sent with OpenAlex requests (polite pool, metered key) |
 | `V2_SUBSTRATE_ENABLED` | `false` | `substrate_projection` and `substrate_write` |
 | `V2_SUBSTRATE_STORE_URL` | unset | Oxigraph root; unset means projected and returned, stored nowhere |
 | `V2_SUBSTRATE_VALIDATE` | `true` | validate substrate slices at write; reports, never refuses |

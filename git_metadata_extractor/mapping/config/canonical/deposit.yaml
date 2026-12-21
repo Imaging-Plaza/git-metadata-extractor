@@ -9,4 +9,5 @@ fields:
   pulse:platform: {sources: [platform], empty: preserve, missing: 'null'}
   pulse:platformInternalId: {sources: [platformInternalId], empty: preserve, missing: 'null'}
   schema:datePublished: {sources: [datePublished], empty: preserve, missing: 'null'}
+  schema:publisher: {sources: [publisher]}
   pulse:depositOf: {sources: [depositOf], empty: preserve, missing: 'null'}

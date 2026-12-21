@@ -83,7 +83,15 @@ _NAMES_SUBJECT: tuple[str, ...] = (
     "pulse:contributionTo",
     "schema:author",
 )
-_NAMED_BY_SUBJECT: tuple[str, ...] = ("org:hasMembership", "pulse:hasContribution")
+#: The reverse direction routes by the *copy* that names the dependent: an
+#: article's OpenAlex deposit and yearly counts are named by its OpenAlex slice,
+#: its Infoscience deposit by its Infoscience slice.
+_NAMED_BY_SUBJECT: tuple[str, ...] = (
+    "org:hasMembership",
+    "pulse:hasContribution",
+    "pulse:hasDeposit",
+    "pulse:hasYearlyCitationCount",
+)
 
 #: Types that describe the *extraction* and therefore always belong in the meta
 #: graph, whatever else they carry.
@@ -158,9 +166,9 @@ def group_by_output(
         # graphs, and only the copy's own anchor distinguishes them.
         own = node.get("pulse:partOfRun")
         # A citation document can describe a scholarly deposit without reading
-        # that platform. Its assertion belongs with the article's source slice.
+        # that platform. Its assertion belongs with the article slice naming it.
         deposit_source = (
-            _named_subject_graph(node, anchored)
+            claimed.get(node_id) or _named_subject_graph(node, anchored)
             if node.get("@type") == "pulse:Deposit" else None
         )
         target = (
@@ -225,7 +233,10 @@ def _claimed_dependents(
         graphs = anchored.get(str(node.get("@id")))
         if not graphs:
             continue
-        graph = graphs[0]
+        # This copy's own graph: the slice that holds the reference.
+        part_of = node.get("pulse:partOfRun")
+        own = str(part_of.get("@id")) if isinstance(part_of, dict) else None
+        graph = own if own in graphs else graphs[0]
         for key in _NAMED_BY_SUBJECT:
             value = node.get(key)
             for ref in value if isinstance(value, list) else [value]:

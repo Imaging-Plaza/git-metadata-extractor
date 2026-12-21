@@ -8,11 +8,11 @@ dispositions:
   org:hasUnit: union
   org:unitOf: union
   pulse:discipline: union
-  pulse:countedWork: union
   pulse:describedBy: union
   pulse:hasAuthoredArticle: union
   pulse:hasContribution: union
   pulse:hasDeposit: union
+  pulse:hasYearlyCitationCount: union
   pulse:hasOrganizationProfile: union
   pulse:hasProfile: union
   pulse:owns: union
@@ -87,6 +87,8 @@ resolvers:
     match_keys: []
   pulse:Deposit:
     match_keys: []
+  pulse:CitationCount:
+    match_keys: []
   pulse:Contribution:
     match_keys: []
   org:Membership:
@@ -108,6 +110,10 @@ kept_when_absent:
 recency_properties:
 - pulse:repositoryStars
 - pulse:repositoryForks
+# A paper's citation counts, as OpenAlex reported them on a date: a total on
+# the article, and one per year on its pulse:CitationCount nodes.
+- pulse:citationCount
+- pulse:citationCountDate
 - schema:name
 - schema:license
 - schema:description

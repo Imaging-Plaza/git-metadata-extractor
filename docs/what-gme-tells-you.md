@@ -260,7 +260,7 @@ The [API reference](v2-api-reference.md#response) lists every response field.
 
 ## Every field, in plain words
 
-The ontology defines eleven kinds of things and 85 fields. The tables below
+The ontology defines eleven kinds of things and 84 fields. The tables below
 list all of them. The **Status** column says what to expect:
 
 - **Required**: the ontology insists on it. If GME cannot find a required value,
@@ -426,6 +426,15 @@ A paper, thesis or other publication connected to the software or its people.
 | `schema:author` | The people who wrote it | Josiah and Sam | Required |
 | `pulse:hasDeposit` | The places where it was published or archived ([see deposits](#deposit-pulsedeposit)) | the Infoscience record | Required |
 | `schema:sourceOrganization` | The organization it comes from | EPFL | Optional |
+| `pulse:citationCount` | How many works cite it, as OpenAlex reported it | | Optional, see below |
+| `pulse:citationCountDate` | The day OpenAlex reported that count | | Optional, always with a count |
+| `pulse:hasYearlyCitationCount` | The count for each year of the citing works ([see citation counts](#citation-count-pulsecitationcount)) | | Optional, see below |
+
+The three citation fields are filled for the papers a repository asks to be
+cited for (its `pulse:describedBy`), when GME runs with
+`V2_DESCRIBED_BY_ARTICLES_ENABLED`. They are off in the example. A count is
+true on its date, like a repository's stars: GME reuses an OpenAlex record for
+up to 90 days, and the date stays the day it was read.
 
 ### Deposit (`pulse:Deposit`)
 
@@ -441,11 +450,11 @@ different dates.
 | `pulse:depositOf` | The article this is a copy of | the paper | Optional, always filled by GME |
 | `pulse:accessRight` | Whether anyone can read it ([values](#access-rights)) | | *Not filled yet* |
 | `pulse:publicationType` | What kind of publication it is ([values](#publication-types)) | | *Not filled yet* |
-| `schema:publisher` | The publisher's name | | *Not filled yet* |
+| `schema:publisher` | The publisher's name | | Optional, filled for OpenAlex records |
 
-GME currently builds deposits from Infoscience records. An article found only
-through its DOI has no deposit, and its missing `pulse:hasDeposit` is reported
-as a warning.
+GME builds deposits from Infoscience records, and from OpenAlex records for the
+papers a repository declares. An article found only through its DOI has no
+deposit, and its missing `pulse:hasDeposit` is reported as a warning.
 
 ### Project (`schema:Project`)
 
@@ -467,20 +476,15 @@ listed for completeness:
 
 ### Citation count (`pulse:CitationCount`)
 
-How many works cite the paper that describes a piece of software. **GME does
-not produce citation counts**: Open Pulse counts them later from
-`pulse:describedBy`, with OpenAlex, and keeps each count run in its own dated
-graph. A count changes every day while the repository's description does not,
-so it is not part of this answer. Its six fields are listed for completeness:
+How many works published in one year cite an article, as OpenAlex reported it
+on the article's `pulse:citationCountDate`. An article has one per year that
+cites it (OpenAlex gives the last ten years). Not in the example, for the
+reason given [above](#scholarly-article-schemascholarlyarticle).
 
 | Field | What it means |
 |---|---|
-| `pulse:citationsOf` | The software whose paper is counted (required) |
-| `pulse:countedWork` | The papers counted together, such as the preprint and the journal version: a work citing both counts once (required) |
-| `pulse:citationCount` | How many distinct works cite them (required) |
-| `pulse:citationYear` | The year of the citing works, when the count is for one year only |
-| `prov:generatedAtTime` | When the count was made (required) |
-| `dct:source` | Who counted, such as OpenAlex (required) |
+| `pulse:citationYear` | The publication year of the citing works (required) |
+| `pulse:citationCount` | How many of them cite the article (required) |
 
 ## What the codes mean
 

@@ -39,10 +39,12 @@ from typing import TYPE_CHECKING, Any
 
 from git_metadata_extractor.mapping import load_policy, map_fields
 from git_metadata_extractor.pipeline.stages.canonical_projection import (
+    PERSON_PROFILE_KEYS,
     _as_list,
     _host_and_path,
     _is_empty,
     _platform_for,
+    article_companions,
     bare_doi,
     bare_handle,
     bare_orcid,
@@ -283,7 +285,7 @@ def _deposit(node: Mapping[str, Any], article_iri: str) -> dict[str, Any] | None
 def _project_person(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     out = _base(node, "schema:Person")
     profiles: list[dict[str, Any]] = []
-    for key in ("pulse:githubUsername", "pulse:infosciencePersonIdentifier"):
+    for key in PERSON_PROFILE_KEYS:
         profile = _raw_profile(
             handle_value=node.get(key),
             subject_iri=out["@id"],
@@ -375,6 +377,20 @@ def _project_contribution(node: Mapping[str, Any]) -> dict[str, Any]:
     return _base(node, "pulse:Contribution")
 
 
+#: Marks a deposit a citation document described (`_project_article`). Internal,
+#: so the raw graph never carries it.
+_DESCRIBED_BY_DOCUMENT = "_described_by_document"
+
+
+def _cited_by_document(source: Mapping[str, Any]) -> bool:
+    """Whether a GitHub repository's citation document is what described this article."""
+    citation_source = source.get("_citation_source")
+    if not isinstance(citation_source, dict) or not citation_source.get("document"):
+        return False
+    platform, _instance, _first = _platform_for(citation_source.get("repository"))
+    return platform == "pulse:GitHub"
+
+
 def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     """An article plus the platform record it was found in.
 
@@ -399,11 +415,24 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
     if not _is_empty(keywords):
         out["pulse:keyword"] = keywords
 
-    deposit = _deposit(node, out["@id"])
-    if deposit is not None:
-        out["pulse:hasDeposit"] = [{"@id": deposit["@id"]}]
-        return out, [deposit]
-    return out, []
+    # The deposit read from the article's own fields, and any the article
+    # describes inline (its OpenAlex record), plus its yearly citation counts.
+    # Each deposit reference sits in the slice of its own platform, except one
+    # a citation document named: the document, not that platform, said it.
+    first = _deposit(node, out["@id"])
+    if first is not None and _cited_by_document(node):
+        first[_DESCRIBED_BY_DOCUMENT] = True
+    deposits, yearly = article_companions(
+        node,
+        out["@id"],
+        deposit_mapping="raw.deposit",
+        first_deposit=first,
+    )
+    if deposits:
+        out["pulse:hasDeposit"] = [{"@id": d["@id"]} for d in deposits]
+    if yearly:
+        out["pulse:hasYearlyCitationCount"] = [{"@id": y["@id"]} for y in yearly]
+    return out, [*deposits, *yearly]
 
 
 _PAIR = {
@@ -497,7 +526,7 @@ def _registry_platform(iri: Any) -> str | None:
     return _REGISTRY_PLATFORM_BY_HOST.get(host) if host else None
 
 
-def _platform_of(  # noqa: C901, PLR0911
+def _platform_of(  # noqa: PLR0911
     entity: Mapping[str, Any],
     profiles: list[dict[str, Any]],
     source: Mapping[str, Any],
@@ -519,11 +548,8 @@ def _platform_of(  # noqa: C901, PLR0911
     anchor only what it cannot attribute — so the ROR in the example above now
     lands in the ROR slice while the GitHub-described properties stay here.
     """
-    citation_source = source.get("_citation_source")
-    if entity.get("@type") == "schema:ScholarlyArticle" and isinstance(citation_source, dict):
-        platform, _instance, _first = _platform_for(citation_source.get("repository"))
-        if platform == "pulse:GitHub" and citation_source.get("document"):
-            return platform
+    if entity.get("@type") == "schema:ScholarlyArticle" and _cited_by_document(source):
+        return "pulse:GitHub"
     if profiles:
         from_profile = profiles[0].get("pulse:platform")
         if from_profile:
@@ -737,8 +763,10 @@ def project_raw(  # noqa: PLR0913 — one keyword per piece of run context
             # One node per asserting source. `split_by_source` leaves anything
             # it cannot attribute on the anchor slice, so an entity with a
             # single source comes back as the single node it always was.
+            # A deposit a citation document described stays with the anchor.
+            routed = [p for p in profiles if not p.get(_DESCRIBED_BY_DOCUMENT)]
             for platform, node_slice in _slices(
-                out, profiles, anchor=anchor, document_author=document_author, document_origin=document_origin,
+                out, routed, anchor=anchor, document_author=document_author, document_origin=document_origin,
             ):
                 output = _output_for(
                     platform,

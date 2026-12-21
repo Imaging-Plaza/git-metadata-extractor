@@ -328,6 +328,11 @@ critic_exclusions              fold critic-dropped entities into excluded
 link_veracity       [LLM, gated] verify every URL via Selenium fetch + LLM;
                                on failure promote_failed_id_entities +
                                apply_link_pruning_to_assembled_output
+described_by_articles [gated]  V2_DESCRIBED_BY_ARTICLES_ENABLED: each paper a
+                               repository declares (pulse:describedBy) becomes
+                               an article from its OpenAlex record, with its
+                               citation count, count date and yearly counts;
+                               fails open, leaving bare IRIs
 validate_articles              drop placeholder/sentinel-DOI articles
 author_class_validation        validate_author_classes: drop schema:author refs
                                whose target is missing or not a schema:Person
@@ -947,6 +952,7 @@ other route must run `verify_token`.
 | `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | default runtime when `/v2/extract` omits `agent_runtime` |
 | `V2_USE_MOCK_PROVIDERS` | `true` | swap in mock GitHub/ORCID/Infoscience/ROR providers |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `/v2/extract` returns the graph in the **v3 canonical shapes** — platform profiles instead of flat handles, bare identifiers, deposits. Set `false` to restore the v2-shaped output without a redeploy. See "Output shape" below. |
+| `V2_DESCRIBED_BY_ARTICLES_ENABLED` | `false` | `described_by_articles`: turn each paper a repository declares into a `schema:ScholarlyArticle` from its OpenAlex work record, with `pulse:citationCount`, `pulse:citationCountDate` (when OpenAlex reported it) and one `pulse:CitationCount` per year. Records are cached for `V2_OPENALEX_CACHE_TTL_DAYS` (default `90`); authors are capped at `V2_DESCRIBED_BY_MAX_AUTHORS` (default `25`). Sends `OPENALEX_MAILTO` / `OPENALEX_API_KEY` when set. |
 | `V2_SUBSTRATE_ENABLED` | `false` | project the **raw/substrate layer**: the extracted entities in the v3 raw shapes, grouped into one named graph per `pulse:ExtractionOutput` (one platform's slice of one run) and returned as the `substrate` field beside `output`. Off by default — additive, and unconsumed until the store-side unifier. |
 | `V2_SUBSTRATE_STORE_URL` | unset | Oxigraph server root, e.g. `http://gme-oxigraph:7878`. With `V2_SUBSTRATE_ENABLED` on, each run's named graphs are POSTed there as N-Quads. Unset means the substrate is projected and returned but stored nowhere. Fails open: an unreachable store adds a warning, never costs the caller a graph. |
 | `V2_SUBSTRATE_VALIDATE` | `true` | validate each substrate slice against the **raw** shapes at write time. Reports, never refuses — the substrate is append-only and the only durable copy of what a run found, so losing a slice over one malformed entity is worse than keeping it. Turn off for a bulk backfill where the SHACL pass dominates. |
