@@ -100,6 +100,21 @@ def test_organization_identity_is_ror_or_a_profile() -> None:
     assert flattened == {"pulse:ror", "pulse:hasOrganizationProfile"}
 
 
+def test_sh_or_with_a_path_one_node_cannot_check_yields_no_alternatives() -> None:
+    """A repository needs an author unless it is a fork or a fork's parent.
+
+    The parent branch is an inverse path (`[ sh:inversePath pulse:isForkOf ]`):
+    another node points at this one. A model sees one node, so it cannot
+    evaluate that branch; dropping it would make the model reject a fork's
+    parent that the shape accepts. The whole `sh:or` is left to SHACL instead.
+    """
+    repository = _shapes("ontology-shapes-canonical.ttl")["RepositoryShape"]
+
+    assert repository.identity_alternatives == []
+    author = next(p for p in repository.properties if p.path == "schema:author")
+    assert not author.required
+
+
 _SH_OR_FIXTURE = """\
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix pulse: <https://open-pulse.epfl.ch/ontology#> .

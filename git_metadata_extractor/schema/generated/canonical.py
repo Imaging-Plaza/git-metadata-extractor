@@ -558,11 +558,10 @@ class RepositoryModel(BaseModel):
         alias="pulse:repositoryType",
         description="Must be a valid IRI from the Repository Type enumeration (e.g., pulse:Software).",
     )
-    schema_author: list[str] = Field(
-        ...,
+    schema_author: list[str] | None = Field(
+        None,
         alias="schema:author",
-        min_length=1,
-        description="The author of this repository.",
+        description="The author of this repository. Required unless the repository is a fork or the parent of one.",
     )
     schema_citation: list[str] | None = Field(
         None, alias="schema:citation", description="Citation"
