@@ -48,6 +48,14 @@ and rewrites them, and a value that is asserted again simply loses its
 tombstone. The prune step, which drops annotations on non-canonical triples,
 leaves them alone, since describing a non-canonical triple is their job.
 
+**Two store encodings, one writer.** The same `INSERT DATA` text lands
+differently by store version. Oxigraph 0.4 implements RDF-star: the quoted
+triple is itself the subject of its annotations. Oxigraph 0.5 implements RDF
+1.2: `<< s p o >>` stands for a fresh reifier node that `rdf:reifies` the
+triple term `<<( s p o )>>`, and the annotations hang off that node, which a
+triple term never is the subject of. Every read and delete therefore finds the
+annotated triple through `annotated_triple`, which accepts either.
+
 **No `pulse:observationConfidence`.** The ontology declares it and it is left
 empty on purpose. The only thing this pipeline could derive it from is the
 selection rule, which `pulse:observationKind` already states — so a confidence
@@ -127,6 +135,28 @@ INSERT_CHUNK = 200
 _PREFIX_BLOCK = f"""PREFIX pulse: <{PULSE}>
 PREFIX prov: <{PROV}>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>"""
+
+RDF_REIFIES = "http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies"
+
+
+def annotated_triple(
+    node: str = "?x",
+    triple: str = "?t",
+    reified: str = "?reified",
+) -> str:
+    """SPARQL that binds `triple` to the triple an annotation `node` describes.
+
+    `node` is the subject of the annotation in `graph:prov`. On an RDF-star
+    store (Oxigraph 0.4) it is the quoted triple itself; on an RDF 1.2 store
+    (Oxigraph 0.5) it is a reifier, and the triple is what it `rdf:reifies`.
+    Solutions whose `node` is neither, such as the subject of a plain
+    `samePersonAs` edge, are filtered out.
+    """
+    return (
+        f"OPTIONAL {{ GRAPH <{PROV_GRAPH}> {{ {node} <{RDF_REIFIES}> {reified} }} }}\n"
+        f"  BIND(IF(isTRIPLE({node}), {node}, {reified}) AS {triple})\n"
+        f"  FILTER(isTRIPLE({triple}))"
+    )
 
 
 class Annotation(InternalModel, frozen=True):
@@ -297,19 +327,34 @@ async def read_existing(store: OxigraphStore) -> dict[tuple[str, str, str, bool]
     running total across runs and `firstObservedOn` is by definition the
     earliest. Rewriting the graph without carrying them forward would reset the
     counter to 1 on every pass and make the field a lie.
+
+    Summed over a triple's annotation nodes, not taken from one. Until the
+    reads went through `annotated_triple`, every pass on an RDF 1.2 store found
+    nothing, cleared nothing and added one more reifier with a count of 1, so
+    on such a store the number of passes is the sum over a triple's reifiers.
+    Where there is a single node, the sum is its own count. Each node first
+    gives one count and one date (the inner select): on an RDF-star store all
+    of a triple's annotations share one node, and joining its dates to its
+    counts would multiply the rows the sum adds up.
     """
     rows = await store.select(
         f"""{_PREFIX_BLOCK}
-        SELECT ?s ?p ?o ?count ?first WHERE {{
-          GRAPH <{PROV_GRAPH}> {{
-            ?t pulse:observationCount ?count .
-            OPTIONAL {{ ?t pulse:firstObservedOn ?first }}
+        SELECT ?s ?p ?o (SUM(?count) AS ?total) (MIN(?first) AS ?earliest) WHERE {{
+          {{
+            SELECT ?x (MAX(?nodeCount) AS ?count) (MIN(?nodeFirst) AS ?first) WHERE {{
+              GRAPH <{PROV_GRAPH}> {{
+                ?x pulse:observationCount ?nodeCount .
+                OPTIONAL {{ ?x pulse:firstObservedOn ?nodeFirst }}
+              }}
+            }}
+            GROUP BY ?x
           }}
-          FILTER(isTRIPLE(?t))
+          {annotated_triple()}
           BIND(SUBJECT(?t) AS ?s)
           BIND(PREDICATE(?t) AS ?p)
           BIND(OBJECT(?t) AS ?o)
         }}
+        GROUP BY ?s ?p ?o
         """,
     )
     out: dict[tuple[str, str, str, bool], ExistingAnnotation] = {}
@@ -323,9 +368,9 @@ async def read_existing(store: OxigraphStore) -> dict[tuple[str, str, str, bool]
             str(obj["value"]),
             obj.get("type") == "uri",
         )
-        first = row.get("first") or {}
+        first = row.get("earliest") or {}
         out[key] = ExistingAnnotation(
-            count=int(str((row.get("count") or {}).get("value") or 0)),
+            count=int(str((row.get("total") or {}).get("value") or 0)),
             first_observed_on=str(first["value"]) if first.get("value") else None,
         )
     return out
@@ -385,13 +430,17 @@ def build_statements(
     """
     statements: list[str] = []
 
-    # Clear what this pass is about to restate. Scoped by `isTRIPLE` and by
-    # predicate rather than dropping the graph, so anything else a future phase
-    # puts in `graph:prov` is left alone.
+    # Clear what this pass is about to restate. Scoped to annotated triples
+    # (`annotated_triple`) and by predicate rather than dropping the graph, so
+    # anything else a future phase puts in `graph:prov` is left alone. On an
+    # RDF 1.2 store this takes the reifier's `rdf:reifies` triple with it.
     statements.append(
         f"""{_PREFIX_BLOCK}
-DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?p ?o }} }}
-WHERE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?p ?o }} FILTER(isTRIPLE(?t)) }}""",
+DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }} }}
+WHERE {{
+  GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }}
+  {annotated_triple()}
+}}""",
     )
     same_as_list = ", ".join(f"<{prop}>" for prop in SAME_AS_PROPERTIES)
     statements.append(
@@ -446,16 +495,25 @@ def prune_statement(canonical_graph: str) -> str:
     trail. Worth knowing if a value flaps: its counter restarts.
 
     Tombstones are exempt: a triple that is not canonical is what they record.
+    They are told apart by `prov:wasInvalidatedBy`, which every tombstone
+    carries; `prov:invalidatedAtTime` is left out when the withdrawal has no
+    date.
+
+    The canonical side is a lookup of the triple's own subject, predicate and
+    object. Comparing `?t` against `TRIPLE(?s, ?p, ?o)` for every canonical
+    triple instead scans the whole canonical graph once per annotation, which
+    on a corpus-scale store outlasts any reasonable client timeout.
     """
     return f"""{_PREFIX_BLOCK}
-DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }} }}
+DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }} }}
 WHERE {{
-  GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }}
-  FILTER(isTRIPLE(?t))
-  FILTER NOT EXISTS {{ GRAPH <{PROV_GRAPH}> {{ ?t prov:invalidatedAtTime ?withdrawn }} }}
-  FILTER NOT EXISTS {{
-    GRAPH <{canonical_graph}> {{ ?s ?p ?o . FILTER(?t = TRIPLE(?s, ?p, ?o)) }}
-  }}
+  GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }}
+  {annotated_triple()}
+  FILTER NOT EXISTS {{ GRAPH <{PROV_GRAPH}> {{ ?x prov:wasInvalidatedBy ?withdrawnBy }} }}
+  BIND(SUBJECT(?t) AS ?s)
+  BIND(PREDICATE(?t) AS ?p)
+  BIND(OBJECT(?t) AS ?o)
+  FILTER NOT EXISTS {{ GRAPH <{canonical_graph}> {{ ?s ?p ?o }} }}
 }}"""
 
 

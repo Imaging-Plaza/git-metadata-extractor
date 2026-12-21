@@ -70,6 +70,7 @@ from git_metadata_extractor.unify.provenance import (
     PROV_GRAPH,
     SAME_AS_PROPERTIES,
     WAS_DERIVED_FROM,
+    annotated_triple,
 )
 from git_metadata_extractor.unify.runner import CANONICAL_GRAPH
 
@@ -304,16 +305,16 @@ async def graph_provenance(
         SELECT ?p ?o ?output ?run ?kind ?count ?first ?last ?observed
                ?withdrawn ?withdrawnBy WHERE {{
           GRAPH <{PROV_GRAPH}> {{
-            ?t <{WAS_DERIVED_FROM}> ?output .
-            OPTIONAL {{ ?t <{OBSERVATION_KIND}> ?kind }}
-            OPTIONAL {{ ?t <{OBSERVATION_COUNT}> ?count }}
-            OPTIONAL {{ ?t <{FIRST_OBSERVED_ON}> ?first }}
-            OPTIONAL {{ ?t <{LAST_CONFIRMED_ON}> ?last }}
-            OPTIONAL {{ ?t <{OBSERVED_ON}> ?observed }}
-            OPTIONAL {{ ?t <{INVALIDATED_AT}> ?withdrawn }}
-            OPTIONAL {{ ?t <{INVALIDATED_BY}> ?withdrawnBy }}
+            ?x <{WAS_DERIVED_FROM}> ?output .
+            OPTIONAL {{ ?x <{OBSERVATION_KIND}> ?kind }}
+            OPTIONAL {{ ?x <{OBSERVATION_COUNT}> ?count }}
+            OPTIONAL {{ ?x <{FIRST_OBSERVED_ON}> ?first }}
+            OPTIONAL {{ ?x <{LAST_CONFIRMED_ON}> ?last }}
+            OPTIONAL {{ ?x <{OBSERVED_ON}> ?observed }}
+            OPTIONAL {{ ?x <{INVALIDATED_AT}> ?withdrawn }}
+            OPTIONAL {{ ?x <{INVALIDATED_BY}> ?withdrawnBy }}
           }}
-          FILTER(isTRIPLE(?t))
+          {annotated_triple()}
           BIND(SUBJECT(?t) AS ?s)
           BIND(PREDICATE(?t) AS ?p)
           BIND(OBJECT(?t) AS ?o)

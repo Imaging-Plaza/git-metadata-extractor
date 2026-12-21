@@ -149,6 +149,7 @@ runtime-evaluated-base-classes = ["git_metadata_extractor.models.DataModel", "gi
 markers = [
     "v2: tests for the v2 extraction pipeline and schema validation track",
     "live_provider: opt-in tests that hit live external provider APIs",
+    "live_store: opt-in tests that write to an empty, throwaway Oxigraph (GME_TEST_OXIGRAPH_URL)",
     "llm_integration: opt-in tests that call real LLM providers",
     "openalex: legacy marker for OpenAlex-scoped tests (index code lives in open-pulse-sources now)",
 ]

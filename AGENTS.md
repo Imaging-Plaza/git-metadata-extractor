@@ -812,7 +812,11 @@ Rules worth knowing:
 Verified against `ghcr.io/oxigraph/oxigraph:0.4.11` — insert, upsert with a
 bumped counter, the ontology's documented read-back query, the prune, and
 eight adversarial literals (quotes, backslashes, newlines, braces, a literal
-`<< nested star >>`) all round-tripping. Built against fixtures by decision:
+`<< nested star >>`) all round-tripping. Oxigraph 0.5 stores the same insert as
+an RDF 1.2 reifier rather than a quoted-triple subject, so every read and delete
+goes through `annotated_triple`, which accepts both. Rerun the round trip
+against each version you deploy with
+`GME_TEST_OXIGRAPH_URL=<empty store> pytest -m live_store tests/v2/test_provenance_live.py`. Built against fixtures by decision:
 the 119-run corpus produces **zero** contested selections, so nothing real
 exercises this until a second platform is harvested.
 

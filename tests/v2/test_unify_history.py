@@ -552,6 +552,6 @@ def test_a_withdrawal_is_written_as_a_tombstone() -> None:
 def test_the_prune_leaves_tombstones_alone() -> None:
     statement = prune_statement("urn:pulse:graph:canonical")
     assert (
-        "FILTER NOT EXISTS { GRAPH <urn:pulse:graph:prov> { ?t prov:invalidatedAtTime"
+        "FILTER NOT EXISTS { GRAPH <urn:pulse:graph:prov> { ?x prov:wasInvalidatedBy"
         in statement
     )
