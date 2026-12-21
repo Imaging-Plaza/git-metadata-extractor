@@ -150,6 +150,9 @@ class MergeRules(PolicyHeader):
     #: SELECT properties whose value changes over time, so the most recently
     #: observed value wins over completeness.
     recency_properties: list[str] = Field(default_factory=list)
+    #: Accumulated properties a newer answer never withdraws: their source list
+    #: is never known to be complete, so a missing value is not evidence.
+    kept_when_absent: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def declared_terms(self):
@@ -184,6 +187,12 @@ class MergeRules(PolicyHeader):
             for prop in self.recency_properties
         ):
             message = "Recency applies only to selected (single-valued) properties"
+            raise ValueError(message)
+        _known(self.kept_when_absent, fields, "kept-when-absent properties")
+        if any(
+            self.dispositions.get(prop) != "union" for prop in self.kept_when_absent
+        ):
+            message = "Only accumulated (union) properties can be kept when absent"
             raise ValueError(message)
         for kind, rule in self.resolvers.items():
             entity_fields = _properties({kind: models[kind]})

@@ -200,7 +200,11 @@ def test_an_output_from_before_statuses_withdraws_nothing() -> None:
 
 
 def test_a_run_over_another_seed_never_replaces_this_one() -> None:
-    """Extracting repository B says nothing about the contributors of A."""
+    """Extracting repository B says nothing about the contributors of A.
+
+    Decision D2 (2026-12-21) keeps this: a contribution another seed's run
+    reported stays, whatever a later run over its own repository lists.
+    """
     a = _output("run-a", "pulse:GitHub", DEC_2)
     b = _output("run-b", "pulse:GitHub", DEC_7, seed=OTHER_SEED)
     contribution_a = f"{PERSON}__{SEED}"
@@ -217,6 +221,93 @@ def test_a_run_over_another_seed_never_replaces_this_one() -> None:
     held = {ref["@id"] for ref in entities[PERSON].properties["pulse:hasContribution"]}
     assert contribution_a in held
     assert report.superseded_records == 0
+
+
+def test_a_contribution_a_newer_list_leaves_out_is_kept() -> None:
+    """GitHub's contributor list is capped, so dropping off it withdraws nothing.
+
+    The 7 Dec answer still describes the person but no longer lists their
+    contribution: they fell past the cut-off. The contribution stays, under the
+    graph that reported it, while the person's other values still follow the
+    newer answer.
+    """
+    a = _output("run-a", "pulse:GitHub", DEC_2)
+    b = _output("run-b", "pulse:GitHub", DEC_7)
+    kept = f"{PERSON}__{SEED}"
+    listed = f"{PERSON}__{SEED}-docs"
+    entities, report = _unify(
+        [
+            _person(
+                a,
+                **{
+                    "pulse:hasContribution": [{"@id": kept}, {"@id": listed}],
+                    "pulse:hasProfile": [{"@id": GITHUB_PROFILE}],
+                },
+            ),
+            _person(b, **{"pulse:hasContribution": [{"@id": listed}]}),
+        ],
+        [a, b],
+    )
+
+    person = entities[PERSON]
+    held = {ref["@id"] for ref in person.properties["pulse:hasContribution"]}
+    assert held == {kept, listed}
+    assert "pulse:hasProfile" not in person.properties
+    assert [w.prop for w in person.withdrawals] == ["pulse:hasProfile"]
+    assert (report.superseded_records, report.withdrawn) == (1, 1)
+
+
+def test_a_contribution_entity_a_newer_list_leaves_out_is_kept() -> None:
+    """The contribution itself stays too, not only the person's reference to it.
+
+    `kept_when_absent` guards the property. The `pulse:Contribution` entity is
+    kept today only because an entity a source stops describing is never
+    withdrawn. Withdrawing such entities (D1 b) must exempt contributions as
+    well, or this test fails: canonical would keep a reference to an entity it
+    no longer holds.
+    """
+    a = _output("run-a", "pulse:GitHub", DEC_2)
+    b = _output("run-b", "pulse:GitHub", DEC_7)
+    kept = f"{PERSON}__{SEED}"
+    listed = f"{PERSON}__{SEED}-docs"
+    entities, report = _unify(
+        [
+            _person(
+                a,
+                **{"pulse:hasContribution": [{"@id": kept}, {"@id": listed}]},
+            ),
+            _record(
+                a,
+                kept,
+                "pulse:Contribution",
+                **{"pulse:contributionTo": [{"@id": REPO}]},
+            ),
+            _record(
+                a,
+                listed,
+                "pulse:Contribution",
+                **{"pulse:contributionTo": [{"@id": REPO}]},
+            ),
+            _person(b, **{"pulse:hasContribution": [{"@id": listed}]}),
+            _record(
+                b,
+                listed,
+                "pulse:Contribution",
+                **{"pulse:contributionTo": [{"@id": REPO}]},
+            ),
+        ],
+        [a, b],
+    )
+
+    assert {
+        ref["@id"] for ref in entities[PERSON].properties["pulse:hasContribution"]
+    } == {
+        kept,
+        listed,
+    }
+    assert entities[kept].properties["pulse:contributionTo"] == {"@id": REPO}
+    assert not entities[kept].withdrawals
+    assert report.withdrawn == 0
 
 
 def test_another_source_saying_it_still_keeps_it() -> None:

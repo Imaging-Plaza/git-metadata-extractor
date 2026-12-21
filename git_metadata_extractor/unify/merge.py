@@ -62,7 +62,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from git_metadata_extractor.unify.cluster import Record
-    from git_metadata_extractor.unify.history import OutputInfo
+    from git_metadata_extractor.unify.history import OutputInfo, Superseded
     from git_metadata_extractor.unify.policy import MergePolicy, TypeResolver
 
 #: How a winner was chosen, for the provenance record. Ordered weakest-last so
@@ -483,6 +483,7 @@ def merge_cluster(
     allowed = canonical_properties_for(cluster.entity_type)
     iri, aliases = _promoted_iri(cluster, resolver, same_iri=same_iri)
     kept, superseded = supersede(cluster.records, outputs or {})
+    kept = [*kept, *_kept_when_absent(superseded, policy.kept_when_absent)]
     current = Cluster(entity_type=cluster.entity_type, records=kept)
 
     properties: dict[str, Any] = {}
@@ -589,6 +590,29 @@ def _merge_property(  # noqa: PLR0913, PLR0911 — four dispositions, four exits
     # generated models type these as lists and a scalar would fail them.
     wrapped = {"@id": value} if reference else value
     return (wrapped if capped else [wrapped]), selection
+
+
+def _kept_when_absent(
+    superseded: Iterable[Superseded],
+    props: frozenset[str],
+) -> list[Record]:
+    """What superseded records said about `props`, as records still in force.
+
+    A newer answer that no longer lists a contribution does not withdraw it
+    (`MergePolicy.kept_when_absent`): each superseded record keeps those values
+    under its own graph, so canonical attributes them to the run that saw them
+    and no tombstone is written.
+    """
+    out: list[Record] = []
+    for item in superseded:
+        carried = {
+            prop: value
+            for prop, value in item.record.properties.items()
+            if prop in props
+        }
+        if carried:
+            out.append(item.record.model_copy(update={"properties": carried}))
+    return out
 
 
 def _properties_in(records: Sequence[Record]) -> list[str]:

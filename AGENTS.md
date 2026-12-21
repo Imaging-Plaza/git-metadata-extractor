@@ -715,6 +715,20 @@ withdrawn: 43 after 40 is a newer total, not a withdrawn 40. The same-seed rule
 keeps a run over repository A from withdrawing the contributions to B that
 `UNION` accumulated. Identity still comes from every record in the cluster.
 
+**Contributions are never withdrawn** (decision D2, 2026-12-21). The
+`kept_when_absent` list in `policies/merge.yaml` (`pulse:hasContribution`)
+names `UNION` properties a newer answer cannot withdraw: GitHub's contributor
+list is read to at most 300 linked accounts, GIMIE's has no completeness
+metadata, so someone missing from a later list has usually dropped past the
+cut-off. `unify.merge` carries those values forward from superseded records
+under their own graph, and writes no tombstone. The same decision keeps a
+contribution another seed's run reported, and has extraction list a fork's
+contributors less its parent's (`context_gather._without_upstream_contributors`;
+coverage records `fork_of` and `upstream_excluded`). The `pulse:Contribution`
+entities stay only because absent entities are never withdrawn (below):
+withdrawing them (D1 b) must exempt contributions too, which
+`test_a_contribution_entity_a_newer_list_leaves_out_is_kept` checks.
+
 Known limit: an entity a source stops describing altogether is never withdrawn,
 because the substrate cannot yet tell "asked and found nothing" from "never
 asked" at the level of one entity.

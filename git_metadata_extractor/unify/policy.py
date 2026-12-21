@@ -169,6 +169,10 @@ RESOLVERS = {
 #: the most recently observed value wins, rather than the most complete record's.
 RECENCY_PROPERTIES = frozenset(_MERGE_RULES.recency_properties)
 
+#: UNION properties a newer answer never withdraws: the list they come from is
+#: never known to be complete (GitHub contributors), so absence is not evidence.
+KEPT_WHEN_ABSENT = frozenset(_MERGE_RULES.kept_when_absent)
+
 
 class MergePolicy(InternalModel):
     """Everything `unify.merge` needs, assembled once per run."""
@@ -176,6 +180,7 @@ class MergePolicy(InternalModel):
     dispositions: dict[str, Disposition] = Field(default_factory=dict)
     resolvers: dict[str, TypeResolver] = Field(default_factory=dict)
     recency: frozenset[str] = frozenset()
+    kept_when_absent: frozenset[str] = frozenset()
 
     def disposition(self, prop: str, *, capped: bool = False) -> Disposition:
         """How to merge `prop`. `capped` is the shape's `sh:maxCount 1`.
@@ -272,10 +277,12 @@ def default_policy() -> MergePolicy:
         dispositions=dict(UNCAPPED_DISPOSITIONS),
         resolvers=dict(RESOLVERS),
         recency=RECENCY_PROPERTIES,
+        kept_when_absent=KEPT_WHEN_ABSENT,
     )
 
 
 __all__ = [
+    "KEPT_WHEN_ABSENT",
     "PER_RUN_PROPERTIES",
     "RECENCY_PROPERTIES",
     "RESOLVERS",

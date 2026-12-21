@@ -93,6 +93,14 @@ iri_templates:
   pulse:orcidIdentifier: https://orcid.org/{}
   pulse:doi: https://doi.org/{}
   pulse:ror: '{}'
+# Values a newer answer never withdraws, because the list they come from is
+# never known to be complete. GitHub's contributor list is read to at most 300
+# linked accounts, GIMIE's list has no completeness metadata, and a very large
+# repository falls back to a sample of recent commits. Someone missing from a
+# later list has usually dropped past the cut-off, not stopped having
+# contributed (decision D2, 2026-12-21).
+kept_when_absent:
+- pulse:hasContribution
 # Values that change over time: the most recently observed one wins, and a tie
 # at the latest time is recorded as a tie.
 recency_properties:

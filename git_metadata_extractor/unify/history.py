@@ -22,6 +22,11 @@ the newer one no longer asserts are withdrawn from that source.
 - *Still describes the entity*: the newer record exists in the same cluster.
   An entity a source stops describing altogether is never withdrawn, because
   the substrate cannot yet tell "asked and found nothing" from "never asked".
+- *Not kept when absent*: the policy's `kept_when_absent` properties
+  (`pulse:hasContribution`) are never withdrawn. GitHub's contributor list is
+  capped or of unknown completeness, so a person missing from a newer list has
+  usually dropped past the cut-off; `unify.merge` carries those values forward
+  from the superseded records.
 
 **Which time.** The harvest time: the `prov:generatedAtTime` of the snapshot an
 output used when it has one, else the output's own, else the run's start.

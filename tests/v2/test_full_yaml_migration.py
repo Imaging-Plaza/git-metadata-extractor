@@ -199,6 +199,13 @@ def test_recency_applies_only_to_selected_properties():
         MergeRules.model_validate(data)
 
 
+def test_only_accumulated_properties_are_kept_when_absent():
+    data = load_policy("policies.merge").model_dump()
+    data["kept_when_absent"].append("schema:name")
+    with pytest.raises(ValidationError, match="Only accumulated"):
+        MergeRules.model_validate(data)
+
+
 @pytest.mark.parametrize("field", ["match_keys", "id_priority"])
 def test_resolver_rejects_cross_entity_fields(field):
     data = load_policy("policies.merge").model_dump()
