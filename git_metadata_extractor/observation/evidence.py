@@ -1143,9 +1143,13 @@ class EvidenceTrace:
         return ranked
 
     def _identity_parent(self, family: list[str], item: Any) -> tuple[str, str, str] | None:
-        """A value that is the entity's own id came with the entity."""
+        """A value that is the entity's own id came with the entity.
+
+        Ids are strings; an inline object (an article's deposit or citation
+        count, described in place) is never one, and cannot be hashed.
+        """
         ids = {form for subject in family for form in _forms(subject)}
-        if any(form in ids for form in _forms(item)):
+        if any(isinstance(form, str) and form in ids for form in _forms(item)):
             return self._creation(family)
         return None
 

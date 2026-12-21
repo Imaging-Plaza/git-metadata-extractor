@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from git_metadata_extractor.observation.query_log import QueryLog, query_log_var
 from git_metadata_extractor.pipeline.run import ASSEMBLED_CHAIN
 from git_metadata_extractor.pipeline.stages import described_by_articles as stage
 from git_metadata_extractor.pipeline.stages.canonical_projection import (
@@ -616,6 +617,34 @@ def test_an_enriched_infoscience_article_keeps_each_source_in_its_slice(
     assert "urn:pulse:deposit:openalex:W1" in openalex
     assert f"{COUNT}:2026" in openalex
     assert validate_layer(substrate, Layer.SUBSTRATE, quads=True).conforms
+
+
+def test_the_evidence_trace_takes_the_inline_records(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runner records every stage's entities in the evidence trace.
+
+    The stage writes the OpenAlex deposit and the citation count as inline
+    objects, which the trace's lineage once tried to hash, failing the
+    extraction at the next stage.
+    """
+    from git_metadata_extractor.observation.evidence import activity  # noqa: PLC0415
+
+    log = QueryLog(run_id="cited", extract_full_path=REPO)
+    token = query_log_var.set(log)
+    try:
+        assembled = _assembled(DOI)
+        with activity("repository_agent", kind="rule_based"):
+            log.evidence.observe([assembled.root_entity, *assembled.related_entities])
+        out, _ = _run(monkeypatch, assembled, _Session([_work(DOI, "W1")]))
+        with activity("described_by_articles", kind="transformation"):
+            log.evidence.observe([out.root_entity, *out.related_entities])
+        canonical, _ = _projected(out)
+        document = log.evidence.document(canonical["@graph"])
+    finally:
+        query_log_var.reset(token)
+
+    assert document["@graph"]
 
 
 # --------------------------------------------------------------------------
