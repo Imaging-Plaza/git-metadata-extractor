@@ -50,8 +50,10 @@ from pydantic import Field
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.pipeline.stages.reconciliation import (
     normalize_organization_identifiers,
+    repoint_memberships,
 )
 from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
+    RorSearchCache,
     _resolve_one,
     _strip_country,
     organization_type_from_ror,
@@ -97,7 +99,7 @@ def _placeholder_orgs(reconciled: "ReconciledEntities") -> list[dict[str, Any]]:
 
 
 def _rewrite_org_in_place(
-    org: dict[str, Any], *, ror_id: str, ror_name: str | None,
+    org: dict[str, Any], *, ror_id: str, ror_name: str,
 ) -> str:
     """Mutate ``org`` to point at the canonical ROR record. Returns
     the OLD id so the caller can patch Memberships that reference it.
@@ -113,56 +115,16 @@ def _rewrite_org_in_place(
     identifiers["pulse:ror"] = ror_id
     org["identifiers"] = identifiers
     normalize_organization_identifiers(org)
-    # Prefer the canonical ROR display name when we have it; keep the
-    # original placeholder string under `gme-internal:original_name`
-    # so the breadcrumb is recoverable with `?include_internal_fields=true`.
-    if ror_name:
-        original = org.get("schema:name")
-        if isinstance(original, str) and original.strip() and original != ror_name:
-            org["_original_name"] = original
-        org["schema:name"] = ror_name
+    # The organization is the ROR record now, so it takes the record's
+    # name; the original placeholder string stays under
+    # `gme-internal:original_name`, recoverable with
+    # `?include_internal_fields=true`.
+    original = org.get("schema:name")
+    if isinstance(original, str) and original.strip() and original != ror_name:
+        org["_original_name"] = original
+    org["schema:name"] = ror_name
     org["_source"] = STAGE_SOURCE_TAG
     return old_id
-
-
-def _rewrite_memberships(
-    memberships: list[dict[str, Any]],
-    *,
-    rewrites: dict[str, str],
-) -> int:
-    """For every Membership whose `org:organization` is in ``rewrites``,
-    swap the reference and rebuild the composite id. Returns the count
-    of memberships that changed.
-
-    Idempotent: a second pass on the same `rewrites` map is a no-op
-    because every match in the first pass already points at the
-    canonical id, which isn't a key in `rewrites`.
-    """
-    if not rewrites:
-        return 0
-    n = 0
-    for m in memberships:
-        if not isinstance(m, dict):
-            continue
-        org_ref = m.get("org:organization")
-        if not isinstance(org_ref, str) or org_ref not in rewrites:
-            continue
-        new_org = rewrites[org_ref]
-        m["org:organization"] = new_org
-        # Composite id: `personId__orgId` — rebuild the org half. The
-        # split-on-first-`__` is safe because canonical Person IDs
-        # don't contain `__`.
-        old_composite = m.get("id")
-        if isinstance(old_composite, str) and "__" in old_composite:
-            person_part, _, _ = old_composite.partition("__")
-            new_composite = f"{person_part}__{new_org}"
-            m["id"] = new_composite
-            identifiers = m.get("identifiers")
-            if isinstance(identifiers, dict):
-                identifiers["pulse:composite"] = new_composite
-        m["_source"] = STAGE_SOURCE_TAG
-        n += 1
-    return n
 
 
 async def run_resolve_placeholder_orgs_to_ror_stage(
@@ -198,23 +160,33 @@ async def run_resolve_placeholder_orgs_to_ror_stage(
             queries_accepted=0,
         )
 
-    cache: dict[str, Any] = {}
+    cache = RorSearchCache()
     reasons: dict[str, int] = {}
     # Old uuid-id → new ROR id, accumulated across all placeholders so
     # we can rewrite Memberships in one pass at the end.
     rewrites: dict[str, str] = {}
     resolved = 0
 
+    known = {
+        org_id
+        for org in reconciled.entities.get("organizations") or []
+        if isinstance(org, dict) and isinstance(org_id := org.get("id"), str)
+    }
     for org in placeholders:
         raw_name = str(org.get("schema:name") or "")
-        hit, reason = await _resolve_one(provider, cache, raw_name)
+        hit, reason = await _resolve_one(provider, cache, raw_name, known=known)
         if hit is None:
             reasons[reason] = reasons.get(reason, 0) + 1
             continue
         ror_id = hit.get("ror_id")
         if not isinstance(ror_id, str) or not ror_id:
             continue
-        ror_display = _strip_country(str(hit.get("name") or "")) or None
+        ror_display = _strip_country(str(hit.get("name") or ""))
+        if not ror_display or ror_display.startswith(("http://", "https://")):
+            # An organization that becomes a ROR record carries its name;
+            # without one it stays a placeholder.
+            reasons["no_ror_name"] = reasons.get("no_ror_name", 0) + 1
+            continue
         old_id = _rewrite_org_in_place(org, ror_id=ror_id, ror_name=ror_display)
         if not org.get("pulse:OrganizationType"):
             org["pulse:OrganizationType"] = organization_type_from_ror(hit)
@@ -222,15 +194,19 @@ async def run_resolve_placeholder_orgs_to_ror_stage(
             rewrites[old_id] = ror_id
         resolved += 1
 
-    memberships = reconciled.entities.get("memberships") or []
-    memberships_rewritten = _rewrite_memberships(memberships, rewrites=rewrites)
+    # Memberships kept by reconciliation live in `reconciled.memberships`,
+    # late ones in `entities["memberships"]`: patch both, and the Persons'
+    # `org:hasMembership` references, or the kept ones dangle.
+    memberships_rewritten = repoint_memberships(
+        reconciled, rewrites, source=STAGE_SOURCE_TAG,
+    )
 
     result = PlaceholderResolutionResult(
         placeholders_examined=len(placeholders),
         placeholders_resolved=resolved,
         memberships_rewritten=memberships_rewritten,
-        queries_attempted=len(cache),
-        queries_accepted=sum(1 for v in cache.values() if v is not None),
+        queries_attempted=len(cache.hits),
+        queries_accepted=len(cache.accepted),
         rejection_reasons=reasons,
     )
     logger.info(

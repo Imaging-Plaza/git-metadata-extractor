@@ -122,6 +122,7 @@ to follow the story.
     "schema:programmingLanguage": ["Python", "Jupyter Notebook"],
     "schema:dateCreated": "2023-03-14T09:30:00Z",
     "schema:citation": [{"@id": "https://doi.org/10.5555/cell-counter.2024"}],
+    "pulse:describedBy": [{"@id": "https://doi.org/10.5555/cell-counter.2024"}],
     "pulse:ownedBy": {"@id": "https://github.com/example-imaging-lab"},
     "pulse:repositoryType": "pulse:Software",
     "pulse:discipline": ["wd:Q7141", "wd:Q844240"],
@@ -137,7 +138,7 @@ to follow the story.
     "pulse:orcidIdentifier": ["0000-0002-1825-0097"],
     "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:jcarberry-demo"}],
     "org:hasMembership": [
-      {"@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052"}
+      {"@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052__e1988de9"}
     ],
     "pulse:hasContribution": [
       {"@id": "https://orcid.org/0000-0002-1825-0097__https://github.com/example-imaging-lab/cell-counter"}
@@ -150,7 +151,7 @@ to follow the story.
     "schema:name": "Sam Rivera",
     "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:sam-rivera-demo"}],
     "org:hasMembership": [
-      {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab"}
+      {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab__71516517"}
     ],
     "pulse:hasContribution": [
       {"@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab/cell-counter"}
@@ -176,18 +177,18 @@ to follow the story.
     "org:hasUnit": [{"@id": "https://github.com/example-imaging-lab"}]
   },
   {
-    "@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052",
+    "@id": "https://orcid.org/0000-0002-1825-0097__https://ror.org/02s376052__e1988de9",
     "@type": "org:Membership",
     "org:organization": {"@id": "https://ror.org/02s376052"},
     "org:role": "Postdoctoral researcher",
-    "time:hasBeginning": ["2021-09-01"]
+    "time:hasBeginning": "2021-09-01"
   },
   {
-    "@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab",
+    "@id": "https://github.com/sam-rivera-demo__https://github.com/example-imaging-lab__71516517",
     "@type": "org:Membership",
     "org:organization": {"@id": "https://github.com/example-imaging-lab"},
     "org:role": "Research software engineer",
-    "time:hasBeginning": ["2022-02-01"],
+    "time:hasBeginning": "2022-02-01",
     "time:hasEnd": "2024-08-31"
   },
   {
@@ -259,8 +260,8 @@ The [API reference](v2-api-reference.md#response) lists every response field.
 
 ## Every field, in plain words
 
-The ontology defines ten kinds of things and 78 fields for this answer. The
-tables below list all of them. The **Status** column says what to expect:
+The ontology defines twelve kinds of things and 85 fields. The tables below
+list all of them. The **Status** column says what to expect:
 
 - **Required**: the ontology insists on it. If GME cannot find a required value,
   it still returns everything else and adds a warning.
@@ -285,7 +286,8 @@ repository.
 | `schema:license` | The license that says how others may reuse the code, as a link to the [SPDX license list](https://spdx.org/licenses/) | BSD 3-Clause | Optional |
 | `schema:programmingLanguage` | The programming languages the code is written in | Python, Jupyter Notebook | Optional |
 | `schema:dateCreated` | When the repository was created | 14 March 2023 | Optional |
-| `schema:citation` | Publications the authors ask you to cite when you use the software, read from files such as `CITATION.cff` | the paper | Optional |
+| `schema:citation` | Publications linked to the software: the ones its authors ask you to cite, and articles GME found about it | the paper | Optional |
+| `pulse:describedBy` | The paper that describes the software itself, which its authors ask you to cite, read from `CITATION.cff`, `CITATION.bib` or a "How to cite" section of the README. Related work the README mentions is never one | the paper | Optional |
 | `pulse:repositoryStars` | How many people starred (bookmarked) it on GitHub, at the time of the extraction | 42 | Optional |
 | `pulse:repositoryForks` | How many copies (forks) other people made of it | 7 | Optional |
 | `pulse:repositoryType` | What the repository mainly holds: software, data, documentation… ([values](#repository-types)) | `pulse:Software` | Optional |
@@ -424,6 +426,13 @@ A paper, thesis or other publication connected to the software or its people.
 | `schema:author` | The people who wrote it | Josiah and Sam | Required |
 | `pulse:hasDeposit` | The places where it was published or archived ([see deposits](#deposit-pulsedeposit)) | the Infoscience record | Required |
 | `schema:sourceOrganization` | The organization it comes from | EPFL | Optional |
+| `pulse:hasCitationCount` | How many works cite it, and on what day OpenAlex reported that ([see citation counts](#citation-count-pulsecitationcount)) | | Optional, see below |
+
+The citation count is filled for the papers a repository asks to be cited for
+(its `pulse:describedBy`), when GME runs with
+`V2_DESCRIBED_BY_ARTICLES_ENABLED`. It is off in the example. A count is true
+on its date, like a repository's stars: GME reuses an OpenAlex record for up to
+90 days, and the date stays the day it was read.
 
 ### Deposit (`pulse:Deposit`)
 
@@ -439,11 +448,11 @@ different dates.
 | `pulse:depositOf` | The article this is a copy of | the paper | Optional, always filled by GME |
 | `pulse:accessRight` | Whether anyone can read it ([values](#access-rights)) | | *Not filled yet* |
 | `pulse:publicationType` | What kind of publication it is ([values](#publication-types)) | | *Not filled yet* |
-| `schema:publisher` | The publisher's name | | *Not filled yet* |
+| `schema:publisher` | The publisher's name | | Optional, filled for OpenAlex records |
 
-GME currently builds deposits from Infoscience records. An article found only
-through its DOI has no deposit, and its missing `pulse:hasDeposit` is reported
-as a warning.
+GME builds deposits from Infoscience records, and from OpenAlex records for the
+papers a repository declares. An article found only through its DOI has no
+deposit, and its missing `pulse:hasDeposit` is reported as a warning.
 
 ### Project (`schema:Project`)
 
@@ -462,6 +471,29 @@ listed for completeness:
 | `pulse:projectOutput` | The repositories and papers it produced |
 | `time:hasBeginning` | When it started |
 | `time:hasEnd` | When it ended |
+
+### Citation count (`pulse:CitationCount`)
+
+How many works cite an article, as OpenAlex reported it on one day. An article
+has at most one, and a count never comes without its date, nor a date without
+its count. Not in the example, for the reason given
+[above](#scholarly-article-schemascholarlyarticle).
+
+| Field | What it means |
+|---|---|
+| `pulse:citationCount` | How many works cite the article (required) |
+| `pulse:citationCountDate` | The day OpenAlex reported that count (required) |
+| `pulse:hasYearlyCitationCount` | The count for each year of the citing works ([see below](#yearly-citation-count-pulseyearlycitationcount)) |
+
+### Yearly citation count (`pulse:YearlyCitationCount`)
+
+The part of a citation count made up of the works published in one year, read
+on the same day. OpenAlex gives the last ten years.
+
+| Field | What it means |
+|---|---|
+| `pulse:citationYear` | The publication year of the citing works (required) |
+| `pulse:citationCount` | How many of them cite the article (required) |
 
 ## What the codes mean
 
@@ -527,14 +559,14 @@ how old it is and what produced it.
       "@type": "pulse:ExtractionRun",
       "prov:startedAtTime": "2026-12-02T10:15:03Z",
       "prov:endedAtTime": "2026-12-02T10:15:41Z",
-      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor",
+      "pulse:extractedBy": "urn:pulse:agent:git-metadata-extractor:4.4.0",
       "pulse:extractionSeed": ["https://github.com/example-imaging-lab/cell-counter"]
     },
     {
-      "@id": "urn:pulse:agent:git-metadata-extractor",
+      "@id": "urn:pulse:agent:git-metadata-extractor:4.4.0",
       "@type": "prov:SoftwareAgent",
       "schema:name": "git-metadata-extractor",
-      "schema:softwareVersion": "4.3.0"
+      "schema:softwareVersion": "4.4.0"
     }
   ]
 }
@@ -543,7 +575,7 @@ how old it is and what produced it.
 | Field | What it means |
 |---|---|
 | `prov:startedAtTime`, `prov:endedAtTime` | When the run started and finished |
-| `pulse:extractedBy` | The program that did it, described in the second node: its `schema:name` and `schema:softwareVersion` |
+| `pulse:extractedBy` | The program that did it, described in the second node: its `schema:name` and `schema:softwareVersion`. Each version has its own address, so runs made by different versions never share one |
 | `pulse:extractionSeed` | The address GME was asked about |
 | `prov:used` | Which version of each data source the run read, when it read the open-pulse-sources indexes. Each version is a `pulse:SourceSnapshot` node with its name, version, address and date |
 
@@ -596,7 +628,10 @@ fills an article's creation date and keywords when its source gives them.
 communities and curated collections (`pulse:Community`, `pulse:Collection`)
 and identifiers from other systems (`pulse:ExternalIdentifier`) are defined
 for other sources. Every raw record also points with `pulse:partOfRun` to a
-`pulse:ExtractionOutput`, which says which source and which run it came from.
+`pulse:ExtractionOutput`, which says which source and which run it came from,
+and when the output was made (`prov:generatedAtTime`). That is the time of the
+extraction, not necessarily when the source was read: GME may reuse an answer
+it saved earlier, for up to 30 days by default.
 
 ## What GME cannot tell you
 

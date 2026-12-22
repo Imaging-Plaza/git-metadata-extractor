@@ -186,11 +186,13 @@ def read_merge_policy() -> dict[str, Any]:
 
 def ontology_status() -> tuple[str, list[str], str | None]:
     """(pinned SHA, applied patch names, problem or None)."""
+    # The index, like prepare_ontology.pinned_sha: a re-pin is staged before it
+    # is committed, and the page written then must name the new pin.
     pin = subprocess.run(
-        ["git", "ls-tree", "HEAD", "vendor/open-pulse-ontology"],  # noqa: S607
+        ["git", "ls-files", "--stage", "vendor/open-pulse-ontology"],  # noqa: S607
         cwd=REPO_ROOT, capture_output=True, text=True, check=False,
     ).stdout.split()
-    sha = pin[2][:12] if len(pin) > 2 else "unknown"  # noqa: PLR2004
+    sha = pin[1][:12] if len(pin) > 1 else "unknown"
     patch_names = sorted(p.name for p in PATCH_DIR.glob("*.patch"))
     check = subprocess.run(  # noqa: S603
         [sys.executable, str(REPO_ROOT / "scripts" / "v2" / "prepare_ontology.py"), "--check"],

@@ -33,6 +33,29 @@ storage for what the substrate already holds. Only `Selection.contested` ones
 are written — which is also why the ontology's example kind `"single-source"`
 never appears here.
 
+**Tombstones for withdrawn values.** When a newer answer withdraws a value
+(`unify.history`), the triple leaves `graph:canonical` and this writer records
+it, using the PROV-O terms ontology patch 11 documents for a quoted triple:
+
+    << <https://orcid.org/0000-...> pulse:hasProfile <...infoscience...> >>
+        prov:wasDerivedFrom    <urn:pulse:output:run-a:infoscience> ;
+        prov:invalidatedAtTime "2026-12-14T09:00:00+00:00"^^xsd:dateTime ;
+        prov:wasInvalidatedBy  <urn:pulse:run:run-b> .
+
+`prov:wasDerivedFrom` is the last output that asserted it. Like the
+annotations, tombstones are a pure function of the substrate: each pass clears
+and rewrites them, and a value that is asserted again simply loses its
+tombstone. The prune step, which drops annotations on non-canonical triples,
+leaves them alone, since describing a non-canonical triple is their job.
+
+**Two store encodings, one writer.** The same `INSERT DATA` text lands
+differently by store version. Oxigraph 0.4 implements RDF-star: the quoted
+triple is itself the subject of its annotations. Oxigraph 0.5 implements RDF
+1.2: `<< s p o >>` stands for a fresh reifier node that `rdf:reifies` the
+triple term `<<( s p o )>>`, and the annotations hang off that node, which a
+triple term never is the subject of. Every read and delete therefore finds the
+annotated triple through `annotated_triple`, which accepts either.
+
 **No `pulse:observationConfidence`.** The ontology declares it and it is left
 empty on purpose. The only thing this pipeline could derive it from is the
 selection rule, which `pulse:observationKind` already states — so a confidence
@@ -62,6 +85,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from git_metadata_extractor.store.oxigraph import OxigraphStore
+    from git_metadata_extractor.unify.history import Withdrawal
     from git_metadata_extractor.unify.merge import MergedEntity
     from git_metadata_extractor.unify.policy import MergePolicy
 
@@ -76,6 +100,8 @@ PULSE = "https://open-pulse.epfl.ch/ontology#"
 PROV = "http://www.w3.org/ns/prov#"
 
 WAS_DERIVED_FROM = f"{PROV}wasDerivedFrom"
+INVALIDATED_AT = f"{PROV}invalidatedAtTime"
+INVALIDATED_BY = f"{PROV}wasInvalidatedBy"
 OBSERVATION_KIND = f"{PULSE}observationKind"
 OBSERVED_ON = f"{PULSE}observedOn"
 FIRST_OBSERVED_ON = f"{PULSE}firstObservedOn"
@@ -109,6 +135,28 @@ INSERT_CHUNK = 200
 _PREFIX_BLOCK = f"""PREFIX pulse: <{PULSE}>
 PREFIX prov: <{PROV}>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>"""
+
+RDF_REIFIES = "http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies"
+
+
+def annotated_triple(
+    node: str = "?x",
+    triple: str = "?t",
+    reified: str = "?reified",
+) -> str:
+    """SPARQL that binds `triple` to the triple an annotation `node` describes.
+
+    `node` is the subject of the annotation in `graph:prov`. On an RDF-star
+    store (Oxigraph 0.4) it is the quoted triple itself; on an RDF 1.2 store
+    (Oxigraph 0.5) it is a reifier, and the triple is what it `rdf:reifies`.
+    Solutions whose `node` is neither, such as the subject of a plain
+    `samePersonAs` edge, are filtered out.
+    """
+    return (
+        f"OPTIONAL {{ GRAPH <{PROV_GRAPH}> {{ {node} <{RDF_REIFIES}> {reified} }} }}\n"
+        f"  BIND(IF(isTRIPLE({node}), {node}, {reified}) AS {triple})\n"
+        f"  FILTER(isTRIPLE({triple}))"
+    )
 
 
 class Annotation(InternalModel, frozen=True):
@@ -145,13 +193,15 @@ class ProvenanceReport(InternalModel):
     inserted: int = 0
     reconfirmed: int = 0
     same_as: int = 0
+    withdrawn: int = 0
     pruned: bool = False
     statements: list[str] = Field(default_factory=list)
 
     def summary(self) -> str:
         return (
             f"{self.inserted} new annotations, {self.reconfirmed} reconfirmed, "
-            f"{self.same_as} sameAs edges, pruned={self.pruned}"
+            f"{self.same_as} sameAs edges, {self.withdrawn} tombstones, "
+            f"pruned={self.pruned}"
         )
 
 
@@ -230,11 +280,32 @@ _term = term
 _timestamp = datetime_term
 
 
-def quoted_triple(annotation: Annotation) -> str:
+def quoted_triple(annotation: Annotation | Withdrawal) -> str:
     subject = _iri(annotation.subject)
     predicate = _iri(_expand(annotation.prop))
     obj = _term(annotation.value, is_reference=annotation.is_reference)
     return f"<< {subject} {predicate} {obj} >>"
+
+
+def tombstones_for(entities: Iterable[MergedEntity]) -> list[Withdrawal]:
+    """Every withdrawal the merge recorded, one per quoted triple."""
+    seen: dict[tuple[str, str, str, bool], Withdrawal] = {}
+    for entity in entities:
+        for withdrawal in entity.withdrawals:
+            seen.setdefault(withdrawal.key, withdrawal)
+    return list(seen.values())
+
+
+def _tombstone_statement(withdrawal: Withdrawal) -> str:
+    lines = [
+        f"    {quoted_triple(withdrawal)} <{WAS_DERIVED_FROM}> {_iri(withdrawal.source_graph)} ;",
+    ]
+    if withdrawal.invalidated_at is not None:
+        lines.append(
+            f"        <{INVALIDATED_AT}> {_timestamp(withdrawal.invalidated_at.isoformat())} ;",
+        )
+    lines.append(f"        <{INVALIDATED_BY}> {_iri(withdrawal.invalidated_by)} .")
+    return "\n".join(lines)
 
 
 #: Shared with the query API and the unifier, from `store/terms.py`. There were
@@ -256,19 +327,34 @@ async def read_existing(store: OxigraphStore) -> dict[tuple[str, str, str, bool]
     running total across runs and `firstObservedOn` is by definition the
     earliest. Rewriting the graph without carrying them forward would reset the
     counter to 1 on every pass and make the field a lie.
+
+    Summed over a triple's annotation nodes, not taken from one. Until the
+    reads went through `annotated_triple`, every pass on an RDF 1.2 store found
+    nothing, cleared nothing and added one more reifier with a count of 1, so
+    on such a store the number of passes is the sum over a triple's reifiers.
+    Where there is a single node, the sum is its own count. Each node first
+    gives one count and one date (the inner select): on an RDF-star store all
+    of a triple's annotations share one node, and joining its dates to its
+    counts would multiply the rows the sum adds up.
     """
     rows = await store.select(
         f"""{_PREFIX_BLOCK}
-        SELECT ?s ?p ?o ?count ?first WHERE {{
-          GRAPH <{PROV_GRAPH}> {{
-            ?t pulse:observationCount ?count .
-            OPTIONAL {{ ?t pulse:firstObservedOn ?first }}
+        SELECT ?s ?p ?o (SUM(?count) AS ?total) (MIN(?first) AS ?earliest) WHERE {{
+          {{
+            SELECT ?x (MAX(?nodeCount) AS ?count) (MIN(?nodeFirst) AS ?first) WHERE {{
+              GRAPH <{PROV_GRAPH}> {{
+                ?x pulse:observationCount ?nodeCount .
+                OPTIONAL {{ ?x pulse:firstObservedOn ?nodeFirst }}
+              }}
+            }}
+            GROUP BY ?x
           }}
-          FILTER(isTRIPLE(?t))
+          {annotated_triple()}
           BIND(SUBJECT(?t) AS ?s)
           BIND(PREDICATE(?t) AS ?p)
           BIND(OBJECT(?t) AS ?o)
         }}
+        GROUP BY ?s ?p ?o
         """,
     )
     out: dict[tuple[str, str, str, bool], ExistingAnnotation] = {}
@@ -282,9 +368,9 @@ async def read_existing(store: OxigraphStore) -> dict[tuple[str, str, str, bool]
             str(obj["value"]),
             obj.get("type") == "uri",
         )
-        first = row.get("first") or {}
+        first = row.get("earliest") or {}
         out[key] = ExistingAnnotation(
-            count=int(str((row.get("count") or {}).get("value") or 0)),
+            count=int(str((row.get("total") or {}).get("value") or 0)),
             first_observed_on=str(first["value"]) if first.get("value") else None,
         )
     return out
@@ -327,6 +413,7 @@ def build_statements(
     existing: Mapping[tuple[str, str, str, bool], ExistingAnnotation],
     *,
     now: str,
+    withdrawals: Sequence[Withdrawal] = (),
 ) -> list[str]:
     """The SPARQL Update statements for one provenance pass, in order.
 
@@ -343,13 +430,17 @@ def build_statements(
     """
     statements: list[str] = []
 
-    # Clear what this pass is about to restate. Scoped by `isTRIPLE` and by
-    # predicate rather than dropping the graph, so anything else a future phase
-    # puts in `graph:prov` is left alone.
+    # Clear what this pass is about to restate. Scoped to annotated triples
+    # (`annotated_triple`) and by predicate rather than dropping the graph, so
+    # anything else a future phase puts in `graph:prov` is left alone. On an
+    # RDF 1.2 store this takes the reifier's `rdf:reifies` triple with it.
     statements.append(
         f"""{_PREFIX_BLOCK}
-DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?p ?o }} }}
-WHERE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?p ?o }} FILTER(isTRIPLE(?t)) }}""",
+DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }} }}
+WHERE {{
+  GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }}
+  {annotated_triple()}
+}}""",
     )
     same_as_list = ", ".join(f"<{prop}>" for prop in SAME_AS_PROPERTIES)
     statements.append(
@@ -363,6 +454,15 @@ WHERE {{ GRAPH <{PROV_GRAPH}> {{ ?s ?p ?o }} FILTER(?p IN ({same_as_list})) }}""
         body = "\n".join(
             _annotation_statement(item, now=now, existing=existing.get(item.key))
             for item in chunk
+        )
+        statements.append(
+            f"{_PREFIX_BLOCK}\nINSERT DATA {{\n  GRAPH <{PROV_GRAPH}> {{\n{body}\n  }}\n}}",
+        )
+
+    for start in range(0, len(withdrawals), INSERT_CHUNK):
+        body = "\n".join(
+            _tombstone_statement(item)
+            for item in withdrawals[start : start + INSERT_CHUNK]
         )
         statements.append(
             f"{_PREFIX_BLOCK}\nINSERT DATA {{\n  GRAPH <{PROV_GRAPH}> {{\n{body}\n  }}\n}}",
@@ -393,15 +493,27 @@ def prune_statement(canonical_graph: str) -> str:
     "cheap corner" the architecture's cost profile chooses — derived-only,
     upsert, no append — as against an `Observation`-per-observation audit
     trail. Worth knowing if a value flaps: its counter restarts.
+
+    Tombstones are exempt: a triple that is not canonical is what they record.
+    They are told apart by `prov:wasInvalidatedBy`, which every tombstone
+    carries; `prov:invalidatedAtTime` is left out when the withdrawal has no
+    date.
+
+    The canonical side is a lookup of the triple's own subject, predicate and
+    object. Comparing `?t` against `TRIPLE(?s, ?p, ?o)` for every canonical
+    triple instead scans the whole canonical graph once per annotation, which
+    on a corpus-scale store outlasts any reasonable client timeout.
     """
     return f"""{_PREFIX_BLOCK}
-DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }} }}
+DELETE {{ GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }} }}
 WHERE {{
-  GRAPH <{PROV_GRAPH}> {{ ?t ?ap ?av }}
-  FILTER(isTRIPLE(?t))
-  FILTER NOT EXISTS {{
-    GRAPH <{canonical_graph}> {{ ?s ?p ?o . FILTER(?t = TRIPLE(?s, ?p, ?o)) }}
-  }}
+  GRAPH <{PROV_GRAPH}> {{ ?x ?ap ?av }}
+  {annotated_triple()}
+  FILTER NOT EXISTS {{ GRAPH <{PROV_GRAPH}> {{ ?x prov:wasInvalidatedBy ?withdrawnBy }} }}
+  BIND(SUBJECT(?t) AS ?s)
+  BIND(PREDICATE(?t) AS ?p)
+  BIND(OBJECT(?t) AS ?o)
+  FILTER NOT EXISTS {{ GRAPH <{canonical_graph}> {{ ?s ?p ?o }} }}
 }}"""
 
 
@@ -418,9 +530,16 @@ async def write_provenance(
     moment = (now or datetime.now(timezone.utc)).isoformat()
     annotations = annotations_for(items)
     same_as = same_as_edges(items, policy)
+    withdrawals = tombstones_for(items)
     existing = await read_existing(store)
 
-    statements = build_statements(annotations, same_as, existing, now=moment)
+    statements = build_statements(
+        annotations,
+        same_as,
+        existing,
+        now=moment,
+        withdrawals=withdrawals,
+    )
     for statement in statements:
         await store.update(statement)
     await store.update(prune_statement(canonical_graph))
@@ -429,6 +548,7 @@ async def write_provenance(
         inserted=sum(1 for item in annotations if item.key not in existing),
         reconfirmed=sum(1 for item in annotations if item.key in existing),
         same_as=len(same_as),
+        withdrawn=len(withdrawals),
         pruned=True,
         statements=statements,
     )
@@ -439,6 +559,8 @@ async def write_provenance(
 __all__ = [
     "FIRST_OBSERVED_ON",
     "INSERT_CHUNK",
+    "INVALIDATED_AT",
+    "INVALIDATED_BY",
     "LAST_CONFIRMED_ON",
     "OBSERVATION_COUNT",
     "OBSERVATION_KIND",
@@ -455,5 +577,6 @@ __all__ = [
     "quoted_triple",
     "read_existing",
     "same_as_edges",
+    "tombstones_for",
     "write_provenance",
 ]

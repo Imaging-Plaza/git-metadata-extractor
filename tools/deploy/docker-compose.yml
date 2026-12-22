@@ -96,7 +96,7 @@ services:
     # See docs/OPERATIONS_RUNBOOK.md (GIMIE sidecar).
     build:
       context: ../gimie-api
-    image: ${GIMIE_API_IMAGE:-gme-gimie-api:0.7.2}
+    image: ${GIMIE_API_IMAGE:-gme-gimie-api:0.7.2-gme.1}
     container_name: gme-gimie-api
     environment:
       # The gimie LIBRARY inside the sidecar reads GITHUB_TOKEN (the app's

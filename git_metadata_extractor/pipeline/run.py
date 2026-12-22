@@ -23,6 +23,7 @@ already true. Shrinking that set is plan phase 8's job.
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
@@ -52,7 +53,16 @@ from git_metadata_extractor.pipeline.stages import (
     validate_author_classes,
     validate_ownership,
 )
+from git_metadata_extractor.pipeline.stages.identity_rules import (
+    canonicalize_github_accounts,
+    name_infoscience_units,
+    name_ror_organizations,
+)
 from git_metadata_extractor.pipeline.stages.models import AssembledOutput
+from git_metadata_extractor.pipeline.stages.software_project_memberships import (
+    drop_reconciled_software_project_memberships,
+    drop_software_project_memberships,
+)
 from git_metadata_extractor.pipeline.stages.validate_org_github_handles import (
     validate_org_github_handles,
 )
@@ -92,6 +102,22 @@ def _log(name: str, template: str, *args: object, state: PipelineState) -> None:
 
 def _is_llm(state: PipelineState) -> bool:
     return state.runtime == AgentRuntime.LLM
+
+
+def _bio_resolver_llm_applies(state: PipelineState) -> bool:
+    """The LLM bio resolver: always under LLM, opt-in under hybrid.
+
+    Hybrid runs it only with `V2_HYBRID_BIO_RESOLVER_ENABLED`; both runtimes
+    also need `V2_RESOLVE_BIO_TO_ROR_LLM` (default on). The stage itself skips
+    persons that already hold a Membership.
+    """
+    if state.runtime == AgentRuntime.LLM:
+        runtime_ok = True
+    elif state.runtime == AgentRuntime.HYBRID:
+        runtime_ok = _gate("_hybrid_bio_resolver_enabled")(state)
+    else:
+        runtime_ok = False
+    return runtime_ok and _gate("_resolve_bio_to_ror_llm_enabled")(state)
 
 
 # --------------------------------------------------------------------------
@@ -243,6 +269,7 @@ async def _resolve_bio_to_ror_llm(state: PipelineState) -> None:
     result = await run_resolve_bio_to_ror_llm_stage(
         reconciled=state.reconciled,
         provider=_ror_rag(state),
+        ror_provider=getattr(state.providers, "ror", None),
     )
     if result.persons_failed:
         record_stage_outcome(
@@ -321,8 +348,7 @@ RESOLVER_CHAIN: list[Stage] = [
     Stage(
         name="resolve_bio_to_ror_llm",
         run=_resolve_bio_to_ror_llm,
-        applies=lambda s: _is_llm(s)
-        and _gate("_resolve_bio_to_ror_llm_enabled")(s),
+        applies=_bio_resolver_llm_applies,
         fail_open=True,
     ),
     Stage(
@@ -533,12 +559,16 @@ def _rootless_assembled_output(
 def _strict_validation(state: PipelineState) -> None:
     from git_metadata_extractor.pipeline.stages.reconciliation import (  # noqa: PLC0415
         reconcile_reconciled_identities,
+        reroute_unanchored_unit_memberships,
     )
     from git_metadata_extractor.validation.schema_validation import (  # noqa: PLC0415
         StrictSchemaValidator,
     )
 
     reconcile_reconciled_identities(state.reconciled)
+    # An unidentifiable unit is about to be excluded; keep its members as
+    # members of the identified parent a resolver placed it under.
+    state.warn_all(reroute_unanchored_unit_memberships(state.reconciled))
     try:
         batch = StrictSchemaValidator().validate_batch(
             _reconciled_entity_payloads(state.reconciled),
@@ -1058,7 +1088,22 @@ def _project_substrate(state: PipelineState) -> None:
     `substrate_write` is what folds it into the meta graph. Until then the
     outputs reference the run by its IRI, which `run_iri(run_id)` already
     determines.
+
+    Each output is stamped with `prov:generatedAtTime`, the moment it was
+    projected. That is when the output came to exist, not when its source was
+    read: a provider-cache hit can supply data fetched days earlier. The fetch
+    time of each call is in the evidence trace (`gme:fetchedAt`).
+
+    Each output also carries `pulse:retrievalStatus`, how its source answered
+    this run's calls, and a source the run asked but got nothing from still
+    gets an output. Read from the evidence trace, which is complete by now: no
+    stage after this one calls a provider.
     """
+    from datetime import datetime, timezone  # noqa: PLC0415
+
+    from git_metadata_extractor.pipeline.stages.retrieval_status import (  # noqa: PLC0415
+        observed_retrieval_statuses,
+    )
     from git_metadata_extractor.pipeline.stages.substrate import (  # noqa: PLC0415
         build_substrate,
         named_graph_sizes,
@@ -1074,6 +1119,8 @@ def _project_substrate(state: PipelineState) -> None:
         nodes,
         run_id=state.run_id,
         context=load_generated_context(),
+        generated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        retrieval=observed_retrieval_statuses(),
     )
     sizes = named_graph_sizes(state.substrate)
     state.artifacts.substrate_graph_sizes = sizes
@@ -1273,6 +1320,35 @@ PAYLOAD_CHAIN: list[Stage] = [
 # --------------------------------------------------------------------------
 
 
+async def _described_by_articles(state: PipelineState) -> None:
+    # First, so the article checks below see the articles it adds.
+    from git_metadata_extractor.pipeline.stages.described_by_articles import (  # noqa: PLC0415
+        described_by_articles,
+    )
+
+    before = len(state.assembled.related_entities)
+    state.assembled, produced = await described_by_articles(
+        state.assembled,
+        cache=state.cache,
+    )
+    _log(
+        "described_by_articles",
+        "added=%d warnings=%d",
+        len(state.assembled.related_entities) - before,
+        len(produced),
+        state=state,
+    )
+    state.warn_all(produced)
+
+
+def _described_by_articles_applies(_state: PipelineState) -> bool:
+    from git_metadata_extractor.pipeline.stages.described_by_articles import (  # noqa: PLC0415
+        enabled,
+    )
+
+    return enabled()
+
+
 def _validate_articles(state: PipelineState) -> None:
     state.assembled, produced = validate_articles(
         state.assembled,
@@ -1388,6 +1464,17 @@ def _fork_parent_stubs(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+def _software_project_memberships_guard(state: PipelineState) -> None:
+    # Nobody is a member of a pulse:SoftwareProject. The reconciled chain
+    # already dropped such memberships; this catches any made or retyped
+    # since, before article_source_org_inference reads memberships.
+    state.assembled, produced = drop_software_project_memberships(state.assembled)
+    _log("software_project_memberships_guard", "warnings=%d", len(produced), state=state)
+    for warning in produced:
+        logger.warning("%s", warning)
+    state.warn_all(produced)
+
+
 def _article_source_org(state: PipelineState) -> None:
     # Stamps `schema:sourceOrganization` on Articles lacking one when exactly
     # one Org had a confirmed member on the publication date. Refuses to guess
@@ -1397,8 +1484,37 @@ def _article_source_org(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+async def _ror_record_names(state: PipelineState) -> None:
+    # A ROR organization is named by its ROR record, the same in every
+    # repository, not by whichever search hit a resolver met it through.
+    state.assembled, produced = await name_ror_organizations(
+        state.assembled, providers=state.providers,
+    )
+    # An Infoscience unit, likewise, by the name Infoscience gives it.
+    state.assembled, units = name_infoscience_units(state.assembled)
+    produced.extend(units)
+    _log("ror_record_names", "renamed=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
+def _github_account_identity(state: PipelineState) -> None:
+    # GitHub account IRIs are lowercase whatever a stage or model spelled;
+    # entities that come to share an id are merged.
+    state.assembled, produced = canonicalize_github_accounts(state.assembled)
+    _log("github_account_identity", "changes=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
 #: The assembled-output segment, in the order the route ran it.
 ASSEMBLED_CHAIN: list[Stage] = [
+    # Papers a repository declares, from OpenAlex. Off unless enabled; when
+    # OpenAlex cannot be read, the declared IRIs stay bare.
+    Stage(
+        name="described_by_articles",
+        run=_described_by_articles,
+        applies=_described_by_articles_applies,
+        fail_open=True,
+    ),
     Stage(name="validate_articles", run=_validate_articles, fail_open=False),
     Stage(name="author_class_validation", run=_author_class_validation, fail_open=False),
     Stage(name="link_veracity_seconds", run=_record_link_veracity_seconds, fail_open=False),
@@ -1412,7 +1528,15 @@ ASSEMBLED_CHAIN: list[Stage] = [
     Stage(name="org_unit_inference", run=_org_unit_inference, fail_open=False),
     Stage(name="demote_github_props_to_units", run=_demote_github_props, fail_open=False),
     Stage(name="fork_parent_stubs", run=_fork_parent_stubs, fail_open=False),
+    Stage(
+        name="software_project_memberships_guard",
+        run=_software_project_memberships_guard,
+        fail_open=False,
+    ),
     Stage(name="article_source_org_inference", run=_article_source_org, fail_open=False),
+    # Identity rules last, so they hold for whatever the stages above added.
+    Stage(name="ror_record_names", run=_ror_record_names, fail_open=True),
+    Stage(name="github_account_identity", run=_github_account_identity, fail_open=False),
 ]
 
 
@@ -1439,11 +1563,14 @@ def _guarantee_repo_author(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
-def _validate_org_github_handles(state: PipelineState) -> None:
+async def _validate_org_github_handles(state: PipelineState) -> None:
     # Checks `@handle`-style org names against GitHub before strict
     # validation, so a missing handle gets stamped or a hallucinated entity
-    # gets dropped rather than silently failing `anyOf`.
-    state.reconciled, produced = validate_org_github_handles(
+    # gets dropped rather than silently failing `anyOf`. The lookups are
+    # blocking HTTP, so the stage runs in a worker thread: on the loop, one
+    # slow lookup stalled every concurrent extraction and job poll.
+    state.reconciled, produced = await asyncio.to_thread(
+        validate_org_github_handles,
         state.reconciled,
         state.providers,
     )
@@ -1451,8 +1578,20 @@ def _validate_org_github_handles(state: PipelineState) -> None:
     state.warn_all(produced)
 
 
+def _software_project_memberships(state: PipelineState) -> None:
+    # Nobody is a member of a pulse:SoftwareProject (metatensor, MDAnalysis,
+    # ...). Refiners type organizations after their memberships were made,
+    # so the memberships go here, after every producer and refiner and
+    # before strict validation. An organization with a ROR or Infoscience
+    # identity loses a software-project type first and keeps its members.
+    produced = drop_reconciled_software_project_memberships(state.reconciled)
+    _log("software_project_memberships", "warnings=%d", len(produced), state=state)
+    state.warn_all(produced)
+
+
 #: The reconciled segment, in the order the route ran it.
 RECONCILED_CHAIN: list[Stage] = [
     Stage(name="guarantee_repo_author", run=_guarantee_repo_author, fail_open=False),
     Stage(name="validate_org_github_handles", run=_validate_org_github_handles, fail_open=False),
+    Stage(name="software_project_memberships", run=_software_project_memberships, fail_open=False),
 ]

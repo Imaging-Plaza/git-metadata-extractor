@@ -178,21 +178,44 @@ def _read_property(graph: Graph, node: Any) -> PropertyConstraint | None:
 
 
 def _read_identity_alternatives(graph: Graph, shape: Any) -> list[list[str]]:
-    """Flatten `sh:or ( [ sh:property [ sh:path X ; sh:minCount 1 ] ] ... )`."""
+    """Flatten `sh:or ( [ sh:property [ sh:path X ; sh:minCount 1 ] ] ... )`.
+
+    The result means "at least one of these paths has a value", so an `sh:or`
+    is read only when every branch says exactly that. Two kinds of branch do
+    not, and either makes the whole `sh:or` yield no alternatives, left to
+    SHACL; dropping just that branch would make the model stricter than the
+    shape:
+
+    - a path that is not a plain property (an inverse path: another node
+      points at this one), which a model of one node cannot check;
+    - a property shape that requires no value (`sh:maxCount 0`, or no
+      `sh:minCount`), such as "a count comes with its date": a node with
+      neither passes the shape.
+    """
     alternatives: list[list[str]] = []
     for or_list in graph.objects(shape, SH["or"]):
+        branches: list[list[str]] = []
+        checkable = True
         for member in graph.items(or_list):
-            paths: list[str] = []
-            for prop in graph.objects(member, SH.property):
-                path = _curie(graph.value(prop, SH.path))
-                if path:
-                    paths.append(path)
             # Some branches put sh:path directly on the member.
-            direct = _curie(graph.value(member, SH.path))
-            if direct:
-                paths.append(direct)
+            constraints = [*graph.objects(member, SH.property), member]
+            raw_paths = [
+                (graph.value(node, SH.path), node)
+                for node in constraints
+                if graph.value(node, SH.path) is not None
+            ]
+            paths: list[str] = []
+            for raw_path, node in raw_paths:
+                path = _curie(raw_path)
+                min_count = _literal(graph.value(node, SH.minCount))
+                if path is None or not isinstance(min_count, int) or min_count < 1:
+                    checkable = False
+                    continue
+                paths.append(path)
             if paths:
-                alternatives.append(paths)
+                branches.append(paths)
+        if checkable:
+            alternatives.extend(branches)
     return alternatives
 
 

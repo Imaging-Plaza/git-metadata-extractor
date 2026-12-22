@@ -61,6 +61,8 @@ from git_metadata_extractor.store.terms import (
 )
 from git_metadata_extractor.unify.provenance import (
     FIRST_OBSERVED_ON,
+    INVALIDATED_AT,
+    INVALIDATED_BY,
     LAST_CONFIRMED_ON,
     OBSERVATION_COUNT,
     OBSERVATION_KIND,
@@ -68,6 +70,7 @@ from git_metadata_extractor.unify.provenance import (
     PROV_GRAPH,
     SAME_AS_PROPERTIES,
     WAS_DERIVED_FROM,
+    annotated_triple,
 )
 from git_metadata_extractor.unify.runner import CANONICAL_GRAPH
 
@@ -271,6 +274,10 @@ async def graph_provenance(
     it (the derived-only grain). An empty `records` list therefore means "no
     value here was contested", not "no provenance". `same_as` is separate
     because those are plain triples, not quoted-triple annotations.
+
+    **Withdrawn values appear too**, with `withdrawn_at` and `withdrawn_by`:
+    values a newer answer from the same source no longer asserted, which are
+    no longer canonical.
     """
     store = _store()
     if store is None:
@@ -295,16 +302,19 @@ async def graph_provenance(
         f"""
         PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>
         PREFIX prov: <http://www.w3.org/ns/prov#>
-        SELECT ?p ?o ?output ?run ?kind ?count ?first ?last ?observed WHERE {{
+        SELECT ?p ?o ?output ?run ?kind ?count ?first ?last ?observed
+               ?withdrawn ?withdrawnBy WHERE {{
           GRAPH <{PROV_GRAPH}> {{
-            ?t <{WAS_DERIVED_FROM}> ?output .
-            OPTIONAL {{ ?t <{OBSERVATION_KIND}> ?kind }}
-            OPTIONAL {{ ?t <{OBSERVATION_COUNT}> ?count }}
-            OPTIONAL {{ ?t <{FIRST_OBSERVED_ON}> ?first }}
-            OPTIONAL {{ ?t <{LAST_CONFIRMED_ON}> ?last }}
-            OPTIONAL {{ ?t <{OBSERVED_ON}> ?observed }}
+            ?x <{WAS_DERIVED_FROM}> ?output .
+            OPTIONAL {{ ?x <{OBSERVATION_KIND}> ?kind }}
+            OPTIONAL {{ ?x <{OBSERVATION_COUNT}> ?count }}
+            OPTIONAL {{ ?x <{FIRST_OBSERVED_ON}> ?first }}
+            OPTIONAL {{ ?x <{LAST_CONFIRMED_ON}> ?last }}
+            OPTIONAL {{ ?x <{OBSERVED_ON}> ?observed }}
+            OPTIONAL {{ ?x <{INVALIDATED_AT}> ?withdrawn }}
+            OPTIONAL {{ ?x <{INVALIDATED_BY}> ?withdrawnBy }}
           }}
-          FILTER(isTRIPLE(?t))
+          {annotated_triple()}
           BIND(SUBJECT(?t) AS ?s)
           BIND(PREDICATE(?t) AS ?p)
           BIND(OBJECT(?t) AS ?o)
@@ -340,13 +350,13 @@ async def graph_provenance(
                 first_observed_on=_binding(row, "first"),
                 last_confirmed_on=_binding(row, "last"),
                 observed_on=_binding(row, "observed"),
+                withdrawn_at=_binding(row, "withdrawn"),
+                withdrawn_by=_binding(row, "withdrawnBy"),
             )
             for row in rows
             if _binding(row, "p")
         ],
         same_as=[
-            str(other)
-            for row in identity_rows
-            if (other := _binding(row, "other"))
+            str(other) for row in identity_rows if (other := _binding(row, "other"))
         ],
     )

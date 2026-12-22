@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from typing import Any, Literal
@@ -8,8 +7,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
-from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
-from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
+from git_metadata_extractor.agents.llm.refiners.call import run_refiner_call
+from git_metadata_extractor.agents.llm.refiners.rationale import (
+    RATIONALE_INSTRUCTION,
+    Rationale,
+    rationale_field,
+    with_rationale,
+)
+from git_metadata_extractor.agents.llm.runtime import V2LLMRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,8 @@ class RepositoryRefinerPatch(BaseModel):
         description="Only set when current value is pulse:Other.",
     )
 
+    rationale: Rationale = rationale_field()
+
     model_config = {"populate_by_name": True}
 
 
@@ -95,7 +102,9 @@ class RepositoryRefinerAgent:
             "Inspect the repository entity below and propose a JSON patch with "
             "only the fields you want to change (whitelist: `pulse:discipline`, "
             "`pulse:repositoryType` — the latter only when current is `pulse:Other`). "
-            "Return `{}` if no change is warranted.\n\n"
+            "Return `{}` if no change is warranted. "
+            + RATIONALE_INSTRUCTION
+            + "\n\n"
             "```json\n"
             + json.dumps(user_payload, ensure_ascii=True, sort_keys=True)
             + "\n```"
@@ -106,24 +115,15 @@ class RepositoryRefinerAgent:
             identifier,
             len(tools or []),
         )
-        try:
-            llm_result = await asyncio.wait_for(
-                run_refiner_prompt(
-                    self._llm_runtime,
-                    system_prompt=_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    output_type=RepositoryRefinerPatch,
-                    tools=tools or [],
-                ),
-                timeout=self._llm_call_timeout_seconds,
-            )
-        except TimeoutError as exc:
-            message = (
-                f"{identifier} — repo refiner LLM call timed out after "
-                f"{self._llm_call_timeout_seconds:.1f}s"
-            )
-            logger.exception(message)
-            raise LLMRuntimeError(message) from exc
+        llm_result = await run_refiner_call(
+            self._llm_runtime,
+            timeout=self._llm_call_timeout_seconds,
+            what=f"{identifier} — repo refiner LLM call",
+            system_prompt=_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            output_type=RepositoryRefinerPatch,
+            tools=tools or [],
+        )
 
         whitelist = {"pulse:discipline", "pulse:repositoryType"}
         patch = {
@@ -136,4 +136,4 @@ class RepositoryRefinerAgent:
             identifier,
             list(patch.keys()) or "no change",
         )
-        return patch
+        return with_rationale(patch, llm_result.payload)

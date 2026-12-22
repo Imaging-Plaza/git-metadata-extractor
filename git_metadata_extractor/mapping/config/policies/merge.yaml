@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.merge
-version: '1'
+version: '2'
 per_run_properties:
 - pulse:partOfRun
 dispositions:
@@ -8,9 +8,11 @@ dispositions:
   org:hasUnit: union
   org:unitOf: union
   pulse:discipline: union
+  pulse:describedBy: union
   pulse:hasAuthoredArticle: union
   pulse:hasContribution: union
   pulse:hasDeposit: union
+  pulse:hasYearlyCitationCount: union
   pulse:hasOrganizationProfile: union
   pulse:hasProfile: union
   pulse:owns: union
@@ -46,6 +48,14 @@ resolvers:
     id_priority:
     - pulse:orcidIdentifier
     same_as: pulse:samePersonAs
+    # Whose record of a person counts. A value (a name, say) is taken from the
+    # best-ranked records that give one: ranked by the platform that asserted
+    # it, then by the kind of IRI it is filed under. With no ORCID iD to
+    # promote, the best-ranked kind of IRI is the canonical one.
+    authority:
+    - {platform: orcid, iri: 'https://orcid.org/'}
+    - {platform: infoscience, iri: 'https://infoscience.epfl.ch/'}
+    - {platform: github, iri: 'https://github.com/'}
     # Legacy flat person records can carry email before profile projection.
     legacy_match_contracts:
       schema:email: canonical.platform_profile
@@ -56,6 +66,12 @@ resolvers:
     id_priority:
     - pulse:ror
     same_as: pulse:sameOrganizationAs
+    # A ROR record names a ROR organisation and an Infoscience record its
+    # unit; a GitHub display name ("VITA lab at EPFL") counts only alone.
+    authority:
+    - {platform: ror, iri: 'https://ror.org/'}
+    - {platform: infoscience, iri: 'https://infoscience.epfl.ch/'}
+    - {platform: github, iri: 'https://github.com/'}
   schema:ScholarlyArticle:
     match_keys:
     - pulse:doi
@@ -71,6 +87,10 @@ resolvers:
     match_keys: []
   pulse:Deposit:
     match_keys: []
+  pulse:CitationCount:
+    match_keys: []
+  pulse:YearlyCitationCount:
+    match_keys: []
   pulse:Contribution:
     match_keys: []
   org:Membership:
@@ -79,3 +99,23 @@ iri_templates:
   pulse:orcidIdentifier: https://orcid.org/{}
   pulse:doi: https://doi.org/{}
   pulse:ror: '{}'
+# Values a newer answer never withdraws, because the list they come from is
+# never known to be complete. GitHub's contributor list is read to at most 300
+# linked accounts, GIMIE's list has no completeness metadata, and a very large
+# repository falls back to a sample of recent commits. Someone missing from a
+# later list has usually dropped past the cut-off, not stopped having
+# contributed (decision D2, 2026-12-21).
+kept_when_absent:
+- pulse:hasContribution
+# Values that change over time: the most recently observed one wins, and a tie
+# at the latest time is recorded as a tie.
+recency_properties:
+- pulse:repositoryStars
+- pulse:repositoryForks
+# A paper's citation count, as OpenAlex reported it on a date
+# (pulse:CitationCount), and its yearly parts (pulse:YearlyCitationCount).
+- pulse:citationCount
+- pulse:citationCountDate
+- schema:name
+- schema:license
+- schema:description

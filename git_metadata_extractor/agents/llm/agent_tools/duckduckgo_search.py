@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any, Callable
 
 import requests
@@ -18,6 +19,8 @@ DUCKDUCKGO_INSTANT_ANSWER_URL = "https://api.duckduckgo.com/"
 DEFAULT_MAX_RESULTS = 5
 MAX_RESULTS = 10
 REQUEST_TIMEOUT_SECONDS = 12.0
+# Queries can contain the names of people; "false" keeps them in-house.
+WEB_SEARCH_ENV = "V2_WEB_SEARCH_ENABLED"
 
 
 def _to_non_empty_string(value: Any) -> str | None:
@@ -211,6 +214,13 @@ def make_duckduckgo_search_tool(
                 "result_count": 0,
                 "results": [],
                 "error": "snapshot_operation_unsupported",
+            }
+        if os.getenv(WEB_SEARCH_ENV, "true").strip().lower() in {"0", "false", "no", "off"}:
+            return {
+                "query": _to_non_empty_string(query) or "",
+                "result_count": 0,
+                "results": [],
+                "error": "web_search_disabled",
             }
         normalized_query = _to_non_empty_string(query) or ""
         logger.info(

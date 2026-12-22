@@ -1,4 +1,10 @@
-"""RDF lineage for the materialization read and the original dataset it derives from."""
+"""RDF lineage for the materialization read and the original dataset it derives from.
+
+The file's format, engine and HTTP validators, and the evidence behind an
+export's version and date, have no ontology property: the run report's
+`source_snapshots` keeps them, and the graph keeps only what the ontology names.
+"""
+
 from __future__ import annotations
 
 import json
@@ -30,14 +36,6 @@ def snapshot_lineage(snapshot: SnapshotDescriptor) -> list[dict]:
                 "@value": snapshot.rete.built_at,
                 "@type": "http://www.w3.org/2001/XMLSchema#dateTime",
             }
-        metadata = {
-            "rete.format_version": snapshot.rete.format_version,
-            "rete.engine": snapshot.rete.engine,
-            **{f"http.{key}": value for key, value in snapshot.rete.identity.model_dump().items()},
-        }
-        for key, value in metadata.items():
-            if value is not None:
-                nodes.append(_property_value(root, key, value))
     for upstream in snapshot.upstream:
         identity = json.dumps([upstream.url or upstream.id, upstream.version, upstream.date])
         iri = "urn:pulse:upstream:" + sha256(identity.encode()).hexdigest()
@@ -51,19 +49,7 @@ def snapshot_lineage(snapshot: SnapshotDescriptor) -> list[dict]:
             node["http://purl.org/dc/terms/date"] = upstream.date
         root.setdefault("prov:wasDerivedFrom", []).append({"@id": iri})
         nodes.append(node)
-        nodes.extend(_property_value(node, evidence.field, evidence.value, source=evidence.source)
-                     for evidence in upstream.evidence)
     return nodes
-
-
-def _property_value(owner: dict, name: str, value, *, source: str | None = None) -> dict:
-    identity = json.dumps([owner["@id"], name, value, source])
-    iri = "urn:pulse:snapshot-metadata:" + sha256(identity.encode()).hexdigest()
-    owner.setdefault("schema:additionalProperty", []).append({"@id": iri})
-    node = {"@id": iri, "@type": "schema:PropertyValue", "schema:name": name, "schema:value": value}
-    if source:
-        node["schema:description"] = source
-    return node
 
 
 def observed_snapshot_lineage() -> list[dict]:

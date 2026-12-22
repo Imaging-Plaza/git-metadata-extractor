@@ -16,15 +16,14 @@ resolves.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
-from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
-from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
+from git_metadata_extractor.agents.llm.refiners.call import run_refiner_call
+from git_metadata_extractor.agents.llm.runtime import V2LLMRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -132,24 +131,15 @@ class RescueRefinerAgent:
             identifier,
             len(refiner_input.candidates),
         )
-        try:
-            llm_result = await asyncio.wait_for(
-                run_refiner_prompt(
-                    self._llm_runtime,
-                    system_prompt=_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    output_type=RescueRefinerOutput,
-                    tools=[],
-                ),
-                timeout=self._llm_call_timeout_seconds,
-            )
-        except TimeoutError as exc:
-            message = (
-                f"{identifier} — rescue refiner LLM call timed out after "
-                f"{self._llm_call_timeout_seconds:.1f}s"
-            )
-            logger.exception(message)
-            raise LLMRuntimeError(message) from exc
+        llm_result = await run_refiner_call(
+            self._llm_runtime,
+            timeout=self._llm_call_timeout_seconds,
+            what=f"{identifier} — rescue refiner LLM call",
+            system_prompt=_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            output_type=RescueRefinerOutput,
+            tools=[],
+        )
 
         if isinstance(llm_result.payload, RescueRefinerOutput):
             output = llm_result.payload

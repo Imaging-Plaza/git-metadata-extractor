@@ -21,6 +21,7 @@ import logging
 import os
 from importlib.metadata import version
 
+import http_defaults
 from fastapi import FastAPI
 
 logging.basicConfig(level=logging.INFO)
@@ -44,6 +45,12 @@ def _normalize_token_env() -> None:
 
 
 _normalize_token_env()
+_http = http_defaults.install()
+logger.info(
+    "gimie HTTP: timeout (connect, read)=%s s, %d connect retries",
+    _http["timeout"],
+    _http["connect_retries"],
+)
 
 from gimie.project import Project  # noqa: E402 — import after token normalization
 

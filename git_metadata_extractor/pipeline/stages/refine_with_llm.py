@@ -43,6 +43,7 @@ from git_metadata_extractor.agents.llm.refiners import (
     RepositoryRefinerAgent,
     RepositoryRefinerInput,
 )
+from git_metadata_extractor.agents.llm.refiners.call import stage_deadline
 from git_metadata_extractor.agents.llm.refiners.discovery import (
     DiscoveredArticle,
     DiscoveredOrg,
@@ -56,6 +57,7 @@ from git_metadata_extractor.agents.llm.refiners.org_resolver import (
     OrgResolverPatch,
     UnresolvedOrg,
 )
+from git_metadata_extractor.agents.llm.refiners.rationale import RATIONALE_KEY
 from git_metadata_extractor.agents.llm.refiners.repo_signals.agent import (
     RepoSignalsInput,
     run_repo_signals,
@@ -70,18 +72,45 @@ from git_metadata_extractor.agents.rule_based._repo_signals import (
     extract_doc_candidate_urls,
 )
 from git_metadata_extractor.api_models.enums import OrganizationTypeV2
+from git_metadata_extractor.canonicalization.doi import doi_iri, parse_doi
 from git_metadata_extractor.canonicalization.github import (
+    github_account_iri,
     github_org_iri,
     github_user_iri,
 )
+from git_metadata_extractor.canonicalization.infoscience import infoscience_org_iri
 from git_metadata_extractor.config import HybridRefinementConfig
-from git_metadata_extractor.models import InternalModel
-from git_metadata_extractor.observation.evidence import activity, get_trace
+from git_metadata_extractor.models import DataModel, InternalModel
+from git_metadata_extractor.observation.evidence import (
+    Decision,
+    activity,
+    decider,
+    get_trace,
+    observe_provider,
+)
 from git_metadata_extractor.parsers.citation_cff import parse_citation_cff
 from git_metadata_extractor.parsers.publiccode import parse_publiccode
 from git_metadata_extractor.pipeline.stages.models import ReconciledEntities
+from git_metadata_extractor.pipeline.stages.person_name_evidence import (
+    context_texts,
+    git_author_names,
+    name_tied_to_account,
+    person_accounts,
+)
 from git_metadata_extractor.pipeline.stages.reconciliation import (
     normalize_organization_identifiers,
+    organization_is_anchored,
+)
+from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
+    _build_membership,
+    _build_org_stub,
+    _strip_country,
+)
+from git_metadata_extractor.pipeline.stages.software_project_memberships import (
+    SOFTWARE_PROJECT,
+    TYPE_BEFORE_SOFTWARE_PROJECT,
+    has_registered_identity,
+    reset_software_project_type,
 )
 from git_metadata_extractor.providers import sources_service
 
@@ -327,6 +356,12 @@ def _apply_patch(
     return changed, warnings
 
 
+def _mark_failed(invocation: dict[str, Any] | None) -> None:
+    """An LLM step whose failure is caught still failed: its evidence is void."""
+    if invocation is not None:
+        invocation["status"] = "failed"
+
+
 async def _run_refiner_safely(
     *,
     coro: Any,
@@ -340,9 +375,15 @@ async def _run_refiner_safely(
         entity_id = str(entity.get("@id") or entity.get("id") or "")
         with activity(f"{type_label}_refiner", kind="refiner", entity_id=entity_id):
             patch = await coro
+            # The model's one-line rationale rides beside the patch; it is
+            # evidence, never a field to merge into the entity.
+            rationale = patch.pop(RATIONALE_KEY, None) if isinstance(patch, dict) else None
             trace = get_trace()
-            if trace is not None:
-                trace.observe(patch, entity_id=entity_id)
+            if trace is not None and patch and entity_id:
+                trace.decide(
+                    patch, entity_id=entity_id,
+                    reason=rationale if isinstance(rationale, str) else None,
+                )
         return entity, patch, []
     except LLMRuntimeError as exc:
         warning = f"refine_with_llm: {type_label} refiner failed for {name!r}: {exc}"
@@ -404,6 +445,40 @@ def _gate_repo_type_patch(
     return pruned, [warning]
 
 
+def _gate_org_type_patch(
+    *,
+    organization: dict[str, Any],
+    patch: dict[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Refuse `pulse:SoftwareProject` for an organization with a ROR or
+    Infoscience identity: only a GitHub-only organization can be one.
+
+    When the type is accepted, the organization remembers the type it
+    replaces, so a later ROR or Infoscience identity can put it back.
+    """
+
+    proposed = patch.get("pulse:OrganizationType")
+    if not isinstance(proposed, str) or proposed.casefold() != SOFTWARE_PROJECT.casefold():
+        return patch, []
+    current = organization.get("pulse:OrganizationType")
+    if has_registered_identity(organization):
+        pruned = {k: v for k, v in patch.items() if k != "pulse:OrganizationType"}
+        warning = (
+            "refine_with_llm: dropped organization type rewrite "
+            f"({organization.get('schema:name')!r}: current={current} → proposed={proposed}) — "
+            f"an organization with a ROR or Infoscience identity is not a {SOFTWARE_PROJECT}"
+        )
+        return pruned, [warning]
+    if (
+        TYPE_BEFORE_SOFTWARE_PROJECT not in organization
+        and isinstance(current, str)
+        and current
+        and current.casefold() != SOFTWARE_PROJECT.casefold()
+    ):
+        organization[TYPE_BEFORE_SOFTWARE_PROJECT] = current
+    return patch, []
+
+
 # ---------------------------------------------------------------------------
 # Discovery refiner: additive entities (Persons, Orgs, Articles)
 # ---------------------------------------------------------------------------
@@ -415,6 +490,49 @@ def _normalize_orcid(value: str | None) -> str | None:
     from git_metadata_extractor.canonicalization.orcid import orcid_iri
 
     return orcid_iri(value)
+
+
+def _gate_person_name_patch(
+    *,
+    person: dict[str, Any],
+    patch: dict[str, Any],
+    name_sources: _NameSources,
+) -> tuple[dict[str, Any], list[str]]:
+    """Keep a proposed person name only when a source ties it to the account.
+
+    A handle that resembles an author's name is no evidence that the author
+    owns the account: the name needs a commit the account authored under it,
+    or one entry of the repository's attribution files or README stating it
+    with the account's login, ORCID iD or e-mail."""
+    proposed = patch.get("schema:name")
+    if not isinstance(proposed, str) or not proposed.strip():
+        return patch, []
+    person_id = person.get("id")
+    accounts = person_accounts(person)
+    current = person.get("schema:name")
+    # The current name counts unless it is only the login standing in for one.
+    shown = [current] if isinstance(current, str) and current.casefold() not in accounts else []
+    if name_tied_to_account(
+        proposed,
+        accounts,
+        name_sources.texts,
+        authored_as=name_sources.authored.get(person_id, ()),
+        known_as=shown,
+    ):
+        return patch, []
+    pruned = {k: v for k, v in patch.items() if k != "schema:name"}
+    warning = (
+        f"refine_with_llm: dropped person name {proposed!r} for {person_id!r} — "
+        "no commit or source entry ties the name to the account"
+    )
+    return pruned, [warning]
+
+
+class _NameSources(DataModel, frozen=True):
+    """What may tie a proposed person name to an account."""
+
+    texts: list[str] = Field(default_factory=list)
+    authored: dict[str, set[str]] = Field(default_factory=dict)
 
 
 def _normalize_github_handle(value: str | None) -> str | None:
@@ -442,28 +560,253 @@ def _normalize_doi_url(value: str | None) -> str | None:
     return None
 
 
-# Strict ArticleShape requires `schema:identifier` to match this pattern
-# (bare DOI, not the URL form). LLM-emitted proposals tend to give the
-# URL form; we keep it for the entity's @id but strip it for the
-# identifier slot.
+# The DOI grammar the strict ArticleShape accepts after its
+# `https://doi.org/` prefix. Proposals arrive bare, `doi:`-prefixed or as a
+# (dx.)doi.org URL; `_extract_bare_doi` reduces each to the bare form for the
+# OpenAlex lookup, and the Article stores the canonical `doi_iri` form.
 _BARE_DOI_PATTERN = re.compile(r"^10\.\d{4,9}/[-._;()/:a-zA-Z0-9]+$")
 
 
 def _extract_bare_doi(value: str | None) -> str | None:
-    """`https://doi.org/10.x/y` → `10.x/y`; passes through valid bare DOIs."""
-    if not isinstance(value, str):
-        return None
-    candidate = value.strip()
-    if candidate.startswith("https://doi.org/"):
-        candidate = candidate[len("https://doi.org/"):]
-    elif candidate.startswith("doi:"):
-        candidate = candidate[4:]
-    if _BARE_DOI_PATTERN.match(candidate):
+    """`https://doi.org/10.x/y`, `doi:10.x/y`, `http://dx.doi.org/10.x/y` →
+    `10.x/y`; passes through valid bare DOIs; None for anything else."""
+    candidate = parse_doi(value) if isinstance(value, str) else None
+    if candidate and _BARE_DOI_PATTERN.match(candidate):
         return candidate
     return None
 
 
 _OPENALEX_BASE_URL = "https://api.openalex.org"
+
+
+def _openalex_institutions(raw: dict[str, Any]) -> list[dict[str, Any]]:
+    """The ROR-identified institutions of one OpenAlex authorship.
+
+    Only institutions OpenAlex itself links to a ROR record are kept: an
+    institution without a ROR id is not guessed at.
+    """
+    institutions: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw.get("institutions") or []:
+        if not isinstance(item, dict):
+            continue
+        ror = _ror_url(item.get("ror"))
+        name = item.get("display_name")
+        if ror is None or ror in seen or not isinstance(name, str) or not name.strip():
+            continue
+        seen.add(ror)
+        institutions.append({
+            "ror": ror,
+            "name": name.strip(),
+            "type": item.get("type") if isinstance(item.get("type"), str) else None,
+            "openalex_id": item.get("id") if isinstance(item.get("id"), str) else None,
+        })
+    return institutions
+
+
+def _ror_url(value: Any) -> str | None:
+    """`https://ror.org/<id>` for a ROR URL or bare id, else None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    token = value.strip().rstrip("/").rsplit("/", 1)[-1].lower()
+    return f"https://ror.org/{token}" if re.fullmatch(r"0[0-9a-z]{8}", token) else None
+
+
+def _openalex_affiliation_lines(
+    raw: dict[str, Any], institutions: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """One authorship's affiliation lines, each with the institutions it names.
+
+    `authorships[].institutions` merges every institution OpenAlex found for
+    the author; `authorships[].affiliations` keeps them per raw affiliation
+    string, with the institution ids matched in that string. Only the lines
+    say which institution came from which part of the paper's affiliation
+    block. ROR-identified institutions are taken from `institutions` by id.
+    """
+    by_id = {item["openalex_id"]: item for item in institutions if item.get("openalex_id")}
+    lines: list[dict[str, Any]] = []
+    for item in raw.get("affiliations") or []:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("raw_affiliation_string")
+        text = " ".join(text.split()) if isinstance(text, str) else ""
+        ids = list(dict.fromkeys(
+            value for value in item.get("institution_ids") or [] if isinstance(value, str) and value
+        ))
+        if not text and not ids:
+            continue
+        lines.append({
+            "raw_affiliation_string": text,
+            "institution_ids": ids,
+            "institutions": [by_id[value] for value in ids if value in by_id],
+        })
+    return lines
+
+
+#: A line every author of a multi-author work carries and that names this
+#: many institutions or more, not all on one lineage chain, is the paper's
+#: affiliation block, not one person's affiliation (see
+#: `_split_openalex_affiliations`).
+_PAPER_LEVEL_MIN_AUTHORS = 2
+_PAPER_LEVEL_MIN_INSTITUTIONS = 2
+
+
+def _openalex_lineage(raw: dict[str, Any]) -> dict[str, list[str]]:
+    """``{institution id: lineage}`` of one OpenAlex authorship.
+
+    OpenAlex gives each institution its ``lineage``: its own id and those of
+    the institutions it is part of (Janelia Research Campus: HHMI, Janelia).
+    """
+    out: dict[str, list[str]] = {}
+    for item in raw.get("institutions") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        lineage = [value for value in item.get("lineage") or [] if isinstance(value, str) and value]
+        if lineage:
+            out[item["id"]] = lineage
+    return out
+
+
+def _on_one_lineage(ids: set[str], lineage: dict[str, list[str]]) -> bool:
+    """Whether one of ``ids`` lies under all the others (one place, named at
+    several levels: "HHMI Janelia Research Campus"). Without lineage, no."""
+    return any(ids <= {institution, *lineage.get(institution, ())} for institution in ids)
+
+
+def _openalex_affiliation_units(authorship: dict[str, Any]) -> list[tuple[str, list[str], list[dict[str, Any]], str]]:
+    """`(key, institution ids, ROR institutions, label)` per affiliation unit.
+
+    A unit is one affiliation line; an authorship without lines has its
+    merged institution list as its only unit. Line keys ignore whitespace and
+    case; list keys are the sorted institution ids, so they never equal a line.
+    """
+    lines = authorship.get("affiliations") or []
+    if lines:
+        return [
+            (
+                "line:" + (" ".join(line["raw_affiliation_string"].split()).casefold()
+                           or "|".join(sorted(line["institution_ids"]))),
+                line["institution_ids"],
+                line["institutions"],
+                line["raw_affiliation_string"],
+            )
+            for line in lines
+        ]
+    institutions = [i for i in authorship.get("institutions") or [] if isinstance(i, dict)]
+    ids = sorted(set(authorship.get("institution_ids") or [])) or sorted(i["ror"] for i in institutions)
+    if not ids:
+        return []
+    label = ", ".join(i["name"] for i in institutions) or ", ".join(ids)
+    return [("ids:" + "|".join(ids), ids, institutions, label)]
+
+
+def _split_openalex_affiliations(
+    authorships: list[dict[str, Any]],
+) -> tuple[list[list[dict[str, Any]]], list[dict[str, Any]], list[str]]:
+    """Separate each author's own institutions from the paper's.
+
+    OpenAlex often loses the footnote symbols that tie authors to
+    institutions and gives every author the whole affiliation block ("EPFL ♣
+    Université Grenoble Alpes, CNRS, Grenoble INP, LIG" for all four authors of
+    10.18653/v1/2023.emnlp-main.674, of whom one was in Grenoble). Such a line
+    says where the paper came from, not where each author was, so it gives no
+    Membership: a line (or, without lines, an institution list) that every
+    author of a work with two or more authors carries and that names two or
+    more institutions is paper-level, unless those institutions lie on one
+    lineage chain. "HHMI Janelia Research Campus, Ashburn, VA, USA" names
+    HHMI and Janelia, but Janelia's OpenAlex lineage contains HHMI: it is one
+    place, and stays every author's own, like a line naming one institution
+    or a line only some authors carry. Without lineage, a shared line naming
+    two or more institutions is paper-level.
+
+    Returns `(own ROR institutions per authorship, paper-level ROR
+    institutions, paper-level line labels)`.
+    """
+    units = [_openalex_affiliation_units(authorship) for authorship in authorships]
+    lineage: dict[str, list[str]] = {}
+    for authorship in authorships:
+        lineage.update(authorship.get("institution_lineage") or {})
+    paper_keys: set[str] = set()
+    if len(authorships) >= _PAPER_LEVEL_MIN_AUTHORS:
+        shared = set.intersection(*({unit[0] for unit in author_units} for author_units in units))
+        for key in shared:
+            ids = {i for author_units in units for unit in author_units if unit[0] == key for i in unit[1]}
+            if len(ids) >= _PAPER_LEVEL_MIN_INSTITUTIONS and not _on_one_lineage(ids, lineage):
+                paper_keys.add(key)
+
+    def _collect(selected: list[tuple[str, list[str], list[dict[str, Any]], str]]) -> list[dict[str, Any]]:
+        seen: set[str] = set()
+        out: list[dict[str, Any]] = []
+        for _key, _ids, institutions, _label in selected:
+            for institution in institutions:
+                if institution["ror"] not in seen:
+                    seen.add(institution["ror"])
+                    out.append(institution)
+        return out
+
+    own = [_collect([unit for unit in author_units if unit[0] not in paper_keys]) for author_units in units]
+    paper_units = [unit for author_units in units for unit in author_units if unit[0] in paper_keys]
+    labels: dict[str, str] = {}
+    for unit in paper_units:
+        labels.setdefault(unit[0], unit[3])
+    return own, _collect(paper_units), list(labels.values())
+
+
+class _OpenAlexWorks:
+    """OpenAlex `/works/doi:<doi>`, trimmed to what discovery uses.
+
+    A provider-shaped object so `observe_provider` records the lookup as a
+    retrieval in the evidence graph (service `openalex.get_work_by_doi`):
+    the Article, its author stubs and their affiliation Memberships can then
+    point at the query their values came from.
+    """
+
+    def get_work_by_doi(self, bare_doi: str) -> dict[str, Any]:
+        """Raise `LookupError` on any failure, so the observed query fails."""
+        mailto = os.environ.get("OPENALEX_MAILTO", "").strip()
+        url = f"{_OPENALEX_BASE_URL}/works/doi:{bare_doi}"
+        params = {"mailto": mailto} if mailto else None
+        response = requests.get(url, params=params, timeout=15)
+        if response.status_code != 200:  # noqa: PLR2004
+            message = f"OpenAlex returned HTTP {response.status_code} for DOI {bare_doi}"
+            raise LookupError(message)
+        data = response.json()
+        if not isinstance(data, dict):
+            message = f"OpenAlex returned no work for DOI {bare_doi}"
+            raise LookupError(message)  # noqa: TRY004 — a failed lookup, not a caller bug
+        authorships: list[dict[str, Any]] = []
+        for raw in data.get("authorships") or []:
+            if not isinstance(raw, dict):
+                continue
+            author = raw.get("author") or {}
+            if not isinstance(author, dict):
+                continue
+            name = author.get("display_name")
+            orcid = author.get("orcid")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            institutions = _openalex_institutions(raw)
+            authorships.append({
+                "name": name.strip(),
+                "orcid": orcid.strip() if isinstance(orcid, str) and orcid.strip() else None,
+                "institutions": institutions,
+                # Every institution id, ROR or not: the paper-level test
+                # counts institutions, not only those we can identify.
+                "institution_ids": list(dict.fromkeys(
+                    item["id"] for item in raw.get("institutions") or []
+                    if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"]
+                )),
+                "affiliations": _openalex_affiliation_lines(raw, institutions),
+                # Which institution is part of which: a shared line naming
+                # one place at several levels is no paper-level block.
+                "institution_lineage": _openalex_lineage(raw),
+            })
+        return {
+            "id": data.get("id") if isinstance(data.get("id"), str) else None,
+            "doi": doi_iri(bare_doi),
+            "publication_date": data.get("publication_date"),
+            "authorships": authorships,
+        }
 
 
 def _openalex_lookup_doi(bare_doi: str) -> dict[str, Any] | None:
@@ -475,12 +818,24 @@ def _openalex_lookup_doi(bare_doi: str) -> dict[str, Any] | None:
     `schema:datePublished`. OpenAlex's `/works/doi:<bare>` returns
     both, with each authorship carrying an ORCID we can match against
     existing Persons in the graph (avoiding duplicates) or use to
-    materialise a Person stub for unmatched authors.
+    materialise a Person stub for unmatched authors, and the
+    institutions the author gave on that work.
 
     Returns:
       {
+        "id": "https://openalex.org/W…" | None,
+        "doi": "https://doi.org/…",
         "publication_date": "YYYY-MM-DD" | None,
-        "authorships": [{"name": "...", "orcid": "https://orcid.org/..." | None}],
+        "authorships": [{
+          "name": "...", "orcid": "https://orcid.org/..." | None,
+          "institutions": [{"ror": "https://ror.org/…", "name": "...",
+                            "type": "education" | … | None, "openalex_id": …}],
+          "institution_ids": ["https://openalex.org/I…", …],
+          "affiliations": [{"raw_affiliation_string": "...",
+                            "institution_ids": [...],
+                            "institutions": [<ROR institutions of that line>]}],
+          "institution_lineage": {"https://openalex.org/I…": [<its lineage ids>]},
+        }],
       }
     Or None on any failure (network, 404, malformed). The article
     materialiser drops the proposal when this is None.
@@ -488,40 +843,10 @@ def _openalex_lookup_doi(bare_doi: str) -> dict[str, Any] | None:
     if sources_service.current_source_mode() == "snapshot":
         sources_service.record_source_gap("snapshot: OpenAlex DOI enrichment is unavailable")
         return None
-    mailto = os.environ.get("OPENALEX_MAILTO", "").strip()
-    url = f"{_OPENALEX_BASE_URL}/works/doi:{bare_doi}"
-    params = {"mailto": mailto} if mailto else None
     try:
-        response = requests.get(url, params=params, timeout=15)
-    except Exception:  # noqa: BLE001
+        return observe_provider(_OpenAlexWorks(), "openalex").get_work_by_doi(bare_doi)
+    except Exception:  # noqa: BLE001 -- network, HTTP status, malformed JSON
         return None
-    if response.status_code != 200:
-        return None
-    try:
-        data = response.json()
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    authorships: list[dict[str, str | None]] = []
-    for raw in data.get("authorships") or []:
-        if not isinstance(raw, dict):
-            continue
-        author = raw.get("author") or {}
-        if not isinstance(author, dict):
-            continue
-        name = author.get("display_name")
-        orcid = author.get("orcid")
-        if not isinstance(name, str) or not name.strip():
-            continue
-        authorships.append({
-            "name": name.strip(),
-            "orcid": orcid.strip() if isinstance(orcid, str) and orcid.strip() else None,
-        })
-    return {
-        "publication_date": data.get("publication_date"),
-        "authorships": authorships,
-    }
 
 
 # GitHub handle suffixes that flag the account as a lab / group / department
@@ -651,6 +976,7 @@ def _materialize_person(
     proposal: DiscoveredPerson,
     existing_ids: set[str],
     dedup_index: dict[str, str] | None = None,
+    name_sources: _NameSources | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Convert a DiscoveredPerson into a SHACL-compliant Person entity.
 
@@ -661,6 +987,12 @@ def _materialize_person(
     at the same human under different @ids) — those get dropped rather
     than linked, per the project's "stay within the ontology, no
     `owl:sameAs` until reviewed" policy.
+
+    A GitHub account mentioned in the README is a person, but the name the
+    model gives it needs what a refiner's name needs (`_gate_person_name_patch`):
+    a commit or one source entry stating it with the account. Without one the
+    person is named by its login, as an account without a display name is,
+    and the warning says why.
     """
     if proposal.confidence < DISCOVERY_CONFIDENCE_FLOOR:
         return None, (
@@ -669,6 +1001,7 @@ def _materialize_person(
         )
     github_handle = _normalize_github_handle(proposal.pulse_githubUsername)
     orcid = _normalize_orcid(proposal.pulse_orcidIdentifier)
+    email = (proposal.schema_email or "").strip().lower()
     if not github_handle and not orcid:
         return None, (
             f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
@@ -678,7 +1011,7 @@ def _materialize_person(
         person_id = orcid
         id_source = "pulse:orcid"
     else:
-        person_id = f"https://github.com/{github_handle}"
+        person_id = github_account_iri(github_handle) or f"https://github.com/{github_handle.lower()}"
         id_source = "pulse:githubUsername"
     if person_id in existing_ids:
         return None, (
@@ -700,7 +1033,6 @@ def _materialize_person(
                     f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
                     f"(ORCID {orcid} already in graph as {existing_canonical})"
                 )
-        email = (proposal.schema_email or "").strip().lower()
         if email and "@" in email:
             existing_canonical = dedup_index.get(f"email:{email}")
             if existing_canonical:
@@ -708,6 +1040,11 @@ def _materialize_person(
                     f"discovery_refiner: dropped Person proposal {proposal.schema_name!r} "
                     f"(email {email} already in graph as {existing_canonical})"
                 )
+    name, note = (
+        (proposal.schema_name, None)
+        if orcid or name_sources is None
+        else _discovered_account_name(proposal, person_id, github_handle, email, name_sources)
+    )
     return (
         {
             "id": person_id,
@@ -724,7 +1061,7 @@ def _materialize_person(
                 "pulse:githubUsername": github_user_iri(github_handle),
             },
             "idSource": id_source,
-            "schema:name": proposal.schema_name,
+            "schema:name": name,
             "pulse:githubUsername": github_user_iri(github_handle),
             "pulse:orcidIdentifier": orcid,
             "schema:email": proposal.schema_email or None,
@@ -732,7 +1069,30 @@ def _materialize_person(
             "_discovery_reason": proposal.reason[:240] if proposal.reason else "",
             "_discovery_confidence": proposal.confidence,
         },
-        None,
+        note,
+    )
+
+
+def _discovered_account_name(
+    proposal: DiscoveredPerson,
+    person_id: str,
+    login: str,
+    email: str,
+    name_sources: _NameSources,
+) -> tuple[str | None, str | None]:
+    """The proposed name when a commit or a source entry ties it to the
+    account, else the login; with a warning when the login stands in."""
+    name = proposal.schema_name
+    if not name or name_tied_to_account(
+        name,
+        [login.casefold(), *([email] if "@" in email else [])],
+        name_sources.texts,
+        authored_as=name_sources.authored.get(person_id, ()),
+    ):
+        return name, None
+    return login, (
+        f"discovery_refiner: named {person_id} by its login — no commit or source entry "
+        f"ties the proposed name {name!r} to the account"
     )
 
 
@@ -803,10 +1163,11 @@ def _materialize_article(
 
     Strict `ArticleShape` requires three things the LLM doesn't reliably
     produce:
-    - `schema:identifier` matching `^10\\.\\d{4,9}/...$` (BARE DOI, not
-      the `https://doi.org/...` URL form).
+    - `schema:identifier` (and `identifiers.schema:identifier`) in the
+      canonical `https://doi.org/10.…` form — a bare `10.…` DOI got
+      Cellpose, QuPath and PET-MAD excluded.
     - `schema:datePublished` (`xsd:date`).
-    - `schema:author` with `minCount=1` (Person references).
+    - `schema:author` with `minCount=1`: plain Person @id strings.
 
     Strategy: parse the DOI, look it up on OpenAlex for the publication
     date and authorship list, then match each authorship's ORCID
@@ -815,6 +1176,14 @@ def _materialize_article(
     referenced — they're skipped. If we end up with zero resolvable
     author refs after dedup we drop the article (better than emitting
     a SHACL-invalid one).
+
+    A new Person stub carries, under `_openalex_affiliations`, the
+    ROR-identified institutions its authorship names on this work as its own;
+    the caller turns them into Memberships (`_add_openalex_memberships`).
+    Institutions of a paper-level affiliation line (one every author carries,
+    see `_split_openalex_affiliations`) are not attributed to anyone: they go
+    on the Article as `schema:sourceOrganization`, and the caller adds the
+    organizations the graph lacks (`_add_openalex_source_organizations`).
 
     Returns `(article, new_person_stubs, warning)`. The caller is
     responsible for appending `new_person_stubs` to the person bucket
@@ -832,7 +1201,7 @@ def _materialize_article(
             f"discovery_refiner: dropped Article proposal {proposal.schema_name!r} "
             f"(missing/malformed DOI: {proposal.schema_identifier!r})"
         )
-    doi_url = f"https://doi.org/{bare_doi}"
+    doi_url = doi_iri(bare_doi)
     if doi_url in existing_article_ids or bare_doi in existing_article_ids:
         return None, [], (
             f"discovery_refiner: dropped Article proposal {proposal.schema_name!r} "
@@ -853,10 +1222,12 @@ def _materialize_article(
             f"(no publication date for DOI {bare_doi})"
         )
 
-    author_refs: list[dict[str, str]] = []
+    authorships = [a for a in enrichment.get("authorships", []) or [] if isinstance(a, dict)]
+    own_institutions, paper_institutions, paper_lines = _split_openalex_affiliations(authorships)
+    author_refs: list[str] = []
     new_persons: list[dict[str, Any]] = []
     seen_author_ids: set[str] = set()
-    for authorship in enrichment.get("authorships", []) or []:
+    for authorship, institutions in zip(authorships, own_institutions, strict=True):
         orcid_url = authorship.get("orcid")
         name = authorship.get("name")
         if not isinstance(orcid_url, str):
@@ -886,11 +1257,17 @@ def _materialize_article(
                     "_source": "hybrid_refiner",
                     "_discovery_reason": f"OpenAlex authorship of {bare_doi}",
                     "_discovery_confidence": proposal.confidence,
+                    "_openalex_affiliations": [
+                        {**institution, "work": doi_url, "openalex_work": enrichment.get("id")}
+                        for institution in institutions
+                        if institution.get("ror")
+                    ],
                 })
         if canonical_id in seen_author_ids:
             continue
         seen_author_ids.add(canonical_id)
-        author_refs.append({"@id": canonical_id})
+        # The strict ArticleShape takes `schema:author` as plain @id strings.
+        author_refs.append(canonical_id)
 
     if not author_refs:
         return None, [], (
@@ -904,11 +1281,11 @@ def _materialize_article(
         "shacl": "pulse:ArticleShape",
         "identifiers": {
             "uuid": str(uuid4()),
-            "schema:identifier": bare_doi,
+            "schema:identifier": doi_url,
         },
         "idSource": "schema:identifier",
         "schema:name": proposal.schema_name,
-        "schema:identifier": bare_doi,
+        "schema:identifier": doi_url,
         "schema:datePublished": pub_date,
         "schema:author": author_refs,
         "_source": "hybrid_refiner",
@@ -916,7 +1293,172 @@ def _materialize_article(
         "_discovery_confidence": proposal.confidence,
         "_proposed_author_names": list(proposal.author_names or []),
     }
+    article.update(_paper_level_fields(
+        paper_lines, paper_institutions,
+        work=doi_url, openalex_work=enrichment.get("id"), authors=len(authorships),
+    ))
     return article, new_persons, None
+
+
+def _paper_level_fields(
+    lines: list[str],
+    institutions: list[dict[str, Any]],
+    *,
+    work: str,
+    openalex_work: Any,
+    authors: int,
+) -> dict[str, Any]:
+    """An Article's `schema:sourceOrganization` from its paper-level lines.
+
+    Also the internal `_openalex_source_organizations` record, consumed (and
+    removed) by `_add_openalex_source_organizations`. Empty without such a line.
+    """
+    if not lines:
+        return {}
+    return {
+        "schema:sourceOrganization": [i["ror"] for i in institutions],
+        "_openalex_source_organizations": {
+            "work": work,
+            "openalex_work": openalex_work,
+            "authors": authors,
+            "lines": lines,
+            "institutions": institutions,
+        },
+    }
+
+
+OPENALEX_MEMBERSHIP_SOURCE = "openalex_authorship"
+
+
+def _add_openalex_memberships(
+    person: dict[str, Any],
+    *,
+    reconciled: ReconciledEntities,
+    org_bucket: list[dict[str, Any]],
+    existing_org_ids: set[str],
+) -> list[str]:
+    """Memberships for an OpenAlex co-author from the work's institutions.
+
+    Discovery adds co-authors after the employer stages have run, so nothing
+    else gives them an organization. Their authorship names the institutions
+    they gave on that work; each one OpenAlex links to a ROR record becomes a
+    Membership (the ROR organization is added when the graph lacks it). It is
+    an affiliation at publication time: no role, no dates — the work, not a
+    start date, is the evidence (`_evidence`). Institutions without a ROR id
+    are not guessed at. Late Memberships never meet the reconciliation
+    evidence floor; the Person's `org:hasMembership` keeps them through
+    pruning. Returns warnings naming each Membership added.
+    """
+    affiliations = person.get("_openalex_affiliations")
+    person_id = person.get("id")
+    if not isinstance(affiliations, list) or not isinstance(person_id, str):
+        return []
+    existing_memberships = {
+        m.get("id") for m in reconciled.memberships if isinstance(m, dict)
+    }
+    refs = person.get("org:hasMembership")
+    if not isinstance(refs, list):
+        refs = [refs] if isinstance(refs, str) and refs else []
+        person["org:hasMembership"] = refs
+    warnings: list[str] = []
+    for institution in affiliations:
+        if not isinstance(institution, dict):
+            continue
+        ror = institution.get("ror")
+        name = institution.get("name")
+        if not isinstance(ror, str) or not ror:
+            continue
+        if ror not in existing_org_ids:
+            stub = _build_org_stub(
+                {"ror_id": ror, "name": name, "types": [institution["type"]] if institution.get("type") else []},
+                source=OPENALEX_MEMBERSHIP_SOURCE,
+            )
+            if stub is None:
+                continue
+            org_bucket.append(stub)
+            existing_org_ids.add(ror)
+        composite = f"{person_id}__{ror}"
+        if composite not in existing_memberships:
+            membership = _build_membership(
+                person_id=person_id, org_id=ror, source=OPENALEX_MEMBERSHIP_SOURCE,
+                evidence=[{
+                    "source": OPENALEX_MEMBERSHIP_SOURCE,
+                    "retrieval": "openalex.get_work_by_doi",
+                    "work": institution.get("work"),
+                    "openalex_work": institution.get("openalex_work"),
+                    "institution": ror,
+                    "institution_name": name,
+                    "openalex_institution": institution.get("openalex_id"),
+                    # The authorship says where the author was when the work
+                    # was published, nothing about when that began or ended.
+                    "status": "at_publication",
+                }],
+            )
+            membership["_person_ref"] = person_id
+            reconciled.memberships.append(membership)
+            existing_memberships.add(composite)
+            warnings.append(
+                f"discovery_refiner: added org:Membership {composite} "
+                f"(OpenAlex authorship of {institution.get('work')}: {name!r})",
+            )
+        if composite not in refs:
+            refs.append(composite)
+    return warnings
+
+
+def _add_openalex_source_organizations(
+    article: dict[str, Any] | None,
+    *,
+    org_bucket: list[dict[str, Any]],
+    existing_org_ids: set[str],
+) -> list[str]:
+    """Add the organizations of an Article's paper-level affiliation lines.
+
+    `_materialize_article` put their ROR IRIs on `schema:sourceOrganization`
+    instead of on the authors; `sh:class org:Organization` needs each one in
+    the graph, named from OpenAlex like the Membership organizations. Removes
+    the internal `_openalex_source_organizations` record and returns warnings
+    naming the line and what was added.
+    """
+    record = article.pop("_openalex_source_organizations", None) if isinstance(article, dict) else None
+    if not isinstance(record, dict):
+        return []
+    work = record.get("work")
+    institutions = [i for i in record.get("institutions") or [] if isinstance(i, dict)]
+    warnings = [
+        f"discovery_refiner: affiliation line {line!r} is given for all {record.get('authors')} "
+        f"authors of {work} and names several institutions; no author gets a Membership from it"
+        + (
+            f", the article gets schema:sourceOrganization {[i['ror'] for i in institutions]}"
+            if institutions else ""
+        )
+        for line in record.get("lines") or []
+    ]
+    kept: list[str] = []
+    for institution in institutions:
+        ror = institution.get("ror")
+        if not isinstance(ror, str) or not ror:
+            continue
+        if ror not in existing_org_ids:
+            stub = _build_org_stub(
+                {"ror_id": ror, "name": institution.get("name"),
+                 "types": [institution["type"]] if institution.get("type") else []},
+                source=OPENALEX_MEMBERSHIP_SOURCE,
+            )
+            if stub is None:
+                continue
+            org_bucket.append(stub)
+            existing_org_ids.add(ror)
+            warnings.append(
+                f"discovery_refiner: added org:Organization {ror} ({stub['schema:name']!r}) "
+                f"as source organization of {work}",
+            )
+        kept.append(ror)
+    if kept:
+        article["schema:sourceOrganization"] = kept
+    else:
+        article.pop("schema:sourceOrganization", None)
+    return warnings
 
 
 def _materialize_lab_org(
@@ -944,7 +1486,7 @@ def _materialize_lab_org(
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "
             "(no github handle)"
         )
-    org_id = handle
+    org_id = github_account_iri(handle) or handle
     if org_id in existing_org_ids:
         return None, (
             f"discovery_refiner: dropped lab-Org proposal {proposal.schema_name!r} "
@@ -1402,6 +1944,215 @@ def _apply_org_resolver_patch(
     return changed
 
 
+ORG_RESOLVER_PARENT_SOURCE = "org_resolver_parent"
+#: The confidence an org resolver patch needs to be applied.
+ORG_RESOLVER_CONFIDENCE_FLOOR = 0.7
+
+#: The pre-fetched evidence slots that can hold a ROR record's name.
+_ROR_EVIDENCE_SLOTS = ("ror_hits_for_unit", "ror_hits_for_parent", "federated_indices")
+
+
+def _ror_display_name(value: Any, *, search_hit: bool = False) -> str | None:
+    """A ROR record's name, never an IRI. A search hit's name carries a
+    ``(Country)`` suffix, which goes."""
+    if not isinstance(value, str):
+        return None
+    name = _strip_country(value) if search_hit else value.strip()
+    if not name or name.startswith(("http://", "https://")):
+        return None
+    return name
+
+
+def _names_ror(value: Any, ror: str) -> bool:
+    """Whether a hit id is the ROR IRI (or bare ROR id) ``ror``."""
+    if not isinstance(value, str):
+        return False
+    ref = value.strip().rstrip("/").lower()
+    return _ror_url(ref) == ror and (ref == ror.rsplit("/", 1)[-1] or "ror.org/" in ref)
+
+
+async def _ror_record_name(
+    ror: str,
+    *,
+    pre_fetched: dict[str, Any],
+    providers: Any | None,
+) -> str | None:
+    """The name of ROR record ``ror``: from the resolver's pre-fetched hits,
+    else from the record itself (``ror.get_organization``). None without one."""
+    for slot in _ROR_EVIDENCE_SLOTS:
+        hits = pre_fetched.get(slot) if isinstance(pre_fetched, dict) else None
+        for hit in hits if isinstance(hits, list) else []:
+            if isinstance(hit, dict) and _names_ror(hit.get("id"), ror):
+                name = _ror_display_name(hit.get("name"), search_hit=True)
+                if name:
+                    return name
+    ror_provider = getattr(providers, "ror", None)
+    if ror_provider is None or not hasattr(ror_provider, "get_organization"):
+        return None
+    try:
+        record = await asyncio.to_thread(ror_provider.get_organization, ror)
+    except Exception:  # noqa: BLE001 -- one organization's name, not the pass
+        return None
+    if not isinstance(record, dict) or _ror_url(record.get("id")) != ror:
+        return None
+    return _ror_display_name(record.get("name"))
+
+
+async def _ror_identity_name(
+    org_name: str,
+    patch: OrgResolverPatch,
+    *,
+    pre_fetched: dict[str, Any],
+    providers: Any | None,
+) -> tuple[OrgResolverPatch, str | None, list[str]]:
+    """The ROR record name an organization takes with the patch's ROR id.
+
+    An organization that takes a ROR record as its own identity is named
+    from that record. Without the record's name the ROR id is not given.
+    ``(patch, ror_name, warnings)``.
+    """
+    ror = patch.pulse_ror
+    if patch.confidence < ORG_RESOLVER_CONFIDENCE_FLOOR or not ror or _ror_url(ror) != ror:
+        return patch, None, []
+    ror_name = await _ror_record_name(ror, pre_fetched=pre_fetched, providers=providers)
+    if ror_name is None:
+        return (
+            patch.model_copy(update={"pulse_ror": None}),
+            None,
+            [f"org_resolver: {ror} not given to {org_name!r} — no ROR record name to name it with"],
+        )
+    # The record names the organization, not the model.
+    return patch.model_copy(update={"schema_name_canonical": None}), ror_name, []
+
+
+async def _settle_org_resolver_patch(
+    org: dict[str, Any],
+    patch: OrgResolverPatch,
+    *,
+    pre_fetched: dict[str, Any],
+    providers: Any | None,
+) -> tuple[bool, list[str]]:
+    """Apply one org resolver patch, as a model decision, to ``org``.
+
+    A ROR id comes with the ROR record's name (or not at all); a
+    ``pulse:SoftwareProject`` type does not survive a ROR or Infoscience
+    identity. The name is set after the decision is recorded: it is the
+    record's, not the model's. ``(applied, warnings)``.
+    """
+    name = str(org.get("schema:name") or "?")
+    patch, ror_name, warnings = await _ror_identity_name(
+        name, patch, pre_fetched=pre_fetched, providers=providers,
+    )
+    if patch.pulse_OrganizationType:
+        kept, type_warnings = _gate_org_type_patch(
+            organization=org,
+            patch={"pulse:OrganizationType": patch.pulse_OrganizationType},
+        )
+        warnings.extend(type_warnings)
+        if not kept:
+            patch = patch.model_copy(update={"pulse_OrganizationType": None})
+    decided = Decision(lambda: [org], reason=patch.reason, confidence=patch.confidence)
+    applied = _apply_org_resolver_patch(org, patch)
+    type_warning = reset_software_project_type(org, where="org_resolver")
+    decided.record()
+    if type_warning:
+        warnings.append(type_warning)
+    if applied and ror_name:
+        rename_warning = _take_ror_name(org, ror_name)
+        if rename_warning:
+            warnings.append(rename_warning)
+    elif applied:
+        unit_name = _infoscience_unit_name(org, pre_fetched)
+        if unit_name:
+            org["_infoscience_name"] = unit_name
+            rename_warning = _take_ror_name(org, unit_name, registry="Infoscience unit")
+            if rename_warning:
+                warnings.append(rename_warning)
+    return applied, warnings
+
+
+def _infoscience_unit_name(org: dict[str, Any], pre_fetched: dict[str, Any]) -> str | None:
+    """The name of the Infoscience unit ``org`` now is, from the lookups made for it."""
+    identifiers = org.get("identifiers")
+    unit = identifiers.get("pulse:infoscienceOrganizationIdentifier") if isinstance(identifiers, dict) else None
+    if not isinstance(unit, str) or not unit:
+        return None
+    uuid = unit.rstrip("/").rsplit("/", 1)[-1].casefold()
+    for hit in pre_fetched.get("infoscience_orgunit_hits") or []:
+        found = str(hit.get("infoscienceOrgUnitIdentifier") or "").rstrip("/").rsplit("/", 1)[-1]
+        name = hit.get("name")
+        if found.casefold() == uuid and isinstance(name, str) and name.strip():
+            return name.strip()
+    # The model may have found the unit with a search tool of its own.
+    trace = get_trace()
+    url = infoscience_org_iri(uuid)
+    return trace.record_name(url) if trace is not None and url else None
+
+
+def _take_ror_name(org: dict[str, Any], ror_name: str, *, registry: str = "ROR record") -> str | None:
+    """Name ``org`` after the registry record it now is; keep the old name as
+    an internal breadcrumb. Returns a warning when the name changed."""
+    original = org.get("schema:name")
+    if original == ror_name:
+        return None
+    if isinstance(original, str) and original.strip() and "_original_name" not in org:
+        org["_original_name"] = original
+    org["schema:name"] = ror_name
+    return (
+        f"org_resolver: renamed {original!r} to {ror_name!r}, the name of its {registry} "
+        f"{org.get('schema:identifier') or org.get('id')}"
+    )
+
+
+async def _materialize_unit_parent(
+    org: dict[str, Any],
+    *,
+    reconciled: ReconciledEntities,
+    providers: Any | None,
+) -> str | None:
+    """Add the ROR parent a resolver placed an unidentifiable unit under.
+
+    The resolver may only find the institution of a lab named in free text
+    ("Eliceiri/LOCI lab, UW-Madison" → `org:unitOf` UW-Madison's ROR). The lab
+    itself still has no identifier and is excluded by strict validation; its
+    Memberships move to the parent (`reroute_unanchored_unit_memberships`),
+    which therefore has to be in the graph. The parent's name and types come
+    from the ROR record; without one, nothing is added. Returns a warning.
+    """
+    if organization_is_anchored(org):
+        return None
+    organizations = reconciled.entities.setdefault("organizations", [])
+    present = {o.get("id") for o in organizations if isinstance(o, dict)}
+    parents = org.get("org:unitOf")
+    for parent in parents if isinstance(parents, list) else [parents]:
+        ror = _ror_url(parent.get("@id") if isinstance(parent, dict) else parent)
+        if ror is None:
+            continue
+        if ror in present:
+            return None
+        ror_provider = getattr(providers, "ror", None)
+        if ror_provider is None or not hasattr(ror_provider, "get_organization"):
+            return None
+        try:
+            record = await asyncio.to_thread(ror_provider.get_organization, ror)
+        except Exception:  # noqa: BLE001 -- optional enrichment boundary
+            return None
+        if not isinstance(record, dict) or _ror_url(record.get("id")) != ror:
+            return None
+        stub = _build_org_stub(
+            {"ror_id": ror, "name": record.get("name"), "types": record.get("types") or []},
+            source=ORG_RESOLVER_PARENT_SOURCE,
+        )
+        if stub is None or stub["schema:name"] == ror:
+            return None
+        organizations.append(stub)
+        return (
+            f"org_resolver: added parent {ror} ({stub['schema:name']!r}) of unidentified "
+            f"unit {org.get('schema:name')!r} so its Memberships can move there"
+        )
+    return None
+
+
 async def _run_org_resolver_pass(
     *,
     reconciled: ReconciledEntities,
@@ -1516,42 +2267,57 @@ async def _run_org_resolver_pass(
         # discovering the right tool route on its own and prevents the
         # 25-call request budget from being burned on noisy semantic
         # searches when an exact lookup would have answered in one hop.
-        pre_fetched = await _gather_federated_evidence(
-            str(name), providers=providers,
-        )
-        try:
-            patch = await agent.run(
-                refiner_input=OrgResolverInput(
-                    repo_handle=repo_handle,
-                    repo_description=repo_description,
-                    readme_excerpt=readme_excerpt,
-                    org=unresolved,
-                    pre_fetched_evidence=pre_fetched,
-                ),
-                tools=tools,
+        # One activity per org: the lookups and the model call it makes are
+        # this org's evidence, and the patch is that model call's decision.
+        with activity("org_resolver", kind="refiner", entity_id=str(org_id)) as invocation:
+            pre_fetched = await _gather_federated_evidence(
+                str(name), providers=providers,
             )
-        except LLMRuntimeError as exc:
-            warnings.append(
-                f"org_resolver: failed for {name!r} — {exc}",
+            try:
+                patch = await agent.run(
+                    refiner_input=OrgResolverInput(
+                        repo_handle=repo_handle,
+                        repo_description=repo_description,
+                        readme_excerpt=readme_excerpt,
+                        org=unresolved,
+                        pre_fetched_evidence=pre_fetched,
+                    ),
+                    tools=tools,
+                )
+            except LLMRuntimeError as exc:
+                _mark_failed(invocation)
+                warnings.append(
+                    f"org_resolver: failed for {name!r} — {exc}",
+                )
+                stats["failed"] += 1
+                continue
+            except Exception as exc:  # noqa: BLE001
+                _mark_failed(invocation)
+                logger.exception("org_resolver crashed for %s", name)
+                warnings.append(
+                    f"org_resolver: crashed for {name!r} — {exc}",
+                )
+                stats["failed"] += 1
+                continue
+            applied, settle_warnings = await _settle_org_resolver_patch(
+                org, patch, pre_fetched=pre_fetched, providers=providers,
             )
-            stats["failed"] += 1
-            continue
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("org_resolver crashed for %s", name)
-            warnings.append(
-                f"org_resolver: crashed for {name!r} — {exc}",
-            )
-            stats["failed"] += 1
-            continue
 
-        if _apply_org_resolver_patch(org, patch):
+        if applied:
             stats["resolved"] += 1
             warnings.append(
                 f"org_resolver: resolved {name!r} (confidence={patch.confidence:.2f}, "
                 f"reason={(patch.reason or '')[:120]!r})",
             )
+            warnings.extend(settle_warnings)
+            parent_warning = await _materialize_unit_parent(
+                org, reconciled=reconciled, providers=providers,
+            )
+            if parent_warning:
+                warnings.append(parent_warning)
         else:
             stats["declined"] += 1
+            warnings.extend(settle_warnings)
             warnings.append(
                 f"org_resolver: declined {name!r} (no tool result cleared the bar)",
             )
@@ -1662,7 +2428,9 @@ async def _run_rescue_pass(
     )
     warnings: list[str] = []
     try:
-        output = await refiner.run(refiner_input=refiner_input)
+        with activity("rescue_refiner", kind="refiner"):
+            output = await refiner.run(refiner_input=refiner_input)
+            decided = Decision(lambda: _graph(reconciled), activity_id=decider())
     except Exception as exc:  # noqa: BLE001 -- optional enrichment boundary
         stats["failed"] = 1
         logger.exception("rescue_refiner failed")
@@ -1702,7 +2470,15 @@ async def _run_rescue_pass(
             stats["rejected"] += 1
             continue
         if org_id not in org_ids:
-            org_name = candidate.org_name or org_id
+            org_name = (candidate.org_name or "").strip()
+            if not org_name or org_name.startswith(("http://", "https://")):
+                # An IRI is never an organization's name.
+                warnings.append(
+                    f"rescue_refiner: rescue of {candidate.membership_id!r} "
+                    "skipped (its organization has no name)",
+                )
+                stats["rejected"] += 1
+                continue
             id_source = (
                 "pulse:ror" if org_id.startswith("https://ror.org/")
                 else "pulse:infoscienceOrganizationIdentifier" if org_id.startswith(
@@ -1713,19 +2489,11 @@ async def _run_rescue_pass(
                 )
                 else "uuid"
             )
-            # `schema:identifier` is the catch-all required by the
-            # OrganizationShape's `sh:or` branch when no ROR / handle /
-            # infoscience id is available. When the rescue candidate's
-            # org_id is just a UUID (no recognisable scheme), fall back
-            # to the org name as the identifier so the stub clears
-            # strict validation. Otherwise the rescued Membership ends
-            # up pointing at an Org that gets SHACL-dropped, which then
-            # drops the Person too.
-            schema_identifier = (
-                org_id if org_id.startswith("https://ror.org/")
-                else org_name if id_source == "uuid"
-                else None
-            )
+            # An organisation's schema:identifier is its ROR id. A name in
+            # it fails the shape's pattern and, merged into an organisation
+            # without a ROR id, became that organisation's IRI
+            # (`https://ror.org/@lab-cosmo`), dropping it and its members.
+            schema_identifier = org_id if org_id.startswith("https://ror.org/") else None
             org_stub = {
                 "id": org_id,
                 "type": "org:Organization",
@@ -1814,7 +2582,13 @@ async def _run_rescue_pass(
         if membership_id not in existing_id_set:
             existing_refs.append(membership_id)
 
+    decided.record()
     return (warnings, stats)
+
+
+def _graph(reconciled: ReconciledEntities) -> list[Any]:
+    """Everything a refiner pass may add to, re-read when its decisions are recorded."""
+    return [reconciled.entities, reconciled.memberships, reconciled.contributions]
 
 
 async def _run_discovery_pass(
@@ -1870,6 +2644,11 @@ async def _run_discovery_pass(
 
     if not readme_text and not citation_cff and not aux_files:
         return ([], stats)  # nothing to inspect
+    # What the model was shown, and the commits: what may tie a name to an account.
+    name_sources = _NameSources(
+        texts=[t for t in (readme_text, citation_cff, repo_description, *aux_files.values()) if t],
+        authored=git_author_names(reconciled.contributions),
+    )
 
     refiner = DiscoveryRefinerAgent()
     refiner_input = DiscoveryRefinerInput(
@@ -1885,7 +2664,9 @@ async def _run_discovery_pass(
     )
     warnings: list[str] = []
     try:
-        proposal = await refiner.run(refiner_input=refiner_input)
+        with activity("discovery_refiner", kind="refiner"):
+            proposal = await refiner.run(refiner_input=refiner_input)
+            decided = Decision(lambda: _graph(reconciled), activity_id=decider())
     except Exception as exc:  # noqa: BLE001 -- optional enrichment boundary
         stats["failed"] = 1
         logger.exception("discovery_refiner failed")
@@ -1904,9 +2685,9 @@ async def _run_discovery_pass(
         bucket: list[dict[str, Any]],
         bucket_ids: set[str],
     ) -> None:
+        if warning:
+            warnings.append(warning)
         if entity is None:
-            if warning:
-                warnings.append(warning)
             stats["rejected"] += 1
             return
         bucket.append(entity)
@@ -1964,7 +2745,7 @@ async def _run_discovery_pass(
                     break
         else:
             entity, warning = _materialize_person(
-                p, existing_person_ids, person_dedup_index,
+                p, existing_person_ids, person_dedup_index, name_sources,
             )
             _accept(entity, warning, person_bucket, existing_person_ids)
     for o in proposal.new_orgs[:DISCOVERY_REPLY_MAX_PER_TYPE]:
@@ -1980,6 +2761,9 @@ async def _run_discovery_pass(
             a, existing_article_ids, existing_person_ids, person_dedup_index,
         )
         _accept(article, warning, article_bucket, existing_article_ids)
+        warnings.extend(_add_openalex_source_organizations(
+            article, org_bucket=org_bucket, existing_org_ids=existing_org_ids,
+        ))
         # OpenAlex-discovered authors that aren't in the graph yet need
         # to be added as Person stubs alongside the article, otherwise
         # `schema:author` refs dangle and `prune_dangling_refs` removes
@@ -1994,6 +2778,10 @@ async def _run_discovery_pass(
                 f"discovery_refiner: added schema:Person {person_stub['id']} "
                 f"(OpenAlex authorship of {a.schema_identifier!r})",
             )
+            warnings.extend(_add_openalex_memberships(
+                person_stub, reconciled=reconciled,
+                org_bucket=org_bucket, existing_org_ids=existing_org_ids,
+            ))
             # Keep the dedup index in sync so later proposals don't
             # re-propose this same author.
             handle = person_stub.get("pulse:githubUsername")
@@ -2018,6 +2806,7 @@ async def _run_discovery_pass(
         reconciled.entities["organizations"] = org_bucket
         reconciled.entities["articles"] = article_bucket
 
+    decided.record()
     return (warnings, stats)
 
 
@@ -2144,8 +2933,9 @@ async def _run_repo_signals_pass(  # noqa: C901, PLR0912
     return warnings, stats
 
 
-def _apply_refinement_results(routing, results, limits):
+def _apply_refinement_results(routing, results, limits, name_sources=None):
     """Accept only permitted patches and preserve failures separately."""
+    name_sources = name_sources or _NameSources()
     warnings: list[str] = []
     by_type: dict[str, dict[str, int]] = {
         "organization": {"refined": 0, "skipped": 0, "failed": 0},
@@ -2166,11 +2956,19 @@ def _apply_refinement_results(routing, results, limits):
         if type_label == "repository":
             patch, gate_warnings = _gate_repo_type_patch(repository=entity, patch=patch)
             warnings.extend(gate_warnings)
+        if not limits.extended_enabled and type_label != "person":
+            patch = {key: value for key, value in patch.items() if not entity.get(key)}
+        if type_label == "organization":
+            patch, gate_warnings = _gate_org_type_patch(organization=entity, patch=patch)
+            warnings.extend(gate_warnings)
+        if type_label == "person":
+            patch, gate_warnings = _gate_person_name_patch(
+                person=entity, patch=patch, name_sources=name_sources,
+            )
+            warnings.extend(gate_warnings)
         if not patch:
             by_type[type_label]["skipped"] += 1
             continue
-        if not limits.extended_enabled and type_label != "person":
-            patch = {key: value for key, value in patch.items() if not entity.get(key)}
         changed, merge_warnings = _apply_patch(
             entity=entity,
             patch=patch,
@@ -2230,16 +3028,17 @@ async def run_refine_with_llm_stage(  # noqa: PLR0913
     limits = HybridRefinementConfig.from_env()
     working = reconciled.model_copy(deep=True)
     try:
-        result = await asyncio.wait_for(
-            _run_refinement(
-                reconciled=working, gathered_context=gathered_context,
-                org_refiner=org_refiner, repo_refiner=repo_refiner,
-                person_refiner=person_refiner, membership_refiner=membership_refiner,
-                epfl_graph_provider=epfl_graph_provider, providers=providers,
-                max_concurrency=max_concurrency, limits=limits,
-            ),
-            timeout=limits.timeout_seconds,
-        )
+        with stage_deadline(limits.timeout_seconds):
+            result = await asyncio.wait_for(
+                _run_refinement(
+                    reconciled=working, gathered_context=gathered_context,
+                    org_refiner=org_refiner, repo_refiner=repo_refiner,
+                    person_refiner=person_refiner, membership_refiner=membership_refiner,
+                    epfl_graph_provider=epfl_graph_provider, providers=providers,
+                    max_concurrency=max_concurrency, limits=limits,
+                ),
+                timeout=limits.timeout_seconds,
+            )
     except TimeoutError:
         return RefineWithLLMResult(
             reconciled=reconciled, failed_count=1,
@@ -2353,7 +3152,11 @@ async def _run_refinement(  # noqa: PLR0913
 
     results = await asyncio.gather(*tasks, return_exceptions=False)
 
-    warnings, by_type = _apply_refinement_results(routing, results, limits)
+    name_sources = _NameSources(
+        texts=context_texts(repo_context_summary),
+        authored=git_author_names(reconciled.contributions),
+    )
+    warnings, by_type = _apply_refinement_results(routing, results, limits, name_sources)
     warnings.extend(selection_warnings)
 
     if limits.extended_enabled:

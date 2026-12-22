@@ -22,25 +22,47 @@ Run all three between `apply_link_pruning_to_assembled_output` and
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from copy import deepcopy
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from git_metadata_extractor.canonicalization.github import (
+    canonical_account_reference,
+    github_account_iri,
     github_org_iri,
     parse_github_org_iri,
+)
+from git_metadata_extractor.canonicalization.github_ror_identity import (
+    SAME,
+    UNIT,
+    UNRELATED,
+    Relation,
+    RorNames,
+    acronym_supported,
+    classify_github_organization,
+    ror_names,
+    ror_names_from_record,
+    ror_record_snapshot,
 )
 from git_metadata_extractor.canonicalization.organization_evidence import (
     organization_name_matches,
     organization_website_matches,
 )
-from git_metadata_extractor.mapping import load_policy
+from git_metadata_extractor.mapping import load_mapping, load_policy
 from git_metadata_extractor.pipeline.stages.models import (
     AssembledOutput,
     ReconciledEntities,
+)
+from git_metadata_extractor.pipeline.stages.prune_dangling_refs import INTERNAL_OWNS_KEY
+from git_metadata_extractor.pipeline.stages.reconciliation import (
+    _merge_identity_payload,
+    _rewrite_composite_identities,
+    _rewrite_identity_references,
 )
 
 OWNS_KEY = "pulse:owns"
@@ -494,9 +516,11 @@ def infer_owners(
         if not isinstance(value, str) or not value:
             continue
         if value.startswith(("http://", "https://", "urn:")):
-            entity[OWNED_BY_KEY] = {"@id": value}
+            entity[OWNED_BY_KEY] = {"@id": canonical_account_reference(value)}
         else:
-            entity[OWNED_BY_KEY] = {"@id": f"https://github.com/{value}"}
+            entity[OWNED_BY_KEY] = {
+                "@id": github_account_iri(value) or f"https://github.com/{value.lower()}",
+            }
 
     return (
         AssembledOutput(
@@ -611,6 +635,258 @@ def _add_to_has_unit(parent: dict[str, Any], child_id: str) -> bool:
     return True
 
 
+# --------------------------------------------------------------------------
+# A GitHub organization matched to a ROR record is either that organization
+# (github.com/SwissDataScienceCenter is the Swiss Data Science Center) or a
+# unit of it (github.com/epfl-dlab is a lab of EPFL). `github_ror_identity`
+# decides which; the helpers below act on the decision.
+# --------------------------------------------------------------------------
+
+GITHUB_HANDLE_KEY = "pulse:githubOrganizationHandle"
+GITHUB_FOLLOWERS_KEY = "pulse:githubOrgFollowers"
+#: The decision, stamped where it was taken: {handle, ror, relation, reason}.
+GITHUB_ROR_RELATION_KEY = "_github_ror_relation"
+#: The ROR record behind an organization's identity (`ror_record_snapshot`).
+ROR_MATCH_KEY = "_ror_match"
+#: The ROR record a GitHub organization is a unit of, left by the org agent.
+ROR_PARENT_CANDIDATE_KEY = "_ror_parent_candidate"
+
+
+@lru_cache(maxsize=1)
+def _github_profile_fields() -> tuple[str, ...]:
+    """Internal fields read from a GitHub organization profile (display name,
+    website, description, follower count...). They describe the GitHub
+    account, so they go wherever its handle goes."""
+    return (*load_mapping("github.organization").internal_fields, "_profile_readme")
+
+
+def _as_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list) else [value]
+
+
+def _ref_id(value: Any) -> str | None:
+    if isinstance(value, dict):
+        value = value.get("@id") or value.get("id")
+    return value if isinstance(value, str) and value else None
+
+
+def _empty(value: Any) -> bool:
+    return value is None or value in ("", [], {})
+
+
+def _github_display_name(entity: dict[str, Any]) -> str | None:
+    value = entity.get("_github_name")
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _raw_github_handle(entity: dict[str, Any]) -> str | None:
+    """The handle as stored (URL or bare, original case)."""
+    value = entity.get(GITHUB_HANDLE_KEY)
+    if not isinstance(value, str) or not value.strip():
+        identifiers = entity.get("identifiers")
+        value = identifiers.get(GITHUB_HANDLE_KEY) if isinstance(identifiers, dict) else None
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _relation_stamp(handle: str, ror_id: str, relation: Relation) -> dict[str, str]:
+    return {
+        "handle": handle.casefold(),
+        "ror": ror_id,
+        "relation": relation.kind,
+        "reason": relation.reason,
+    }
+
+
+def _ror_names_of_entity(entity: dict[str, Any], *, exclude: list[Any]) -> RorNames:
+    """The registry names of a ROR-identified organization entity.
+
+    The record snapshot the org agent stamped is exact. Without one, the
+    entity's own name, aliases and acronyms stand in; ``exclude`` removes the
+    GitHub handle and display name, which the agent lists among the aliases
+    as the text it searched with.
+    """
+    snapshot = entity.get(ROR_MATCH_KEY)
+    if isinstance(snapshot, dict) and snapshot.get("id") == _entity_ror_id(entity):
+        return ror_names_from_record(snapshot)
+    return ror_names(
+        names=[
+            entity.get("schema:name"),
+            *_as_list(entity.get("_aliases")),
+            *_as_list(entity.get("aliases")),
+            *_as_list(entity.get("_labels")),
+            *_as_list(entity.get("labels")),
+        ],
+        acronyms=[*_as_list(entity.get("_acronyms")), *_as_list(entity.get("acronyms"))],
+        links=_as_list(entity.get("_ror_links")),
+        exclude=[value for value in exclude if value],
+    )
+
+
+def _classify_github_entity(github_org: dict[str, Any], ror: RorNames) -> Relation:
+    """Classify a GitHub organization entity against a ROR record's names."""
+    return classify_github_organization(
+        handle=_raw_github_handle(github_org) or _entity_github_org_handle(github_org),
+        ror=ror,
+        display_name=_github_display_name(github_org) or github_org.get("schema:name"),
+        description=github_org.get("_description"),
+        website=github_org.get("_blog"),
+        location=github_org.get("_location"),
+    )
+
+
+def _carried_github_relation(entity: dict[str, Any]) -> Relation | None:
+    """How a ROR-identified organization relates to the GitHub handle it
+    carries: the decision stamped when the two were matched, else the same
+    rule applied to what the entity holds now."""
+    handle = _entity_github_org_handle(entity)
+    ror_id = _entity_ror_id(entity)
+    if handle is None or ror_id is None:
+        return None
+    stamp = entity.get(GITHUB_ROR_RELATION_KEY)
+    if (
+        isinstance(stamp, dict)
+        and stamp.get("handle") == handle.casefold()
+        and stamp.get("ror") == ror_id
+        and stamp.get("relation") in {SAME, UNIT, UNRELATED}
+    ):
+        return Relation(
+            kind=stamp["relation"], reason=str(stamp.get("reason") or "decided when matched"),
+        )
+    display = _github_display_name(entity)
+    names = _ror_names_of_entity(entity, exclude=[handle, display])
+    return classify_github_organization(
+        handle=handle,
+        ror=names,
+        display_name=display,
+        description=entity.get("_description"),
+        website=entity.get("_blog"),
+        location=entity.get("_location"),
+    )
+
+
+def _link_unit(
+    child: dict[str, Any], parent: dict[str, Any], warnings: list[str], *, reason: str,
+) -> None:
+    """`child org:unitOf parent` and the inverse, unless the child already has
+    a parent (then the record is an ancestor, not the direct parent)."""
+    child_id, parent_id = child.get("id"), parent.get("id")
+    if not isinstance(child_id, str) or not isinstance(parent_id, str):
+        return
+    if _set_unit_of(child, parent_id):
+        warnings.append(f"Inferred org:unitOf on {child_id} → {parent_id} ({reason}).")
+    if parent_id in {_ref_id(value) for value in _as_list(child.get(UNIT_OF_KEY))} and (
+        _add_to_has_unit(parent, child_id)
+    ):
+        warnings.append(f"Inferred org:hasUnit on {parent_id} → {child_id}.")
+
+
+def _fold_github_organizations(
+    root: dict[str, Any] | None,
+    related: list[Any],
+    folds: list[tuple[dict[str, Any], dict[str, Any], Relation]],
+    warnings: list[str],
+) -> tuple[dict[str, Any] | None, list[Any]]:
+    """Merge each GitHub-only organization into the ROR organization it is.
+
+    ``folds`` holds ``(github org, ROR org, relation)``. The ROR organization
+    keeps its id, name and type and takes the GitHub handle (its GitHub
+    profile), the GitHub profile fields, repositories and hierarchy links;
+    every reference to the GitHub organization (memberships, owners, units)
+    then points at the ROR organization. A ROR organization that already
+    holds another GitHub handle cannot be this one: the GitHub organization
+    becomes its unit instead.
+    """
+    remap: dict[str, str] = {}
+    folded: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for github_org, ror_org, relation in folds:
+        github_id, ror_id = github_org.get("id"), ror_org.get("id")
+        handle = _entity_github_org_handle(github_org)
+        if not isinstance(github_id, str) or not isinstance(ror_id, str) or handle is None:
+            continue
+        carried = _entity_github_org_handle(ror_org)
+        if _entity_ror_id(github_org) not in (None, ror_id) or carried not in (None, handle):
+            # Two registry identities, or two GitHub accounts: not one organization.
+            _link_unit(
+                github_org, ror_org, warnings,
+                reason=f"{ror_id} already holds another identity than '{handle}'",
+            )
+            continue
+        _merge_identity_payload(
+            ror_org,
+            {key: value for key, value in github_org.items() if key not in _NOT_MERGED},
+        )
+        for key in (UNIT_OF_KEY, HAS_UNIT_KEY):
+            ror_org[key] = [
+                value for value in _as_list(ror_org.get(key))
+                if _ref_id(value) not in {github_id, ror_id}
+            ]
+        ror_org[GITHUB_ROR_RELATION_KEY] = _relation_stamp(handle, ror_id, relation)
+        remap[github_id] = ror_id
+        folded.append((github_org, ror_org))
+        warnings.append(
+            f"GitHub organization {github_id} is ROR organization {ror_id} "
+            f"({ror_org.get('schema:name')}) itself ({relation.reason}); merged it "
+            "into the ROR organization, which keeps the handle as its GitHub profile.",
+        )
+    if not remap:
+        return root, related
+
+    for github_org, ror_org in folded:
+        if root is github_org:
+            root = ror_org
+    folded_entities = [github_org for github_org, _ in folded]
+    related = [
+        entity for entity in related
+        if entity is not root and not any(entity is gone for gone in folded_entities)
+    ]
+    return _repoint_references(root, related, remap)
+
+
+def _repoint_references(
+    root: dict[str, Any] | None, related: list[Any], remap: dict[str, str],
+) -> tuple[dict[str, Any] | None, list[Any]]:
+    """Point every reference to a merged-away id at its replacement, the way
+    identity reconciliation does: memberships and contributions named after
+    the old id are renamed, then references follow."""
+    entities = [entity for entity in [root, *related] if isinstance(entity, dict)]
+    _rewrite_composite_identities(
+        [entity for entity in entities if entity.get("type") in _EDGE_TYPES], remap,
+    )
+    if isinstance(root, dict):
+        root = _rewrite_identity_references(root, remap)
+    related = [
+        _rewrite_identity_references(entity, remap) if isinstance(entity, dict) else entity
+        for entity in related
+    ]
+    for entity in [root, *related]:
+        if isinstance(entity, dict) and entity.get("type") == ORGANIZATION_TYPE:
+            for key in (UNIT_OF_KEY, HAS_UNIT_KEY, OWNS_KEY):
+                if isinstance(entity.get(key), list):
+                    entity[key] = _dedupe_refs(entity[key], drop=entity.get("id"))
+    return root, related
+
+
+_EDGE_TYPES = frozenset({"org:Membership", "pulse:Contribution"})
+#: What a merged-away GitHub organization does not pass on: its identity
+#: (the ROR organization keeps its own), its earlier decision about another
+#: record, and the marker of a synthesized stub.
+_NOT_MERGED = frozenset({"id", "idSource", GITHUB_ROR_RELATION_KEY, ROR_MATCH_KEY, "_stub"})
+
+
+def _dedupe_refs(values: list[Any], *, drop: Any = None) -> list[Any]:
+    seen: set[str] = set()
+    out: list[Any] = []
+    for value in values:
+        ref = _ref_id(value)
+        if ref is None or ref == drop or ref in seen:
+            continue
+        seen.add(ref)
+        out.append(value)
+    return out
+
+
 def infer_org_units(
     assembled: AssembledOutput,
 ) -> tuple[AssembledOutput, list[str]]:
@@ -690,6 +966,7 @@ def infer_org_units(
         )
 
     parent_name_tokens = _name_aliases(parent.get("schema:name"))
+    folds: list[tuple[dict[str, Any], dict[str, Any], Relation]] = []
 
     for child in github_only_orgs:
         child_id = child.get("id")
@@ -699,6 +976,14 @@ def infer_org_units(
         handle_tokens = _handle_aliases(handle) | _name_aliases(child.get("schema:name"))
         overlap = handle_tokens & parent_name_tokens
         if not overlap:
+            continue
+        # A GitHub organization named like the ROR organization is that
+        # organization, not a unit of it.
+        relation = _classify_github_entity(
+            child, _ror_names_of_entity(parent, exclude=[]),
+        )
+        if relation.kind == SAME:
+            folds.append((child, parent, relation))
             continue
 
         if _set_unit_of(child, parent_id):
@@ -711,6 +996,11 @@ def infer_org_units(
             warnings.append(
                 f"Inferred org:hasUnit on {parent_id} → {child_id}.",
             )
+
+    if folds:
+        new_root, new_related = _fold_github_organizations(
+            new_root, new_related, folds, warnings,
+        )
 
     return (
         AssembledOutput(
@@ -944,6 +1234,24 @@ def _ror_acronyms(record: dict[str, Any]) -> set[str]:
     return {
         a.lower() for a in (record.get("acronyms") or []) if isinstance(a, str) and a.strip()
     }
+
+
+def _acronym_backed(
+    record: dict[str, Any], org_context: dict[str, Any] | None, homepage: Any,
+) -> bool:
+    """Whether more than a shared acronym ties a GitHub org to a ROR record.
+
+    "LINE" is a Japanese company on GitHub and a French laboratory in ROR: the
+    acronym needs the website, a description naming the record, or a location
+    in its country, as `classify_github_organization` requires."""
+    context = org_context or {}
+    website = organization_website_matches(homepage, record)
+    return acronym_supported(
+        ror_names_from_record(record),
+        website_kind={True: "shared", False: "conflict"}.get(website),
+        description=context.get("description"),
+        location=context.get("location"),
+    )
 
 
 def _has_country_qualifier(name: Any) -> bool:
@@ -1314,7 +1622,7 @@ async def _select_ror_parent(
     # scans the whole shortlist so a higher tier always wins over a lower one.
     #   A1 web-domain   (broadinstitute.org == www.broadinstitute.org)
     #   A2 external id  (shared grid/isni/wikidata/fundref)
-    #   A3 exact name / acronym (normalised equality)
+    #   A3 exact name (normalised equality), or acronym with a second signal
     if org_label:
         domain_matches = [
             hit for _score, hit in shortlist
@@ -1336,11 +1644,12 @@ async def _select_ror_parent(
                 return _stamp_match(hit, "A2_external_id", 0.99, handle, warnings)
     if org_name_keys:
         for _score, hit in shortlist:
-            if (
-                org_name_keys & (_ror_name_keys(hit) | _ror_acronyms(hit))
-                and organization_website_matches(homepage, hit) is not False
-            ):
+            if organization_website_matches(homepage, hit) is False:
+                continue
+            if org_name_keys & _ror_name_keys(hit):
                 return _stamp_match(hit, "A3_exact_name", 0.95, handle, warnings)
+            if org_name_keys & _ror_acronyms(hit) and _acronym_backed(hit, org_context, homepage):
+                return _stamp_match(hit, "A3_exact_acronym", 0.9, handle, warnings)
 
     # --- candidate selection: rule-based unambiguous winner, or the LLM picker ---
     mode = _ror_agent_mode()
@@ -1409,6 +1718,79 @@ async def _select_ror_parent(
     return chosen_hit
 
 
+def _attach_ror_parent_candidates(
+    organizations: list[dict[str, Any]],
+    *,
+    by_id: dict[str, dict[str, Any]],
+    by_ror: dict[str, dict[str, Any]],
+    inserted: dict[str, dict[str, Any]],
+    warnings: list[str],
+) -> list[dict[str, Any]]:
+    """Make the ROR record the org agent found for a lab's GitHub organization
+    its parent. Returns the organizations handled (no ROR search needed)."""
+    handled: list[dict[str, Any]] = []
+    for org in organizations:
+        candidate = org.pop(ROR_PARENT_CANDIDATE_KEY, None)
+        if not isinstance(candidate, dict) or _entity_ror_id(org) is not None:
+            continue
+        ror_id = candidate.get("id")
+        org_id = org.get("id")
+        if not isinstance(ror_id, str) or not ror_id or not isinstance(org_id, str) or not org_id:
+            continue
+        handled.append(org)
+        parents = {_ref_id(value) for value in _as_list(org.get(UNIT_OF_KEY))} - {None}
+        if parents and ror_id not in parents:
+            # A nearer parent is known (an Infoscience unit); the record is
+            # an ancestor, and adding it unlinked would leave an orphan.
+            continue
+        parent = by_ror.get(ror_id) or by_id.get(ror_id) or inserted.get(ror_id)
+        if parent is None:
+            parent = _build_minimal_ror_org(candidate)
+            if parent is None:
+                continue
+            parent[ROR_MATCH_KEY] = deepcopy(candidate)
+            inserted[ror_id] = parent
+            by_id[ror_id] = parent
+            by_ror[ror_id] = parent
+            warnings.append(
+                f"Inserted ROR organization '{ror_id}' ({candidate.get('name')}) as "
+                f"parent of GitHub organization {org_id}.",
+            )
+        _link_unit(
+            org, parent, warnings,
+            reason=f"the GitHub organization is a unit of ROR record '{parent.get('schema:name')}'",
+        )
+    return handled
+
+
+async def _the_organisation_not_its_branch(
+    hit: dict[str, Any],
+    *,
+    providers: Any,
+    query: str,
+    homepage: Any,
+    warnings: list[str],
+) -> dict[str, Any]:
+    """The organisation a national branch belongs to, when the GitHub account
+    names the organisation: `microsoft` is Microsoft, not "Microsoft (Norway)",
+    whichever branch the search listed first. The organisation agent's rule
+    (`_lift_to_namesake_parent`): a website that is the branch's keeps it."""
+    # The organisation agent imports pipeline stages; importing it here at
+    # module level would close the loop.
+    from git_metadata_extractor.agents.rule_based.organization_agent import (  # noqa: PLC0415
+        _lift_to_namesake_parent,
+    )
+
+    if getattr(providers, "ror", None) is None:
+        return hit
+    lifted = await _lift_to_namesake_parent(
+        hit, providers=providers, ror_query=query, country=None, warnings=warnings, homepage=homepage,
+    )
+    if lifted is hit:
+        return hit
+    return {**lifted, **{key: hit[key] for key in ("_ror_match_tier", "_ror_match_confidence") if key in hit}}
+
+
 async def infer_github_handle_parents(
     assembled: AssembledOutput,
     *,
@@ -1441,13 +1823,28 @@ async def infer_github_handle_parents(
        `org:unitOf` / `org:hasUnit`. When the selector declines, the github
        org is left standalone: a wrong parent is worse than no parent.
 
-    No-ops gracefully when `providers.ror` is None. Never overwrites an
-    existing `org:unitOf`, and reuses an already-in-graph ROR entity rather
-    than duplicating.
+    Two cases differ:
+
+    - The org agent already matched the GitHub organization to a ROR record
+      and found it to be a unit of it (`_ror_parent_candidate`, e.g.
+      epfl-dlab → EPFL): that record becomes the parent without a search,
+      provider or not.
+    - The chosen record *is* the GitHub organization (its handle or display
+      name is the record's name or acronym, e.g. SwissDataScienceCenter →
+      Swiss Data Science Center). The GitHub organization is then merged
+      into the ROR organization instead of becoming its unit.
+
+    No-ops gracefully when `providers.ror` is None and no org carries a
+    parent candidate. Never overwrites an existing `org:unitOf`, and reuses
+    an already-in-graph ROR entity rather than duplicating.
     """
 
     ror_provider = getattr(providers, "ror", None) if providers is not None else None
-    if ror_provider is None:
+    has_hints = any(
+        isinstance(entity, dict) and isinstance(entity.get(ROR_PARENT_CANDIDATE_KEY), dict)
+        for entity in [assembled.root_entity, *assembled.related_entities]
+    )
+    if ror_provider is None and not has_hints:
         return assembled, []
 
     new_root: dict[str, Any] | None = (
@@ -1482,10 +1879,14 @@ async def infer_github_handle_parents(
 
     warnings: list[str] = []
     inserted: dict[str, dict[str, Any]] = {}
+    folds: list[tuple[dict[str, Any], dict[str, Any], Relation]] = []
+    hinted = _attach_ror_parent_candidates(
+        organizations, by_id=by_id, by_ror=by_ror, inserted=inserted, warnings=warnings,
+    )
 
-    for org in organizations:
+    for org in organizations if ror_provider is not None else []:
         # Skip orgs that already have a ROR id (they're already canonical).
-        if _entity_ror_id(org) is not None:
+        if _entity_ror_id(org) is not None or any(org is done for done in hinted):
             continue
         handle = _entity_github_org_handle(org)
         if not handle:
@@ -1505,7 +1906,9 @@ async def infer_github_handle_parents(
                 queries.append(extra_query)
         if not queries:
             continue
-        shortlist = _ror_candidate_shortlist(
+        # Blocking ROR HTTP: off the event loop, which serves other requests.
+        shortlist = await asyncio.to_thread(
+            _ror_candidate_shortlist,
             handle=handle,
             org_name=org_name,
             ror_provider=ror_provider,
@@ -1526,6 +1929,13 @@ async def infer_github_handle_parents(
         )
         if chosen_hit is None:
             continue
+        chosen_hit = await _the_organisation_not_its_branch(
+            chosen_hit,
+            providers=providers,
+            query=org_name or handle,
+            homepage=(org_context or {}).get("homepage"),
+            warnings=warnings,
+        )
         chosen_ror_id = chosen_hit.get("id")
         if not isinstance(chosen_ror_id, str) or not chosen_ror_id:
             continue
@@ -1539,6 +1949,7 @@ async def infer_github_handle_parents(
             parent_entity = _build_minimal_ror_org(chosen_hit)
             if parent_entity is None:
                 continue
+            parent_entity[ROR_MATCH_KEY] = ror_record_snapshot(chosen_hit)
             inserted[chosen_ror_id] = parent_entity
             by_id[chosen_ror_id] = parent_entity
             by_ror[chosen_ror_id] = parent_entity
@@ -1547,6 +1958,11 @@ async def infer_github_handle_parents(
         if "_ror_match_tier" in chosen_hit:
             parent_entity["_ror_match_tier"] = chosen_hit["_ror_match_tier"]
             parent_entity["_ror_match_confidence"] = chosen_hit.get("_ror_match_confidence")
+        relation = _classify_github_entity(org, ror_names_from_record(chosen_hit))
+        if relation.kind == SAME:
+            folds.append((org, parent_entity, relation))
+            continue
+        if "_ror_match_tier" in chosen_hit:
             warnings.append(
                 f"Inserted ROR organization '{chosen_ror_id}' "
                 f"({chosen_hit.get('name')}) as parent of github handle "
@@ -1568,6 +1984,10 @@ async def infer_github_handle_parents(
     # Append the newly-inserted ROR org entities to the related list.
     for ror_id, entity in inserted.items():
         new_related.append(entity)
+    if folds:
+        new_root, new_related = _fold_github_organizations(
+            new_root, new_related, folds, warnings,
+        )
 
     updated = AssembledOutput(
         root_entity=new_root if new_root is not None else assembled.root_entity,
@@ -1652,36 +2072,88 @@ def _strip_github_props(entity: dict[str, Any]) -> list[str]:
     return cleared
 
 
-def demote_github_props_to_units(  # noqa: C901
+def _github_unit_for_handle(
+    parent: dict[str, Any],
+    *,
+    handle: str,
+    unit_iri: str,
+    id_index: dict[str, dict[str, Any]],
+    by_handle: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    """The organization already in the graph that is the GitHub account
+    `handle`: a unit of `parent` with that handle, the entity at the
+    account's URL, or any organization without ROR carrying the handle."""
+    for unit_ref in _as_list(parent.get(HAS_UNIT_KEY)):
+        child = id_index.get(_ref_id(unit_ref) or "")
+        if child is not None and _entity_github_org_handle(child) == handle:
+            return child
+    return id_index.get(unit_iri) or by_handle.get(handle)
+
+
+def _move_github_repositories(
+    parent: dict[str, Any],
+    unit: dict[str, Any],
+    *,
+    handle: str,
+    repositories: list[dict[str, Any]],
+) -> list[str]:
+    """Move the repositories `handle` owns on GitHub from `parent` to `unit`:
+    `pulse:owns`, the internal owns list, and each repository's
+    `pulse:ownedBy`. Returns the repository ids moved."""
+    parent_id, unit_id = parent.get("id"), unit.get("id")
+    moved: list[str] = []
+    for key in (OWNS_KEY, INTERNAL_OWNS_KEY):
+        values = parent.get(key)
+        if not isinstance(values, list):
+            continue
+        keep: list[Any] = []
+        take: list[Any] = []
+        for value in values:
+            owner = _extract_github_owner_from_url(value)
+            (take if owner is not None and owner.lower() == handle else keep).append(value)
+        if not take:
+            continue
+        parent[key] = keep
+        unit[key] = _dedupe_refs([*_as_list(unit.get(key)), *take])
+        moved.extend(ref for value in take if (ref := _ref_id(value)) and ref not in moved)
+    for repository in repositories:
+        owned_by = repository.get(OWNED_BY_KEY)
+        if _ref_id(owned_by) != parent_id or _owner_handle_for_repo(repository) != handle:
+            continue
+        repository[OWNED_BY_KEY] = {"@id": unit_id} if isinstance(owned_by, dict) else unit_id
+        repo_id = repository.get("id")
+        if isinstance(repo_id, str) and repo_id not in moved:
+            moved.append(repo_id)
+    return moved
+
+
+def demote_github_props_to_units(  # noqa: C901, PLR0912, PLR0915
     assembled: AssembledOutput,
 ) -> tuple[AssembledOutput, list[str]]:
-    """Move `pulse:githubOrgFollowers` / `pulse:githubOrganizationHandle` off
-    ROR-id'd parents and onto the github-only unit they describe.
+    """Settle the GitHub handle a ROR-identified organization carries.
 
-    Fixes the data-shape bug reported in Imaging-Plaza/git-metadata-extractor
-    issue #29/#33: a ROR organization with `org:hasUnit → github_org` was
-    carrying the unit's follower count and handle on the legal entity. ROR
-    identifies a legal/research entity; GitHub-derived metrics belong on
-    the GitHub presence (the unit), not on the parent.
+    A ROR organization reaches this stage with a `pulse:githubOrganizationHandle`
+    when an upstream stage matched a GitHub organization to the ROR record and
+    stamped both on one entity (the org agent, the LLM organization resolver,
+    a merge on the shared handle). Whether that is right depends on what the
+    GitHub organization is (`github_ror_identity`; the decision stamped when
+    the two were matched, else the same rule applied to the names now):
 
-    Two cases handled:
-
-    1. **Existing unit, matching handle.** Parent has `org:hasUnit →
-       github_url` whose child carries the same handle as the parent.
-       Move follower count to the child (only if missing) and strip the
-       GitHub-derived properties from the parent.
-
-    2. **No matching unit — synthesize one.** Parent has a
-       `pulse:githubOrganizationHandle` but no `org:hasUnit` child for
-       that handle (audit example: `ror.org/02s376052` EPFL carrying
-       `"GeoEnergyLab-EPFL"` with `hasUnit=[]`). Emit a minimal
-       github-only `org:Organization` stub for the handle, stamp
-       `org:unitOf` on the unit and `org:hasUnit` on the parent, and
-       strip the GitHub-derived properties from the parent. The stub
-       satisfies `pulse:OrganizationShape` (one of `schema:identifier`,
-       `pulse:githubOrganizationHandle`, or
-       `pulse:infoscienceOrganizationIdentifier` minCount 1 — we provide
-       the github handle) plus `schema:name`.
+    1. **The ROR organization itself** (github.com/SwissDataScienceCenter is
+       the Swiss Data Science Center). Nothing moves: the handle becomes the
+       organization's GitHub `pulse:OrganizationProfile` in the canonical
+       projection, and the GitHub profile fields feed the raw profile. The
+       follower count has no canonical property; it is kept for the raw
+       profile's `pulse:followerCount` (`_followers_count`).
+    2. **A unit of it, or unrelated** (github.com/epfl-dlab is a lab of EPFL;
+       Imaging-Plaza/git-metadata-extractor issues #29/#33). The GitHub
+       organization is its own `org:Organization`: an existing one with that
+       handle, else a new one at `https://github.com/<handle>` named with its
+       GitHub display name (the bare handle only when GitHub gave none). It
+       takes the handle, follower count and GitHub profile fields, and the
+       repositories it owns on GitHub (`pulse:owns`, and `pulse:ownedBy` on
+       the repositories); it is `org:unitOf` the ROR organization. The ROR
+       organization keeps its name, type, other repositories and memberships.
     """
     new_root: dict[str, Any] | None = (
         deepcopy(assembled.root_entity)
@@ -1698,15 +2170,21 @@ def demote_github_props_to_units(  # noqa: C901
     candidates.extend(e for e in new_related if isinstance(e, dict))
 
     id_index: dict[str, dict[str, Any]] = {}
+    by_handle: dict[str, dict[str, Any]] = {}
     for entity in candidates:
         if entity.get("type") != ORGANIZATION_TYPE:
             continue
         entity_id = entity.get("id")
         if isinstance(entity_id, str) and entity_id:
             id_index[entity_id] = entity
+        handle = _entity_github_org_handle(entity)
+        if handle is not None and _entity_ror_id(entity) is None:
+            by_handle.setdefault(handle, entity)
+    repositories = [entity for entity in candidates if entity.get("type") == REPOSITORY_TYPE]
 
     warnings: list[str] = []
     synthesized_units: list[dict[str, Any]] = []
+    folds: list[tuple[dict[str, Any], dict[str, Any], Relation]] = []
 
     for parent in candidates:
         if parent.get("type") != ORGANIZATION_TYPE:
@@ -1715,99 +2193,124 @@ def demote_github_props_to_units(  # noqa: C901
         if not isinstance(parent_id, str) or not parent_id.startswith("https://ror.org/"):
             continue
         parent_handle = _entity_github_org_handle(parent)
-        if parent_handle is None:
+        raw_handle = _raw_github_handle(parent)
+        if parent_handle is None or raw_handle is None:
             continue
+        relation = _carried_github_relation(parent)
+        if relation is None:
+            continue
+        parent_label = f"{parent_id} ({parent.get('schema:name')})"
 
-        # Pull the handle as the agent emitted it (preserve original case
-        # for the synthesized unit's id and display name).
-        raw_handle = parent.get("pulse:githubOrganizationHandle")
-        if not isinstance(raw_handle, str) or not raw_handle.strip():
-            identifiers = parent.get("identifiers")
-            raw_handle = identifiers.get("pulse:githubOrganizationHandle") if isinstance(identifiers, dict) else None
-        if not isinstance(raw_handle, str) or not raw_handle.strip():
+        if relation.kind == SAME:
+            followers = parent.get(GITHUB_FOLLOWERS_KEY)
+            if isinstance(followers, int) and not isinstance(parent.get("_followers_count"), int):
+                parent["_followers_count"] = followers
+            warnings.append(
+                f"ROR organization {parent_label} is GitHub organization "
+                f"'{parent_handle}' ({relation.reason}); kept the handle as its GitHub "
+                "profile. The follower count has no canonical property and is "
+                "kept on the raw GitHub profile only.",
+            )
+            # A separate entity for the same account (a unit made from the
+            # handle earlier) is this organization too.
+            twin = _github_unit_for_handle(
+                parent, handle=parent_handle, unit_iri=github_org_iri(raw_handle) or "",
+                id_index=id_index, by_handle=by_handle,
+            )
+            if twin is not None and twin is not parent and _entity_ror_id(twin) is None:
+                folds.append((twin, parent, relation))
             continue
-        raw_handle = raw_handle.strip()
 
         # `pulse:githubOrganizationHandle` may arrive in either form, so derive
         # both explicitly rather than assuming. The strict Organization schema
         # requires the URL form (`^https://github\.com/...`) for the handle
         # property, while `schema:name` wants the bare handle — a display name
-        # should never be a URL.
-        #
-        # Concatenating `https://github.com/` onto the raw value produced
-        # `https://github.com/https://github.com/<handle>` whenever the field
-        # already held a URL, which it usually does. `github_org_iri` is
-        # idempotent and case-preserving, so it is safe for both forms.
+        # should never be a URL. `github_org_iri` is idempotent and
+        # case-preserving, so it is safe for both forms.
         unit_iri = github_org_iri(raw_handle)
         if unit_iri is None:
             continue
         bare_handle = parse_github_org_iri(raw_handle) or raw_handle
+        display_name = _github_display_name(parent)
 
-        matched_child: dict[str, Any] | None = None
-        units = parent.get(HAS_UNIT_KEY)
-        if isinstance(units, list):
-            for unit_ref in units:
-                unit_id = unit_ref.get("@id") if isinstance(unit_ref, dict) else unit_ref
-                if not isinstance(unit_id, str) or not unit_id.startswith("https://github.com/"):
-                    continue
-                child = id_index.get(unit_id)
-                if child is None:
-                    continue
-                child_handle = _entity_github_org_handle(child)
-                if child_handle == parent_handle:
-                    matched_child = child
-                    break
-
-        # Case 2: synthesize the unit if no matching child exists.
-        if matched_child is None:
-            synthesized_id = unit_iri
-            if synthesized_id in id_index:
-                # Same URL exists as a non-unit org (e.g. it wasn't in
-                # parent's hasUnit list yet). Reuse instead of duplicating.
-                matched_child = id_index[synthesized_id]
-            else:
-                matched_child = {
-                    "id": synthesized_id,
-                    "type": ORGANIZATION_TYPE,
-                    "shacl": "pulse:OrganizationShape",
-                    "identifiers": {
-                        "pulse:githubOrganizationHandle": unit_iri,
-                        "uuid": str(uuid4()),
-                    },
-                    "idSource": "pulse:githubOrganizationHandle",
-                    "schema:name": bare_handle,
-                    "pulse:githubOrganizationHandle": unit_iri,
-                    "org:unitOf": [parent_id],
-                    "_stub": True,
-                }
-                synthesized_units.append(matched_child)
-                id_index[synthesized_id] = matched_child
-                warnings.append(
-                    f"Synthesized github-only org unit {synthesized_id} for "
-                    f"ROR parent {parent_id} (handle {bare_handle!r}). Issue #29/#33 "
-                    f"extension: ROR carried the unit handle with no existing "
-                    f"`org:hasUnit` link.",
-                )
-            _add_to_has_unit(parent, matched_child["id"])
-            _set_unit_of(matched_child, parent_id)
-
-        # Move follower count to the unit (never overwrite an existing value).
-        parent_followers = parent.get("pulse:githubOrgFollowers")
-        if isinstance(parent_followers, int) and not isinstance(
-            matched_child.get("pulse:githubOrgFollowers"), int
-        ):
-            matched_child["pulse:githubOrgFollowers"] = parent_followers
-
-        cleared = _strip_github_props(parent)
-        if cleared:
+        unit = _github_unit_for_handle(
+            parent, handle=parent_handle, unit_iri=unit_iri,
+            id_index=id_index, by_handle=by_handle,
+        )
+        if unit is None:
+            unit = {
+                "id": unit_iri,
+                "type": ORGANIZATION_TYPE,
+                "shacl": "pulse:OrganizationShape",
+                "identifiers": {
+                    GITHUB_HANDLE_KEY: unit_iri,
+                    "uuid": str(uuid4()),
+                },
+                "idSource": GITHUB_HANDLE_KEY,
+                "schema:name": display_name or bare_handle,
+                GITHUB_HANDLE_KEY: unit_iri,
+                "org:unitOf": [parent_id],
+                "_stub": True,
+            }
+            synthesized_units.append(unit)
+            id_index[unit_iri] = unit
+            by_handle[parent_handle] = unit
             warnings.append(
-                f"Demoted GitHub-derived properties from ROR parent {parent_id} "
-                f"to unit {matched_child.get('id')} (handle '{parent_handle}'): "
-                f"{', '.join(cleared)}.",
+                f"Synthesized github-only org unit {unit_iri} ('{unit['schema:name']}') "
+                f"for ROR parent {parent_label}, which carried its handle with no "
+                "`org:hasUnit` link (Imaging-Plaza/git-metadata-extractor issues #29/#33)."
+                + ("" if display_name else " GitHub gave no display name; named it by its handle."),
             )
+        unit_id = unit["id"]
+        _add_to_has_unit(parent, unit_id)
+        _set_unit_of(unit, parent_id)
+
+        # The GitHub account's facts go with it (never overwrite the unit's).
+        followers = parent.get(GITHUB_FOLLOWERS_KEY)
+        if isinstance(followers, int) and not isinstance(unit.get(GITHUB_FOLLOWERS_KEY), int):
+            unit[GITHUB_FOLLOWERS_KEY] = followers
+        for key in _github_profile_fields():
+            value = parent.pop(key, None)
+            if not _empty(value) and _empty(unit.get(key)):
+                unit[key] = value
+        if _empty(unit.get(GITHUB_HANDLE_KEY)):
+            unit[GITHUB_HANDLE_KEY] = unit_iri
+        unit_identifiers = unit.setdefault("identifiers", {})
+        if isinstance(unit_identifiers, dict) and _empty(unit_identifiers.get(GITHUB_HANDLE_KEY)):
+            unit_identifiers[GITHUB_HANDLE_KEY] = unit_iri
+        # A unit named by its handle takes the name GitHub displays.
+        unit_display = _github_display_name(unit)
+        unit_name = unit.get("schema:name")
+        if unit_display and (
+            not isinstance(unit_name, str)
+            or unit_name.strip().casefold() in {parent_handle, unit_iri.casefold()}
+        ):
+            unit["schema:name"] = unit_display
+
+        moved = _move_github_repositories(
+            parent, unit, handle=parent_handle, repositories=repositories,
+        )
+        cleared = _strip_github_props(parent)
+        what = ", ".join(cleared) or "no GitHub properties"
+        if moved:
+            what += f"; the repositories it owns on GitHub ({', '.join(moved)})"
+        warnings.append(
+            f"Demoted GitHub-derived properties from ROR parent {parent_id} to unit "
+            f"{unit_id} (handle '{parent_handle}'): {what}. "
+            + (
+                f"The GitHub organization is a unit of {parent.get('schema:name')}, "
+                f"not the organization itself ({relation.reason})."
+                if relation.kind == UNIT
+                else f"Weak unit link: {relation.reason}."
+            ),
+        )
 
     if synthesized_units:
         new_related = list(new_related) + synthesized_units
+    if folds:
+        new_root, new_related = _fold_github_organizations(
+            new_root, new_related, folds, warnings,
+        )
 
     return (
         AssembledOutput(

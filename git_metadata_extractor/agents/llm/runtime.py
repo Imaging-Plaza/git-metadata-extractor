@@ -9,13 +9,23 @@ from copy import copy
 from time import perf_counter
 from typing import Any
 
-from pydantic_ai import Agent
+import httpx
+from pydantic import BaseModel, ValidationError, create_model, model_validator
+from pydantic_ai import Agent, PromptedOutput, capture_run_messages
+from pydantic_ai.exceptions import UsageLimitExceeded
+from pydantic_ai.messages import (
+    ModelRequest,
+    ModelResponse,
+    ToolReturnPart,
+    UserPromptPart,
+)
 from pydantic_ai.usage import UsageLimits
 
 from git_metadata_extractor.agents.llm.model_config import (
     create_pydantic_ai_model,
     get_model_parameters,
     load_model_config,
+    uses_forced_tool_calls,
     validate_config,
 )
 from git_metadata_extractor.models import InternalModel
@@ -43,6 +53,10 @@ class LLMRuntimeError(RuntimeError):
     """Base error for v2 LLM runtime failures."""
 
 
+class LLMTimeoutError(LLMRuntimeError):
+    """Raised when a model call does not finish within its timeout."""
+
+
 class LLMRuntimeConfigError(LLMRuntimeError):
     """Raised when runtime model configuration is invalid or incomplete."""
 
@@ -59,11 +73,11 @@ def _required_env_vars_for_config(config: dict[str, Any]) -> list[str]:
         return ["OPENAI_API_KEY"]
     if provider == "openrouter":
         return ["OPENROUTER_API_KEY"]
-    if provider == "openai-compatible":
+    if provider in ("openai-compatible", "anthropic"):
         api_key_env = config.get("api_key_env")
         if isinstance(api_key_env, str) and api_key_env.strip():
             return [api_key_env.strip()]
-        return ["OPENAI_API_KEY"]
+        return ["OPENAI_API_KEY" if provider == "openai-compatible" else "ANTHROPIC_API_KEY"]
     return []
 
 
@@ -121,6 +135,155 @@ def _coerce_positive_int_env(name: str, fallback: int) -> int:
 
 _DEFAULT_LLM_TIMEOUT_SECONDS = 120.0
 _LLM_TIMEOUT_ENV = "V2_LLM_TIMEOUT_SECONDS"
+
+
+def _drop_spelled_out_nulls(value: Any) -> Any:
+    """Read the words ``None`` and ``null`` as the missing value they stand for.
+
+    Qwen4 writes them for "no change"; taken literally they replace a correct
+    role or name with the text "None"."""
+    if isinstance(value, dict):
+        return {key: _drop_spelled_out_nulls(item) for key, item in value.items()}
+    if isinstance(value, list):
+        cleaned = [_drop_spelled_out_nulls(item) for item in value]
+        return [new for new, old in zip(cleaned, value, strict=True) if new is not None or old is None]
+    if isinstance(value, str) and value.strip() in {"None", "none", "null"}:
+        return None
+    return value
+
+
+def _decode_json_text(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _decode_json_text(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_decode_json_text(item) for item in value]
+    if isinstance(value, str) and value.strip()[:1] in {"{", "["}:
+        try:
+            return json.loads(value)
+        except json.JSONDecodeError:
+            return value
+    return value
+
+
+def _accepting_json_text(output_type: Any) -> Any:
+    """Let ``output_type`` also take nested values that arrive as JSON text.
+
+    Without forced tool calls the server passes Qwen4's nested objects on as
+    strings, and the model cannot correct that however often it is asked. The
+    text is only unpacked when the answer does not validate as it is."""
+    if not (isinstance(output_type, type) and issubclass(output_type, BaseModel)):
+        return output_type
+
+    def validate(cls: Any, data: Any, handler: Any) -> Any:  # noqa: ARG001 - pydantic passes it by this name
+        try:
+            return handler(data)
+        except ValidationError:
+            repaired = _drop_spelled_out_nulls(_decode_json_text(data))
+            if repaired == data:
+                raise
+            return handler(repaired)
+
+    return create_model(
+        output_type.__name__,
+        __base__=output_type,
+        __doc__=output_type.__doc__,
+        __validators__={"_json_text": model_validator(mode="wrap")(validate)},
+    )
+
+
+# A refiner that spends its requests on searching used to lose everything it
+# found. One more request, without tools, turns the results into an answer.
+_FINAL_ANSWER_REQUESTS = 2
+_FINAL_ANSWER_PROMPT = (
+    "No more tool calls are possible. Answer now from the tool results above. "
+    "Leave a field empty when they do not support a value."
+)
+
+
+def _history_for_final_answer(messages: list[Any]) -> list[Any] | None:
+    """The run so far, ending in a request that asks for the answer.
+
+    A response whose tool calls were never run is dropped: the history may
+    not end in calls without results. The last request may hold only the
+    retry prompt for an answer that failed validation: the tool results
+    before it are still there. None when no tool result is left."""
+    history = list(messages)
+    while history and isinstance(history[-1], ModelResponse):
+        if not history[-1].tool_calls:
+            return None
+        history.pop()
+    if not history or not isinstance(history[-1], ModelRequest):
+        return None
+    if not any(
+        isinstance(part, ToolReturnPart)
+        for message in history if isinstance(message, ModelRequest)
+        for part in message.parts
+    ):
+        return None
+    last = history[-1]
+    history[-1] = ModelRequest(parts=[*last.parts, UserPromptPart(_FINAL_ANSWER_PROMPT)])
+    return history
+
+
+async def _run_answering_at_the_limit(
+    agent: Agent, user_prompt: str, run_kwargs: dict[str, Any], answering_agent: Agent | None,
+) -> Any:
+    """Run ``agent``; past its limit, let ``answering_agent`` (no tools) answer."""
+    with capture_run_messages() as messages:
+        try:
+            return await agent.run(user_prompt, **run_kwargs)
+        except UsageLimitExceeded as limit:
+            history = _history_for_final_answer(messages)
+            if answering_agent is None or history is None:
+                raise
+            reached = limit
+    logger.info("LLM runtime: limit reached, asking for the final answer")
+    try:
+        return await answering_agent.run(
+            None,
+            message_history=history,
+            usage_limits=UsageLimits(request_limit=_FINAL_ANSWER_REQUESTS),
+            **{key: value for key, value in run_kwargs.items() if key != "usage_limits"},
+        )
+    except Exception as exc:  # the limit stays the reported failure
+        logger.info("LLM runtime: no final answer either (%s)", exc)
+        raise reached from exc
+
+
+def _output_type_for(model_name: str, output_type: Any) -> Any:
+    """Models without forced tool calls may send nested values as JSON text."""
+    return output_type if uses_forced_tool_calls(model_name) else _accepting_json_text(output_type)
+
+
+def _agent_output_type(provider_name: str, output_type: Any) -> Any:
+    """How the agent asks for the answer.
+
+    Claude takes tool schemas only with plain property names, and the answers
+    have ``@id`` and ``schema:name``: as an answer tool the request is refused.
+    On Anthropic the schema goes into the prompt and the answer comes as JSON
+    text, validated against the same type. pydantic-ai's own wording ("Always
+    respond with a JSON object") reads as "answer at once" and kept Claude
+    from its tools; this one leaves the tools as open as the answer tool does."""
+    if provider_name != "anthropic":
+        return output_type
+    return PromptedOutput(output_type, template=_PROMPTED_ANSWER)
+
+
+_PROMPTED_ANSWER = (
+    "When you have your answer, after any tool calls you need, give it as a JSON "
+    "object compatible with this schema:\n\n{schema}\n\n"
+    "The answer is that JSON object alone, with no text or Markdown fencing around it."
+)
+
+
+# A server that does not accept the connection within seconds will not do so
+# later. Failing fast lets the client's own retries open a new connection.
+_CONNECT_TIMEOUT_SECONDS = 2.0
+
+
+def _request_timeout(seconds: float) -> httpx.Timeout:
+    """Allow ``seconds`` for the answer, but only a few for connecting."""
+    return httpx.Timeout(seconds, connect=min(seconds, _CONNECT_TIMEOUT_SECONDS))
 
 
 def _default_timeout_seconds() -> float:
@@ -356,9 +519,11 @@ class V2LLMRuntime:
                 agent's wall time bounded.
         """
 
-        resolved_output_type: Any = output_type if output_type is not None else dict[str, Any]
         config = self._resolve_model_config()
         model_name = str(config.get("model", "unknown"))
+        resolved_output_type: Any = _output_type_for(
+            model_name, output_type if output_type is not None else dict[str, Any],
+        )
         provider_name = str(config.get("provider", "unknown"))
         run_started_at = perf_counter()
 
@@ -377,7 +542,7 @@ class V2LLMRuntime:
             retry_count = retries if isinstance(retries, int) and retries > 0 else 1
             agent = Agent(
                 model=model,
-                output_type=resolved_output_type,
+                output_type=_agent_output_type(provider_name, resolved_output_type),
                 system_prompt=system_prompt,
                 retries=retry_count,
                 tools=tools or [],
@@ -393,11 +558,11 @@ class V2LLMRuntime:
                 )
             timeout = config.get("timeout")
             if isinstance(timeout, (int, float)) and timeout > 0:
-                model_parameters["timeout"] = float(timeout)
+                model_parameters["timeout"] = _request_timeout(float(timeout))
             else:
                 # No explicit per-config timeout → apply a default so a stuck
                 # provider call can't hang the worker forever (see #1).
-                model_parameters["timeout"] = _default_timeout_seconds()
+                model_parameters["timeout"] = _request_timeout(_default_timeout_seconds())
             # Pass model tuning knobs only when the backend supports the kwarg.
             if model_parameters and "model_settings" in run_parameters:
                 run_kwargs["model_settings"] = model_parameters
@@ -416,14 +581,25 @@ class V2LLMRuntime:
                 effective_limits.request_limit,
                 effective_limits.tool_calls_limit,
             )
-            result = await agent.run(user_prompt, **run_kwargs)
+            # Only refiners with tools get a final answer once their limit is reached.
+            # The Messages API refuses a history with tool calls unless tools are defined.
+            result = await _run_answering_at_the_limit(
+                agent, user_prompt, run_kwargs,
+                Agent(
+                    model=model,
+                    output_type=_agent_output_type(provider_name, resolved_output_type),
+                    system_prompt=system_prompt,
+                    retries=retry_count,
+                    **({"tools": tools} if provider_name == "anthropic" else {}),
+                ) if budget is not None and tools else None,
+            )
         except LLMRuntimeError:
             raise
         except Exception as exc:
             raise LLMRuntimeError(str(exc)) from exc
 
         output = result.output if hasattr(result, "output") else result
-        payload = _coerce_output_payload(output)
+        payload = _drop_spelled_out_nulls(_coerce_output_payload(output))
 
         usage = getattr(result, "usage", None)
         if callable(usage):

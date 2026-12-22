@@ -38,11 +38,16 @@ from __future__ import annotations
 
 import logging
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from pydantic import Field
 
 from git_metadata_extractor.mapping import load_policy
+from git_metadata_extractor.mapping.policies import AuthoritySource
 from git_metadata_extractor.models import InternalModel
+
+if TYPE_CHECKING:
+    from git_metadata_extractor.unify.cluster import Record
 
 _MERGE_RULES = load_policy("policies.merge")
 
@@ -121,6 +126,31 @@ class TypeResolver(InternalModel, frozen=True):
     #: The `owl:sameAs` subproperty that bridges a member IRI to the canonical
     #: one when they differ. `None` where the ontology declares none.
     same_as: str | None = None
+    #: Sources, most authoritative first. A selected value comes from the
+    #: best-ranked records that give one, and with nothing to promote the
+    #: best-ranked kind of IRI is the canonical one. Empty: every record
+    #: counts alike.
+    authority: tuple[AuthoritySource, ...] = ()
+
+    def iri_rank(self, iri: str) -> int:
+        """Rank of the source whose IRIs `iri` is one of; unlisted rank last."""
+        for rank, source in enumerate(self.authority):
+            if iri.startswith(source.iri):
+                return rank
+        return len(self.authority)
+
+    def rank(self, record: Record) -> tuple[int, int]:
+        """How much `record` counts: the platform that asserted it, then its IRI.
+
+        The platform first, because records of one entity are often filed
+        under one IRI: the GitHub graph files BIOP under its Infoscience unit
+        with GitHub's display name, beside the Infoscience graph's own record.
+        """
+        platform = next(
+            (rank for rank, source in enumerate(self.authority) if source.platform == record.platform),
+            len(self.authority),
+        )
+        return platform, self.iri_rank(record.iri)
 
 
 #: One resolver per canonical type. The registry *is* the extension point:
@@ -135,11 +165,22 @@ RESOLVERS = {
 }
 
 
+#: SELECT properties whose value changes over time (stars, a name, a licence):
+#: the most recently observed value wins, rather than the most complete record's.
+RECENCY_PROPERTIES = frozenset(_MERGE_RULES.recency_properties)
+
+#: UNION properties a newer answer never withdraws: the list they come from is
+#: never known to be complete (GitHub contributors), so absence is not evidence.
+KEPT_WHEN_ABSENT = frozenset(_MERGE_RULES.kept_when_absent)
+
+
 class MergePolicy(InternalModel):
     """Everything `unify.merge` needs, assembled once per run."""
 
     dispositions: dict[str, Disposition] = Field(default_factory=dict)
     resolvers: dict[str, TypeResolver] = Field(default_factory=dict)
+    recency: frozenset[str] = frozenset()
+    kept_when_absent: frozenset[str] = frozenset()
 
     def disposition(self, prop: str, *, capped: bool = False) -> Disposition:
         """How to merge `prop`. `capped` is the shape's `sh:maxCount 1`.
@@ -235,11 +276,15 @@ def default_policy() -> MergePolicy:
     return MergePolicy(
         dispositions=dict(UNCAPPED_DISPOSITIONS),
         resolvers=dict(RESOLVERS),
+        recency=RECENCY_PROPERTIES,
+        kept_when_absent=KEPT_WHEN_ABSENT,
     )
 
 
 __all__ = [
+    "KEPT_WHEN_ABSENT",
     "PER_RUN_PROPERTIES",
+    "RECENCY_PROPERTIES",
     "RESOLVERS",
     "UNCAPPED_DISPOSITIONS",
     "Disposition",

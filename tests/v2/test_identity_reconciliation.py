@@ -144,7 +144,9 @@ def test_assembled_napari_identity_projects_one_profile_with_consistent_inverse(
     assert result.conforms, result.violations
 
 
-def test_late_merge_retains_distinct_memberships_for_same_person_and_organization():
+def test_late_merge_folds_undated_memberships_of_one_pair_keeping_the_first_role():
+    # The role is not part of a membership's identity (canonicalization.membership):
+    # two undated records of one person in one organization are one membership.
     github = "https://github.com/napari"
     entities = {"organizations": [
         {"id": key, "pulse:githubOrganizationHandle": github} for key in (github, "old-org")
@@ -157,9 +159,11 @@ def test_late_merge_retains_distinct_memberships_for_same_person_and_organizatio
         )
     ]}
     reconciliation.reconcile_entity_identities(entities)
-    assert len({m["id"] for m in entities["memberships"]}) == 2
-    assert [m["org:role"] for m in entities["memberships"]] == ["Developer", "Maintainer"]
-    assert all(m["org:organization"] == github for m in entities["memberships"])
+    [membership] = entities["memberships"]
+    assert membership["id"] == "alice__" + github
+    assert membership["org:role"] == "Developer"
+    assert membership["_other_roles"] == ["Maintainer"]
+    assert membership["org:organization"] == github
 
 
 def test_reconciled_wrapper_preserves_both_edge_locations():

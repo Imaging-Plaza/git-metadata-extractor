@@ -2002,6 +2002,32 @@ REPOSITORY_TYPE_LABELS: dict[str, str] = {
 }
 
 
+#: Enumeration of how a source responded to the lookups one extraction run made of it.
+#: `pulse:RetrievalStatusEnumeration` — 4 members.
+RetrievalStatus = Literal[
+    "pulse:AnsweredRetrieval",
+    "pulse:PartiallyAnsweredRetrieval",
+    "pulse:RefusedRetrieval",
+    "pulse:SkippedRetrieval",
+]
+
+RETRIEVAL_STATUS_MEMBERS: frozenset[str] = frozenset(
+    {
+        "pulse:AnsweredRetrieval",
+        "pulse:PartiallyAnsweredRetrieval",
+        "pulse:RefusedRetrieval",
+        "pulse:SkippedRetrieval",
+    },
+)
+
+RETRIEVAL_STATUS_LABELS: dict[str, str] = {
+    "pulse:AnsweredRetrieval": "Answered",
+    "pulse:PartiallyAnsweredRetrieval": "Partially Answered",
+    "pulse:RefusedRetrieval": "Refused",
+    "pulse:SkippedRetrieval": "Skipped",
+}
+
+
 #: Enumeration of runtime statuses a Hugging Face Space can be in.
 #: `pulse:SpaceRuntimeStatusEnumeration` — 5 members.
 SpaceRuntimeStatus = Literal[

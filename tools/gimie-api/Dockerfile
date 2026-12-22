@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir gimie==0.7.2 "fastapi>=0.110" "uvicorn>=0.29"
 RUN useradd -ms /bin/bash -u 1000 gimie
 USER gimie
 WORKDIR /app
-COPY main.py .
+COPY main.py http_defaults.py ./
 
 EXPOSE 15400
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "15400"]

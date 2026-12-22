@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import httpx
 import pytest
 
 import git_metadata_extractor.agents.llm.runtime as runtime_module
@@ -100,7 +101,10 @@ def test_llm_runtime_selects_first_valid_profile_and_returns_tokens(
     assert result.tokens_completion == EXPECTED_COMPLETION_TOKENS
     assert result.requests == 3
     assert result.tool_calls == 2
-    assert captured_run_kwargs["model_settings"] == {"temperature": 0.1, "timeout": 42.0}
+    assert captured_run_kwargs["model_settings"] == {
+        "temperature": 0.1,
+        "timeout": httpx.Timeout(42.0, connect=2.0),
+    }
 
 
 def test_llm_runtime_reports_missing_provider_credentials_by_env_var_name(

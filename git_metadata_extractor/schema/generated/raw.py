@@ -24,6 +24,7 @@ from git_metadata_extractor.schema.generated.enumerations import (
     OrganizationType,
     Platform,
     RepositoryType,
+    RetrievalStatus,
     SpaceRuntimeStatus,
     SpaceSdk,
     Visibility,
@@ -122,6 +123,9 @@ class ExtractionOutputModel(BaseModel):
     pulse_platform: Platform | None = Field(
         None, alias="pulse:platform", description="Platform"
     )
+    pulse_retrievalStatus: RetrievalStatus | None = Field(
+        None, alias="pulse:retrievalStatus", description="Retrieval Status"
+    )
 
 
 class FundingModel(BaseModel):
@@ -176,6 +180,9 @@ class RawArticleModel(BaseModel):
     pulse_fileCount: int | None = Field(
         None, alias="pulse:fileCount", description="Files"
     )
+    pulse_hasCitationCount: str | None = Field(
+        None, alias="pulse:hasCitationCount", description="Citation Count"
+    )
     pulse_hasDeposit: list[str] | None = Field(
         None, alias="pulse:hasDeposit", description="Has Deposit"
     )
@@ -219,6 +226,28 @@ class RawArticleModel(BaseModel):
     schema_name: list[str] | None = Field(None, alias="schema:name")
     schema_sourceOrganization: list[str] | None = Field(
         None, alias="schema:sourceOrganization", description="Source Organization"
+    )
+
+
+class RawCitationCountModel(BaseModel):
+    """pulse:CitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int | None = Field(
+        None, alias="pulse:citationCount", description="Citation Count"
+    )
+    pulse_citationCountDate: date | None = Field(
+        None, alias="pulse:citationCountDate", description="Citation Count Date"
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None, alias="pulse:hasYearlyCitationCount", description="Yearly Citation Count"
     )
 
 
@@ -540,6 +569,11 @@ class RawRepositoryModel(BaseModel):
     pulse_dependsOn: list[str] | None = Field(
         None, alias="pulse:dependsOn", description="Depends On"
     )
+    pulse_describedBy: list[str] | None = Field(
+        None,
+        alias="pulse:describedBy",
+        description="The work(s) that describe this software, which its authors ask to be cited for it (e.g. a CITATION.cff preferred-citation). Each is also a schema:citation.",
+    )
     pulse_discipline: list[Discipline] | None = Field(
         None, alias="pulse:discipline", description="Discipline"
     )
@@ -688,6 +722,25 @@ class RawRepositoryModel(BaseModel):
     schema_url: str | None = Field(None, alias="schema:url", description="Homepage")
 
 
+class RawYearlyCitationCountModel(BaseModel):
+    """pulse:YearlyCitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int | None = Field(
+        None, alias="pulse:citationCount", description="Citation Count"
+    )
+    pulse_citationYear: int | None = Field(
+        None, alias="pulse:citationYear", description="Citation Year"
+    )
+
+
 class SourceSnapshotModel(BaseModel):
     """pulse:SourceSnapshot
 
@@ -708,9 +761,6 @@ class SourceSnapshotModel(BaseModel):
     pulse_platform: Platform | None = Field(
         None, alias="pulse:platform", description="Platform"
     )
-    schema_additionalProperty: list[str] | None = Field(
-        None, alias="schema:additionalProperty", description="Snapshot Metadata"
-    )
     schema_name: str | None = Field(None, alias="schema:name", description="Name")
     schema_softwareVersion: str | None = Field(
         None, alias="schema:softwareVersion", description="Version"
@@ -726,6 +776,7 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "pulse:ExtractionOutput": ExtractionOutputModel,
     "pulse:Funding": FundingModel,
     "schema:ScholarlyArticle": RawArticleModel,
+    "pulse:CitationCount": RawCitationCountModel,
     "pulse:Contribution": RawContributionModel,
     "org:Membership": RawMembershipModel,
     "pulse:OrganizationProfile": RawOrganizationProfileModel,
@@ -733,6 +784,7 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "schema:Person": RawPersonModel,
     "pulse:PlatformProfile": RawPlatformProfileModel,
     "schema:SoftwareSourceCode": RawRepositoryModel,
+    "pulse:YearlyCitationCount": RawYearlyCitationCountModel,
     "pulse:SourceSnapshot": SourceSnapshotModel,
 }
 
@@ -750,13 +802,20 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
         {"pulse:identifierScheme", "schema:identifier"}
     ),
     "pulse:ExtractionOutput": frozenset(
-        {"prov:generatedAtTime", "prov:used", "prov:wasGeneratedBy", "pulse:platform"}
+        {
+            "prov:generatedAtTime",
+            "prov:used",
+            "prov:wasGeneratedBy",
+            "pulse:platform",
+            "pulse:retrievalStatus",
+        }
     ),
     "pulse:Funding": frozenset({"schema:funder", "time:hasEnd"}),
     "schema:ScholarlyArticle": frozenset(
         {
             "pulse:conceptDoi",
             "pulse:fileCount",
+            "pulse:hasCitationCount",
             "pulse:partOfRun",
             "pulse:version",
             "schema:dateCreated",
@@ -764,6 +823,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:description",
             "schema:license",
         }
+    ),
+    "pulse:CitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationCountDate"}
     ),
     "pulse:Contribution": frozenset(
         {
@@ -869,6 +931,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:description",
             "schema:url",
         }
+    ),
+    "pulse:YearlyCitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationYear"}
     ),
     "pulse:SourceSnapshot": frozenset(
         {

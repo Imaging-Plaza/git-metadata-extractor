@@ -164,7 +164,9 @@ def test_changed_identity_of_same_catalog_entry_invalidates_only_that_entry():
     asyncio.run(exercise())
 
 
-def test_rdf_retains_build_http_identity_and_upstream_metadata_evidence():
+def test_rdf_keeps_build_time_and_export_date_but_not_file_metadata():
+    # The file's format, engine and HTTP validators and the evidence behind an
+    # export's version have no ontology property; the run report keeps them.
     payload = descriptor().model_dump()
     payload["rete"].update({
         "built_at": "2026-11-14T09:00:00Z",
@@ -185,39 +187,15 @@ def test_rdf_retains_build_http_identity_and_upstream_metadata_evidence():
     assert graph.value(rete, PROV.generatedAtTime).toPython() == datetime(2026, 11, 14, 9, tzinfo=timezone.utc)
     assert graph.value(original, DCTERMS.date) == Literal("2024-10-21")
     assert not list(graph.triples((None, SCHEMA.datePublished, None)))
-    properties = {
-        str(graph.value(node, SCHEMA.name)): graph.value(node, SCHEMA.value).toPython()
-        for node in graph.objects(rete, SCHEMA.additionalProperty)
-    }
-    assert properties == {
-        "rete.format_version": "0x08",
-        "rete.engine": "rete 0.7.3",
-        "http.etag": '"artifact-42"',
-        "http.last_modified": "Sun, 15 Nov 2026 10:00:00 GMT",
-        "http.content_length": 1024,
-        "http.header_sha256": "abc123",
-    }
-    evidence = list(graph.objects(original, SCHEMA.additionalProperty))
-    assert len(evidence) == 1
-    assert (evidence[0], RDF.type, SCHEMA.PropertyValue) in graph
-    assert graph.value(evidence[0], SCHEMA.name) == Literal("source_version")
-    assert graph.value(evidence[0], SCHEMA.value) == Literal("1.54")
-    assert graph.value(evidence[0], SCHEMA.description) == Literal("data_card")
-    assert (rete, PROV.wasDerivedFrom, evidence[0]) not in graph
+    assert not list(graph.triples((None, SCHEMA.additionalProperty, None)))
+    assert not list(graph.triples((None, RDF.type, SCHEMA.PropertyValue)))
     conforms, _, report = validate(graph, shacl_graph=lineage_shapes())
     assert conforms, report
 
 
-def test_shared_upstream_retains_metadata_evidence_from_each_materialization():
-    snapshots = []
-    for catalog_id, origin in [("ror/card.rete", "data_card"), ("ror/header.rete", "rete_header")]:
-        payload = descriptor(catalog_id).model_dump()
-        payload["upstream"][0]["evidence"] = [{"source": origin, "field": "version", "value": "1.54"}]
-        snapshots.append(SnapshotDescriptor.model_validate(payload))
-    graph = rdf_document(run_document(*snapshots))
-    original = next(graph.objects(None, PROV.wasDerivedFrom))
-    evidence_origins = {
-        str(graph.value(node, SCHEMA.description))
-        for node in graph.objects(original, SCHEMA.additionalProperty)
-    }
-    assert evidence_origins == {"data_card", "rete_header"}
+def test_materializations_of_one_export_derive_from_one_export_node():
+    catalog_ids = ("ror/card.rete", "ror/header.rete")
+    graph = rdf_document(run_document(*(descriptor(cid) for cid in catalog_ids)))
+    rete = set(graph.objects(URIRef("urn:pulse:run:lineage"), PROV.used))
+    assert len(rete) == 2  # noqa: PLR2004 - two distinct queried artifacts
+    assert len({graph.value(node, PROV.wasDerivedFrom) for node in rete}) == 1

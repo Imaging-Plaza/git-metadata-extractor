@@ -20,17 +20,37 @@ The type-agnostic other half. Three jobs, in order:
 each triple is still attributed by the named graph it came from — the "derived
 only" grain the cost profile specifies. Reifying them would multiply storage
 for information the substrate already holds.
+
+**Newer answers replace older ones.** Given the outputs' times and statuses,
+`unify.history.supersede` drops the records a newer, fully answered run over
+the same seed replaced, before any property is merged. A value only those
+records asserted becomes a `Withdrawal`, which the provenance writer records as
+a tombstone. Identity (the canonical IRI and its aliases) still comes from every
+record, so an id a source used once stays followable.
+
+**Recency and ties.** For the policy's recency properties the latest observed
+value wins. Wherever two different values are equally good, by time or by
+completeness, the choice is recorded as a tie and made by a stable order, never
+by the order the store returned the records in.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
 from git_metadata_extractor.mapping import load_policy
 from git_metadata_extractor.models import InternalModel
+from git_metadata_extractor.unify.cluster import Cluster, Record, identity_iri
+from git_metadata_extractor.unify.history import (
+    Withdrawal,
+    observed_at,
+    supersede,
+    withdrawals_for,
+)
 from git_metadata_extractor.unify.policy import (
     Disposition,
     canonical_properties_for,
@@ -38,9 +58,11 @@ from git_metadata_extractor.unify.policy import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from datetime import datetime
 
-    from git_metadata_extractor.unify.cluster import Cluster, Record
+    from git_metadata_extractor.unify.cluster import Record
+    from git_metadata_extractor.unify.history import OutputInfo, Superseded
     from git_metadata_extractor.unify.policy import MergePolicy, TypeResolver
 
 #: How a winner was chosen, for the provenance record. Ordered weakest-last so
@@ -48,7 +70,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 RULE_ONLY_CANDIDATE = "only-candidate"
+#: The value given by the only records from the most authoritative source
+#: (`authority`): a ROR record over a GitHub display name, and any real name
+#: over a GitHub login standing in for one.
+RULE_AUTHORITY = "authority"
+RULE_LATEST_OBSERVATION = "latest-observation"
 RULE_MOST_COMPLETE_SOURCE = "most-complete-source"
+#: Two or more different values were equally good, by time or by completeness.
+#: The winner is the first in a stable order, and the record says it was a tie.
+RULE_TIE = "tie"
 RULE_FIRST_STABLE = "first-stable"
 
 
@@ -86,6 +116,10 @@ class MergedEntity(InternalModel):
     #: property being dropped for every entity of a type usually means the
     #: projection and the shapes disagree rather than that the data is odd.
     dropped: tuple[str, ...] = ()
+    #: Values a newer answer withdrew, for the provenance writer's tombstones.
+    withdrawals: tuple[Withdrawal, ...] = ()
+    #: How many of the cluster's records a newer answer replaced.
+    superseded: int = 0
 
     def as_jsonld(self) -> dict[str, Any]:
         """The canonical node. **Without** the identity-link edges.
@@ -118,20 +152,42 @@ def _identifier_count(record: Record, resolver: TypeResolver) -> int:
     return sum(1 for key in resolver.match_keys if record.values(key))
 
 
-def _promoted_iri(cluster: Cluster, resolver: TypeResolver) -> tuple[str, tuple[str, ...]]:
-    """(canonical IRI, the other source IRIs) for this cluster."""
+def _promoted_iri(
+    cluster: Cluster, resolver: TypeResolver, *, same_iri: Callable[[str], str] = identity_iri,
+) -> tuple[str, tuple[str, ...]]:
+    """(canonical IRI, the other source IRIs) for this cluster.
+
+    `same_iri` is the form the cluster's IRIs were compared in, and the
+    canonical IRI is in that form: an edge clustered by the id its endpoints
+    give it is named by that id, so no alias of it is its own final name."""
     for prop in resolver.id_priority:
         for value in cluster.values(prop):
             promoted = _iri_for(prop, value)
             if promoted:
-                aliases = tuple(iri for iri in cluster.iris if iri != promoted)
-                return promoted, aliases
-    # Nothing to promote to. Prefer a source IRI that is not a `urn:` stub:
-    # a `urn:pulse:` id is what extraction falls back to when it knows no
-    # global identifier, so any real URL in the cluster is a better name.
-    ordered = sorted(cluster.iris, key=lambda iri: (iri.startswith("urn:"), iri))
-    canonical = ordered[0]
-    return canonical, tuple(iri for iri in cluster.iris if iri != canonical)
+                return promoted, _aliases(cluster, promoted)
+    # Nothing to promote to. Prefer the most authoritative kind of IRI (an
+    # Infoscience unit over a GitHub account), then one that is not a `urn:`
+    # stub: a `urn:pulse:` id is what extraction falls back to when it knows
+    # no global identifier, so any real URL in the cluster is a better name.
+    ordered = sorted(
+        cluster.iris,
+        key=lambda iri: (resolver.iri_rank(iri), iri.startswith("urn:"), iri),
+    )
+    canonical = same_iri(ordered[0])
+    return canonical, _aliases(cluster, canonical)
+
+
+def _aliases(cluster: Cluster, canonical: str) -> tuple[str, ...]:
+    """Every IRI the cluster's records used, and its identity form, but `canonical`.
+
+    Both spellings: the one a run wrote is how older data refers to the
+    entity, and the identity form is how the references this pass read do.
+    """
+    seen: dict[str, None] = {}
+    for iri in cluster.iris:
+        seen.setdefault(iri, None)
+        seen.setdefault(identity_iri(iri), None)
+    return tuple(iri for iri in seen if iri != canonical)
 
 
 #: Bare identifier value -> the IRI form the canonical layer uses as a node id.
@@ -147,52 +203,171 @@ def _iri_for(prop: str, value: Any) -> str | None:
     return template.format(value)
 
 
-def _select(
+def _select(  # noqa: PLR0913 — the recency inputs are keyword-only extras
     cluster: Cluster,
     prop: str,
     resolver: TypeResolver,
     subject: str,
+    *,
+    outputs: Mapping[str, OutputInfo] | None = None,
+    recency: bool = False,
 ) -> tuple[Any, Selection | None]:
     """Choose one value for `prop`, and describe the choice."""
-    candidates = cluster.values(prop)
-    if not candidates:
+    every = cluster.values(prop)
+    if not every:
         return None, None
+    cluster = _authoritative(cluster, prop, resolver)
+    candidates = cluster.values(prop)
     if len(candidates) == 1:
         return candidates[0], Selection(
             subject=subject,
             prop=prop,
             winner=candidates[0],
-            losers=(),
-            rule=RULE_ONLY_CANDIDATE,
-            source_graph=_graph_asserting(cluster, prop, candidates[0]),
+            losers=tuple(value for value in every if value != candidates[0]),
+            rule=RULE_ONLY_CANDIDATE if len(every) == 1 else RULE_AUTHORITY,
+            source_graph=_graph_asserting(cluster, prop, candidates[0], outputs),
         )
 
-    # Contested. Prefer the value from the most complete record — the source
-    # that knew the most about this entity is the one most likely to be right
-    # about any single field. Ties fall back to a stable order rather than to
-    # iteration order, so two runs of the unifier over the same store agree.
-    best_value: Any = None
-    best_score = -1
-    for record in cluster.records:
-        values = record.values(prop)
-        if not values:
-            continue
-        score = _identifier_count(record, resolver)
-        if score > best_score:
-            best_score, best_value = score, values[0]
-    rule = RULE_MOST_COMPLETE_SOURCE
-    if best_value is None or best_score == 0:
-        best_value = min(candidates, key=str)
-        rule = RULE_FIRST_STABLE
+    if recency and outputs:
+        latest = _select_latest(cluster, prop, subject, candidates, outputs)
+        if latest is not None:
+            if len(every) > len(candidates):
+                latest = latest.model_copy(update={
+                    "losers": tuple(value for value in every if value != latest.winner),
+                })
+            return latest.winner, latest
 
-    losers = tuple(value for value in candidates if value != best_value)
+    best_value, rule = _select_most_complete(cluster, prop, resolver, candidates)
+    losers = tuple(value for value in every if value != best_value)
     return best_value, Selection(
         subject=subject,
         prop=prop,
         winner=best_value,
         losers=losers,
         rule=rule,
-        source_graph=_graph_asserting(cluster, prop, best_value),
+        source_graph=_graph_asserting(cluster, prop, best_value, outputs),
+    )
+
+
+def _authoritative(cluster: Cluster, prop: str, resolver: TypeResolver) -> Cluster:
+    """The best-ranked records among those that give `prop`.
+
+    A ROR record names a ROR organisation, an ORCID record a person; a GitHub
+    display name counts only where no better-ranked record gives one. The
+    rules after this one (recency, completeness) decide among what is left.
+    """
+    giving = [record for record in cluster.records if record.values(prop)]
+    if prop == _NAME:
+        giving = _named(giving, _logins(cluster))
+    if not giving:
+        return cluster
+    if resolver.authority:
+        best = min(resolver.rank(record) for record in giving)
+        giving = [record for record in giving if resolver.rank(record) == best]
+    if len(giving) == len(cluster.records):
+        return cluster
+    return Cluster(entity_type=cluster.entity_type, records=giving)
+
+
+_NAME = "schema:name"
+
+#: A GitHub account, as an account IRI or a profile IRI, in identity form.
+_LOGIN_RE = re.compile(r"^(?:https://github\.com/|urn:pulse:[a-z-]+:github:)([a-z0-9-]{1,39})$")
+
+
+def _logins(cluster: Cluster) -> set[str]:
+    """The GitHub logins of the accounts the cluster's records are or point to."""
+    found: set[str] = set()
+    for record in cluster.records:
+        refs = [record.iri, *record.values("pulse:hasProfile"), *record.values("pulse:hasOrganizationProfile")]
+        for ref in refs:
+            if isinstance(ref, str) and (match := _LOGIN_RE.match(identity_iri(ref))):
+                found.add(match[1])
+    return found
+
+
+def _named(records: list[Record], logins: set[str]) -> list[Record]:
+    """`records` without those whose name is only the account's login.
+
+    GitHub shows the login where an account has no display name, and a run
+    that read only GitHub files that as the name (`supermaxiste`). It is a
+    name only when nothing better is known: a record that gives a real name,
+    from any source and however long ago, outranks it.
+    """
+    if not logins:
+        return records
+    named = [
+        record
+        for record in records
+        if any(str(value).casefold() not in logins for value in record.values(_NAME))
+    ]
+    return named or records
+
+
+def _select_most_complete(
+    cluster: Cluster,
+    prop: str,
+    resolver: TypeResolver,
+    candidates: Sequence[Any],
+) -> tuple[Any, str]:
+    """The value from the most complete record, and the rule that chose it.
+
+    The source that knew the most about this entity is the one most likely to
+    be right about any single field. Records equally complete but disagreeing
+    are a tie, decided by a stable order rather than by iteration order, so two
+    runs of the unifier over the same store agree and the record says so.
+    """
+    best_score = -1
+    best_values: dict[str, Any] = {}
+    for record in cluster.records:
+        values = record.values(prop)
+        if not values:
+            continue
+        score = _identifier_count(record, resolver)
+        if score > best_score:
+            best_score, best_values = score, {}
+        if score == best_score:
+            best_values.setdefault(str(values[0]), values[0])
+    if not best_values or best_score == 0:
+        return min(candidates, key=str), RULE_FIRST_STABLE
+    winner = min(best_values.values(), key=str)
+    return winner, RULE_TIE if len(best_values) > 1 else RULE_MOST_COMPLETE_SOURCE
+
+
+def _select_latest(
+    cluster: Cluster,
+    prop: str,
+    subject: str,
+    candidates: Sequence[Any],
+    outputs: Mapping[str, OutputInfo],
+) -> Selection | None:
+    """The most recently observed value, or None when no candidate has a time.
+
+    A value's time is the latest output that asserted it. Values with no known
+    time count as older than any known one. Several values at the latest time
+    are a tie (two sources in one run disagreeing, say), recorded as such.
+    """
+    when: dict[str, datetime] = {}
+    for record in cluster.records:
+        moment = observed_at(record, outputs)
+        if moment is None:
+            continue
+        for value in record.values(prop):
+            key = str(value)
+            if key not in when or moment > when[key]:
+                when[key] = moment
+    if not when:
+        return None
+    top = max(when.values())
+    newest = [value for value in candidates if when.get(str(value)) == top]
+    winner = min(newest, key=str)
+    return Selection(
+        subject=subject,
+        prop=prop,
+        winner=winner,
+        losers=tuple(value for value in candidates if value != winner),
+        rule=RULE_TIE if len(newest) > 1 else RULE_LATEST_OBSERVATION,
+        source_graph=_graph_asserting(cluster, prop, winner, outputs),
     )
 
 
@@ -242,11 +417,21 @@ def _aggregate(
     )
 
 
-def _graph_asserting(cluster: Cluster, prop: str, value: Any) -> str | None:
-    for record in cluster.records:
-        if value in record.values(prop):
-            return record.graph
-    return None
+def _graph_asserting(
+    cluster: Cluster,
+    prop: str,
+    value: Any,
+    outputs: Mapping[str, OutputInfo] | None = None,
+) -> str | None:
+    """The graph a value came from: the latest one, when times are known."""
+    graphs = [record for record in cluster.records if value in record.values(prop)]
+    if not graphs:
+        return None
+    if outputs:
+        timed = [r for r in graphs if observed_at(r, outputs) is not None]
+        if timed:
+            return max(timed, key=lambda r: observed_at(r, outputs)).graph
+    return graphs[0].graph
 
 
 def _is_reference(cluster: Cluster, prop: str) -> bool:
@@ -271,6 +456,8 @@ def merge_cluster(
     policy: MergePolicy,
     *,
     capped: Iterable[str] | None = None,
+    outputs: Mapping[str, OutputInfo] | None = None,
+    same_iri: Callable[[str], str] = identity_iri,
 ) -> MergedEntity:
     """Collapse one cluster into a canonical node.
 
@@ -279,6 +466,12 @@ def merge_cluster(
     produce a graph the closed canonical shapes reject. It defaults to the
     generated cap set for the cluster's type, which is the right answer — pass
     it explicitly only to test the override.
+
+    `outputs` describes the output graph each record came from: its time, its
+    retrieval status and its run's seeds. With it, records a newer answer
+    replaced are left out of every property and their unique values become
+    withdrawals, and recency properties pick the latest value. Without it the
+    merge is the time-blind union it always was.
     """
     resolver = policy.resolvers[cluster.entity_type]
     capped_set = (
@@ -288,12 +481,15 @@ def merge_cluster(
     # shapes are open, so it may carry properties canonical has no slot for —
     # copying one through publishes a graph the enforcing gate then refuses.
     allowed = canonical_properties_for(cluster.entity_type)
-    iri, aliases = _promoted_iri(cluster, resolver)
+    iri, aliases = _promoted_iri(cluster, resolver, same_iri=same_iri)
+    kept, superseded = supersede(cluster.records, outputs or {})
+    kept = [*kept, *_kept_when_absent(superseded, policy.kept_when_absent)]
+    current = Cluster(entity_type=cluster.entity_type, records=kept)
 
     properties: dict[str, Any] = {}
     selections: list[Selection] = []
     dropped: list[str] = []
-    for prop in _properties_in(cluster.records):
+    for prop in _properties_in(current.records):
         if allowed and prop not in allowed:
             # Not a loss: the substrate keeps it, and the substrate is the
             # durable layer. This is the layering doing its job — canonical is
@@ -301,12 +497,13 @@ def merge_cluster(
             dropped.append(prop)
             continue
         value, selection = _merge_property(
-            cluster,
+            current,
             prop,
             policy=policy,
             resolver=resolver,
             capped_set=capped_set,
             subject=iri,
+            outputs=outputs,
         )
         if value is not None:
             properties[prop] = value
@@ -319,6 +516,19 @@ def merge_cluster(
             iri,
             sorted(dropped),
         )
+    withdrawals = withdrawals_for(
+        subject=iri,
+        superseded=superseded,
+        kept=kept,
+        eligible=[
+            prop
+            for prop in _properties_in([item.record for item in superseded])
+            if (not allowed or prop in allowed)
+            and policy.disposition(prop, capped=prop in capped_set)
+            in {Disposition.UNION, Disposition.SELECT}
+        ],
+        outputs=outputs or {},
+    )
     return MergedEntity(
         iri=iri,
         entity_type=cluster.entity_type,
@@ -327,6 +537,8 @@ def merge_cluster(
         selections=tuple(selections),
         graphs=tuple(cluster.graphs),
         dropped=tuple(sorted(dropped)),
+        withdrawals=tuple(withdrawals),
+        superseded=len(superseded),
     )
 
 
@@ -338,6 +550,7 @@ def _merge_property(  # noqa: PLR0913, PLR0911 — four dispositions, four exits
     resolver: TypeResolver,
     capped_set: set[str],
     subject: str,
+    outputs: Mapping[str, OutputInfo] | None = None,
 ) -> tuple[Any, Selection | None]:
     """One property, merged per its disposition. Returns (value, record).
 
@@ -363,13 +576,43 @@ def _merge_property(  # noqa: PLR0913, PLR0911 — four dispositions, four exits
             return None, None
         return (value if capped else [value]), selection
 
-    value, selection = _select(cluster, prop, resolver, subject)
+    value, selection = _select(
+        cluster,
+        prop,
+        resolver,
+        subject,
+        outputs=outputs,
+        recency=prop in policy.recency,
+    )
     if value is None:
         return None, None
     # SELECT still emits a list where the shape allows one, because the
     # generated models type these as lists and a scalar would fail them.
     wrapped = {"@id": value} if reference else value
     return (wrapped if capped else [wrapped]), selection
+
+
+def _kept_when_absent(
+    superseded: Iterable[Superseded],
+    props: frozenset[str],
+) -> list[Record]:
+    """What superseded records said about `props`, as records still in force.
+
+    A newer answer that no longer lists a contribution does not withdraw it
+    (`MergePolicy.kept_when_absent`): each superseded record keeps those values
+    under its own graph, so canonical attributes them to the run that saw them
+    and no tombstone is written.
+    """
+    out: list[Record] = []
+    for item in superseded:
+        carried = {
+            prop: value
+            for prop, value in item.record.properties.items()
+            if prop in props
+        }
+        if carried:
+            out.append(item.record.model_copy(update={"properties": carried}))
+    return out
 
 
 def _properties_in(records: Sequence[Record]) -> list[str]:
@@ -397,9 +640,12 @@ def contested_selections(entities: Iterable[MergedEntity]) -> list[Selection]:
 
 __all__ = [
     "RULE_AGGREGATED",
+    "RULE_AUTHORITY",
     "RULE_FIRST_STABLE",
+    "RULE_LATEST_OBSERVATION",
     "RULE_MOST_COMPLETE_SOURCE",
     "RULE_ONLY_CANDIDATE",
+    "RULE_TIE",
     "MergedEntity",
     "Selection",
     "contested_selections",

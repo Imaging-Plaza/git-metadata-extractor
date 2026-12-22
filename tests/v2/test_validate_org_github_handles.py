@@ -1,11 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+from contextvars import ContextVar
+from threading import Event
 from typing import Any
 
 from git_metadata_extractor.agents.models import ProviderSet
+from git_metadata_extractor.agents.runtime import AgentRuntime
+from git_metadata_extractor.pipeline.run import RECONCILED_CHAIN
+from git_metadata_extractor.pipeline.runner import run_pipeline
 from git_metadata_extractor.pipeline.stages.models import ReconciledEntities
 from git_metadata_extractor.pipeline.stages.validate_org_github_handles import (
     validate_org_github_handles,
+)
+from git_metadata_extractor.pipeline.state import PipelineState
+from git_metadata_extractor.providers.detection.github_url_classifier import (
+    classify_github_url,
 )
 
 
@@ -135,3 +145,56 @@ def test_provider_lookup_failure_keeps_entity() -> None:
 
     assert result.entities["organizations"] == [org]
     assert warnings == []  # informational only via logger
+
+
+def test_stage_keeps_the_event_loop_responsive_during_lookups() -> None:
+    """The GitHub lookups run off the loop that serves concurrent requests.
+
+    Observed live: one dropped connect held this stage, and with it every
+    other extraction and job poll, for 136 s. Runs the stage as
+    `/v2/extract` does, through `run_pipeline`.
+    """
+    request_marker = ContextVar("request_marker", default=None)
+
+    async def exercise() -> tuple[PipelineState, list[tuple[bool, str | None]]]:
+        loop = asyncio.get_running_loop()
+        observations: list[tuple[bool, str | None]] = []
+
+        class _Blocking(_StubGitHubProvider):
+            def get_user(self, login: str) -> dict[str, Any]:
+                # On the loop thread this callback cannot run until we
+                # return, so the wait times out; off the loop it runs at once.
+                released = Event()
+                loop.call_soon_threadsafe(released.set)
+                observations.append((released.wait(1), request_marker.get()))
+                return super().get_user(login)
+
+        provider = _Blocking(
+            lookups={"10xGenomics": {"login": "10xGenomics", "type": "Organization"}},
+        )
+        state = PipelineState(
+            run_id="run-1",
+            classification=classify_github_url(
+                "https://github.com/acme/widget",
+                probe_accounts=False,
+            ),
+            runtime=AgentRuntime.RULE_BASED,
+            providers=ProviderSet(github=provider),
+            reconciled=ReconciledEntities(
+                entities={"organizations": [_org_with_at_name("@10xGenomics")]},
+            ),
+        )
+        request_marker.set("request-1")
+        stages = [
+            s for s in RECONCILED_CHAIN if s.name == "validate_org_github_handles"
+        ]
+        await run_pipeline(state, stages)
+        return state, observations
+
+    state, observations = asyncio.run(exercise())
+
+    assert observations == [(True, "request-1")]
+    assert any(
+        "Stamped pulse:githubOrganizationHandle='10xGenomics'" in w
+        for w in state.warnings
+    )

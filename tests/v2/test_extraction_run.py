@@ -26,11 +26,12 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import Namespace
 
+from git_metadata_extractor.pipeline.settings import PACKAGE_NAME, PACKAGE_VERSION
 from git_metadata_extractor.pipeline.stages.extraction_run import (
-    SOFTWARE_AGENT_IRI,
     build_extraction_run,
     run_iri,
     software_agent,
+    software_agent_iri,
 )
 from git_metadata_extractor.providers.detection.github_url_classifier import (
     classify_github_url,
@@ -47,6 +48,8 @@ CONTEXT_FILE = (
 
 STARTED = datetime(2026, 9, 8, 10, 0, 0, tzinfo=timezone.utc)
 ENDED = STARTED + timedelta(seconds=22)
+#: The agent `_build` describes: one IRI per version.
+AGENT = software_agent_iri("git-metadata-extractor", "3.0.0")
 
 
 def _build(**overrides: Any) -> dict[str, Any]:
@@ -74,15 +77,15 @@ def _nodes(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def test_descriptor_is_a_two_node_graph() -> None:
     nodes = _nodes(_build())
 
-    assert set(nodes) == {run_iri("abc-123"), SOFTWARE_AGENT_IRI}
+    assert set(nodes) == {run_iri("abc-123"), AGENT}
     assert nodes[run_iri("abc-123")]["@type"] == "pulse:ExtractionRun"
-    assert nodes[SOFTWARE_AGENT_IRI]["@type"] == "prov:SoftwareAgent"
+    assert nodes[AGENT]["@type"] == "prov:SoftwareAgent"
 
 
 def test_agent_is_linked_by_iri_not_nested() -> None:
     run = _nodes(_build())[run_iri("abc-123")]
 
-    assert run["pulse:extractedBy"] == SOFTWARE_AGENT_IRI
+    assert run["pulse:extractedBy"] == AGENT
     # A class IRI must never appear as a property name.
     assert "prov:SoftwareAgent" not in run
 
@@ -140,6 +143,33 @@ def test_software_agent_carries_name_and_version() -> None:
     assert agent["schema:softwareVersion"] == "9.9.9"
 
 
+def test_each_version_is_its_own_agent() -> None:
+    """One IRI per version, as the ontology's `pulse:GitMetadataExtractor2_3_1`.
+
+    A shared IRI gave a store holding runs from two versions one agent node
+    with two `schema:softwareVersion` values, against the shape's
+    `sh:maxCount 1`, and no way to say which version made which run.
+    """
+    old = _build(package_version="3.0.0")
+    new = _build(run_id="def-456", package_version="4.3.0")
+
+    old_agent = _nodes(old)[run_iri("abc-123")]["pulse:extractedBy"]
+    new_agent = _nodes(new)[run_iri("def-456")]["pulse:extractedBy"]
+    assert old_agent == "urn:pulse:agent:git-metadata-extractor:3.0.0"
+    assert new_agent == "urn:pulse:agent:git-metadata-extractor:4.3.0"
+    assert _nodes(new)[new_agent]["schema:softwareVersion"] == "4.3.0"
+
+
+def test_an_unusual_version_still_makes_a_valid_iri() -> None:
+    """Released versions read as themselves; anything else is escaped."""
+    assert software_agent_iri("git-metadata-extractor", "4.3.1.dev2+g1a2b3c") == (
+        "urn:pulse:agent:git-metadata-extractor:4.3.1.dev2+g1a2b3c"
+    )
+    assert software_agent_iri("git-metadata-extractor", "local build") == (
+        "urn:pulse:agent:git-metadata-extractor:local%20build"
+    )
+
+
 # --------------------------------------------------------------------------
 # it has to survive the trip through RDF
 # --------------------------------------------------------------------------
@@ -158,7 +188,7 @@ def test_descriptor_expands_to_the_expected_triples() -> None:
     graph = Graph().parse(data=json.dumps(doc), format="json-ld")
 
     run = URIRef(run_iri("abc-123"))
-    agent = URIRef(SOFTWARE_AGENT_IRI)
+    agent = URIRef(AGENT)
 
     assert (run, PULSE.extractedBy, agent) in graph
     assert isinstance(graph.value(run, PULSE.extractedBy), URIRef)
@@ -202,7 +232,10 @@ def test_stage_records_the_run_outside_the_canonical_graph() -> None:
     asyncio.run(run_pipeline(state, [stage]))
 
     doc = state.artifacts.extraction_run
-    assert _nodes(doc).keys() == {run_iri("run-1"), SOFTWARE_AGENT_IRI}
+    assert _nodes(doc).keys() == {
+        run_iri("run-1"),
+        software_agent_iri(PACKAGE_NAME, PACKAGE_VERSION),
+    }
     # The graph the caller receives is untouched.
     assert state.payload["@graph"] == [
         {"@id": "https://github.com/octocat/Hello-World"},

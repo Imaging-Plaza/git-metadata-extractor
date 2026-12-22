@@ -254,11 +254,13 @@ async def _execute(  # noqa: C901, PLR0912, PLR0913, PLR0915 - preserve relocate
             extraction_policy_version=2,
             hybrid_refinement=(
                 runtime_config.HybridRefinementConfig.from_env().model_dump()
-                if resolved_runtime.value == "hybrid" else None
+                if resolved_runtime.value == "hybrid"
+                else None
             ),
             # Older responses can contain silent contributor failures, without
             # coverage metadata or warnings. Do not replay those as successes.
-            contributor_coverage_version=1,
+            # 2: a fork no longer lists its parent's contributors as its own.
+            contributor_coverage_version=2,
             # Older graphs could silently freeze optional-provider outages.
             provider_availability_version=1,
             canonical_output=settings.canonical_output_enabled(),

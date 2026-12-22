@@ -4,7 +4,11 @@ import asyncio
 from copy import deepcopy
 from typing import Any, Awaitable, Callable, cast
 
-from git_metadata_extractor.agents.models import AgentResult, ProviderSet
+from git_metadata_extractor.agents.models import (
+    AgentResult,
+    ProviderSet,
+    normalize_entity_bucket_key,
+)
 from git_metadata_extractor.observation.evidence import (
     activity,
     get_trace,
@@ -24,6 +28,21 @@ AgentRunner = Callable[
 def _append_unique(warnings: list[str], warning: str) -> None:
     if warning and warning not in warnings:
         warnings.append(warning)
+
+
+def _stats_entities(result: AgentResult) -> list[Any]:
+    """Entities an agent returns beside `data`, under a bucket key of `stats`.
+
+    The membership agent returns one membership as `data` and all of them in
+    `stats["memberships"]`; the pipeline takes both, so the evidence does too.
+    """
+    if not isinstance(result.stats, dict):
+        return []
+    return [
+        value
+        for key, value in result.stats.items()
+        if isinstance(value, list) and normalize_entity_bucket_key(key) is not None
+    ]
 
 
 def _resolve_runner(agent: Any) -> AgentRunner:
@@ -84,7 +103,7 @@ async def _run_attempt(
             invocation["status"] = "rejected"
         trace = get_trace()
         if trace is not None and invalid_reason is None:
-            trace.observe(result.data)
+            trace.observe([result.data, *_stats_entities(result)])
         if invocation is not None and result.model:
             invocation.update(model=result.model, provider=result.provider)
     return result, invalid_reason

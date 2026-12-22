@@ -67,17 +67,19 @@ Flag defaults are under [environment flags](#environment-flags).
 | | `reconciliation` | always | `reconcile_entities`: ID canonicalisation and linkage; anonymises emails |
 | `RESOLVER_CHAIN` | `resolve_company_to_ror` | `V2_RESOLVE_COMPANY_TO_ROR` | `_company` → ROR Membership + Organization |
 | | `resolve_bio_to_ror` | `V2_RESOLVE_BIO_TO_ROR` | bio / blog / email → ROR Membership + Organization |
-| | `resolve_bio_to_ror_llm` | `llm` + `V2_RESOLVE_BIO_TO_ROR_LLM` | LLM long-tail affiliation resolver |
+| | `resolve_bio_to_ror_llm` | `llm` (or `hybrid` + `V2_HYBRID_BIO_RESOLVER_ENABLED`) + `V2_RESOLVE_BIO_TO_ROR_LLM` | LLM long-tail affiliation resolver for persons still without a Membership |
 | | `resolve_placeholder_orgs_to_ror` | `V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR` | upgrade UUID-placeholder organizations to ROR |
 | `REFINEMENT_CHAIN` | `llm_critic` | `llm` + `V2_APPLY_CRITIC_PRUNING` | drop entities judged unsupported |
 | | `refine_with_llm` | `hybrid` + `V2_HYBRID_REFINER_ENABLED` | bounded patches over the deterministic graph |
 | `RECONCILED_CHAIN` | `guarantee_repo_author` | always | use an existing Person owner as author; otherwise keep the list empty and warn |
 | | `validate_org_github_handles` | always | stamp or drop `@handle`-named organizations using GitHub |
+| | `software_project_memberships` | always | drop Memberships in `pulse:SoftwareProject` organizations (people contribute to a software project, they are not its members). Only a GitHub-only organization can be one: an organization with a ROR or Infoscience identity loses the type (back to the type it had before a model set it) and keeps its members |
 | `OUTPUT_CHAIN` | `strict_validation` | always | per-entity strict JSON Schema check |
 | | `output_assembly` | always | split the graph into root / related / excluded |
 | | `critic_exclusions` | always | add critic-dropped entities to `excluded` |
 | | `link_veracity` | `llm` + `V2_LINK_VERACITY_ENABLED`, not in snapshot mode | verify URLs (Selenium + LLM); promote failed-ID entities and prune dead links |
-| `ASSEMBLED_CHAIN` | `validate_articles` | always | drop placeholder / sentinel-DOI articles |
+| `ASSEMBLED_CHAIN` | `described_by_articles` | `V2_DESCRIBED_BY_ARTICLES_ENABLED`, not in snapshot mode | each paper a repository declares (`pulse:describedBy`) becomes an article from its OpenAlex record, with its citation count, the date OpenAlex reported it, and the count per year; fails open, leaving bare IRIs |
+| | `validate_articles` | always | drop placeholder / sentinel-DOI articles |
 | | `author_class_validation` | always | `validate_author_classes`: drop `schema:author` refs that are not a Person |
 | | `ownership_check` | always | `validate_ownership`: strip mismatched `pulse:owns` |
 | | `owner_inference` | always | `infer_owners`: link observed owners via `pulse:owns` / `pulse:ownedBy` |
@@ -88,6 +90,7 @@ Flag defaults are under [environment flags](#environment-flags).
 | | `org_unit_inference` | always | `infer_org_units`: name-token fallback for `unitOf` |
 | | `demote_github_props_to_units` | always | move GitHub-only props off ROR-identified orgs |
 | | `fork_parent_stubs` | always | `emit_fork_parent_stubs`: upstream repository stub, no people or authors |
+| | `software_project_memberships_guard` | always | drop, with a warning, any Membership still in a `pulse:SoftwareProject` organization |
 | | `article_source_org_inference` | always | attribute articles to a source organization |
 | `PAYLOAD_CHAIN` | `rule_based_disciplines` | repository root | deterministic discipline selection from EPFL Graph source facts |
 | | `concept_tagging` | repository root + `V2_CONCEPT_TAGGING_ENABLED` | concepts / keywords / disciplines ([concept tagging](concept-tagging.md)) |
@@ -120,10 +123,12 @@ non-Person authors), so add the fix upstream when you add a shape.
 - **`substrate`** (opt-in): the same intermediate in the v3 raw shapes, one named
   graph per `pulse:ExtractionOutput` (one platform's slice of one run). An entity
   with two sources is emitted once per source, its properties split between the
-  copies; outputs from versioned sources name their `pulse:SourceSnapshot` via
+  copies; each output carries `prov:generatedAtTime` (when it was projected),
+  and outputs from versioned sources name their `pulse:SourceSnapshot` via
   `prov:used`.
 - **`extraction_run`**: the run as `pulse:ExtractionRun` + `prov:SoftwareAgent`,
-  beside `output` rather than inside it.
+  beside `output` rather than inside it. The agent's IRI names its version
+  (`urn:pulse:agent:git-metadata-extractor:<version>`).
 
 ## Caching
 
@@ -181,6 +186,7 @@ links, validator results and model usage; cache hits are labelled reuse.
 | `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | runtime when a request omits `agent_runtime` |
 | `V2_RESOLVE_COMPANY_TO_ROR`, `V2_RESOLVE_BIO_TO_ROR`, `V2_RESOLVE_BIO_TO_ROR_LLM`, `V2_RESOLVE_PLACEHOLDER_ORGS_TO_ROR` | `true` | the matching resolver stage |
 | `V2_RESOLVE_BIO_TO_ROR_LLM_CONCURRENCY` | `4` | concurrent LLM resolver calls |
+| `V2_HYBRID_BIO_RESOLVER_ENABLED` | `false` | also run `resolve_bio_to_ror_llm` under `hybrid` |
 | `V2_APPLY_CRITIC_PRUNING` | `false` | runs `llm_critic` (`llm` only) |
 | `V2_HYBRID_REFINER_ENABLED` | `true` | `refine_with_llm` (`hybrid` only) |
 | `V2_HYBRID_TIMEOUT_SECONDS` | `60` | whole refinement deadline (at most 600) |
@@ -194,6 +200,10 @@ links, validator results and model usage; cache hits are labelled reuse.
 | `V2_CONTRIBUTOR_BOOKENDS_WORKERS` | `4` | of those lookups, how many run at once; `1` runs them one at a time |
 | `V2_PIPELINE_CACHE_ENABLED` | `true` | whole-response cache |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `false` returns the v2-shaped graph |
+| `V2_DESCRIBED_BY_ARTICLES_ENABLED` | `false` | `described_by_articles`: one OpenAlex request per 50 declared papers not in the cache |
+| `V2_DESCRIBED_BY_MAX_AUTHORS` | `25` | authors kept on an article `described_by_articles` creates |
+| `V2_OPENALEX_CACHE_TTL_DAYS` | `90` | how long an OpenAlex work record, and so its citation count, is reused; a DOI OpenAlex does not know is asked again after a week |
+| `OPENALEX_MAILTO`, `OPENALEX_API_KEY` | unset | sent with OpenAlex requests (polite pool, metered key) |
 | `V2_SUBSTRATE_ENABLED` | `false` | `substrate_projection` and `substrate_write` |
 | `V2_SUBSTRATE_STORE_URL` | unset | Oxigraph root; unset means projected and returned, stored nowhere |
 | `V2_SUBSTRATE_VALIDATE` | `true` | validate substrate slices at write; reports, never refuses |

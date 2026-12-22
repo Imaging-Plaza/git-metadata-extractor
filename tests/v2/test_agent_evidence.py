@@ -587,3 +587,29 @@ def test_malformed_url_in_search_text_does_not_break_provider(trace):
             "Docs mentioning https://[placeholder]",
         )
         assert result["name"] == "Ada"
+
+
+@pytest.mark.parametrize("arguments", [{}, {"name": "list_source_evidence"}, {"": {}}])
+def test_tools_without_arguments_ignore_invented_ones(arguments: dict[str, Any]) -> None:
+    from pydantic_ai import Agent
+    from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
+    from pydantic_ai.models.function import FunctionModel
+
+    from git_metadata_extractor.agents.llm.agent_tools import list_disciplines_tool
+    from git_metadata_extractor.observation.evidence import evidence_tools
+
+    def model(messages, info):
+        del info
+        returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+        if returns:
+            return ModelResponse(parts=[TextPart(str(returns[-1].content))])
+        return ModelResponse(
+            parts=[
+                ToolCallPart("list_source_evidence", arguments),
+                ToolCallPart("list_disciplines", arguments),
+            ],
+        )
+
+    tools = [*evidence_tools(), list_disciplines_tool]
+    agent = Agent(FunctionModel(model), tools=tools, retries=0)
+    assert "wikidata_id" in asyncio.run(agent.run("go")).output

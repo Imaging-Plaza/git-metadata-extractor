@@ -42,6 +42,11 @@ class ArticleModel(BaseModel):
     ] = Field(
         ..., alias="pulse:doi", min_length=1, description="Standard DOI validation."
     )
+    pulse_hasCitationCount: str | None = Field(
+        None,
+        alias="pulse:hasCitationCount",
+        description="How many works cite this article, and on what date that was read.",
+    )
     pulse_hasDeposit: list[str] = Field(
         ...,
         alias="pulse:hasDeposit",
@@ -57,6 +62,32 @@ class ArticleModel(BaseModel):
     schema_name: list[str] = Field(..., alias="schema:name", min_length=1)
     schema_sourceOrganization: list[str] | None = Field(
         None, alias="schema:sourceOrganization", description="Source Organization"
+    )
+
+
+class CitationCountModel(BaseModel):
+    """pulse:CitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int = Field(
+        ..., alias="pulse:citationCount", description="Works citing the article."
+    )
+    pulse_citationCountDate: date = Field(
+        ...,
+        alias="pulse:citationCountDate",
+        description="When the count was read from the bibliographic source.",
+    )
+    pulse_hasYearlyCitationCount: list[str] | None = Field(
+        None,
+        alias="pulse:hasYearlyCitationCount",
+        description="The count for one publication year of the citing works, read on the same date.",
     )
 
 
@@ -168,7 +199,7 @@ class MembershipModel(BaseModel):
         ..., alias="org:organization", description="Organization"
     )
     org_role: str | None = Field(None, alias="org:role", description="Role")
-    time_hasBeginning: list[date] | None = Field(
+    time_hasBeginning: date | None = Field(
         None, alias="time:hasBeginning", description="Start Date"
     )
     time_hasEnd: date | None = Field(None, alias="time:hasEnd", description="End Date")
@@ -473,6 +504,11 @@ class RepositoryModel(BaseModel):
         extra="forbid",
     )
 
+    pulse_describedBy: list[str] | None = Field(
+        None,
+        alias="pulse:describedBy",
+        description="The work(s) that describe this software, which its authors ask to be cited for it (e.g. a CITATION.cff preferred-citation). Each is also a schema:citation.",
+    )
     pulse_discipline: list[Discipline] | None = Field(
         None,
         alias="pulse:discipline",
@@ -522,11 +558,10 @@ class RepositoryModel(BaseModel):
         alias="pulse:repositoryType",
         description="Must be a valid IRI from the Repository Type enumeration (e.g., pulse:Software).",
     )
-    schema_author: list[str] = Field(
-        ...,
+    schema_author: list[str] | None = Field(
+        None,
         alias="schema:author",
-        min_length=1,
-        description="The author of this repository.",
+        description="The author of this repository. Required unless the repository is a fork or the parent of one.",
     )
     schema_citation: list[str] | None = Field(
         None, alias="schema:citation", description="Citation"
@@ -543,9 +578,33 @@ class RepositoryModel(BaseModel):
     )
 
 
+class YearlyCitationCountModel(BaseModel):
+    """pulse:YearlyCitationCount
+
+    Closed shape: unknown properties are rejected.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    pulse_citationCount: int = Field(
+        ...,
+        alias="pulse:citationCount",
+        description="Works citing the article that were published in that year.",
+    )
+    pulse_citationYear: int = Field(
+        ...,
+        alias="pulse:citationYear",
+        description="Publication year of the citing works counted.",
+    )
+
+
 #: `sh:targetClass` -> the model generated for its shape.
 MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "schema:ScholarlyArticle": ArticleModel,
+    "pulse:CitationCount": CitationCountModel,
     "pulse:Contribution": ContributionModel,
     "pulse:Deposit": DepositModel,
     "org:Membership": MembershipModel,
@@ -555,13 +614,17 @@ MODELS_BY_TARGET_CLASS: dict[str, type[BaseModel]] = {
     "pulse:PlatformProfile": PlatformProfileModel,
     "schema:Project": ProjectModel,
     "schema:SoftwareSourceCode": RepositoryModel,
+    "pulse:YearlyCitationCount": YearlyCitationCountModel,
 }
 
 
 #: Properties this layer gives `sh:maxCount 1`, per target class. Read off
 #: the shapes at generation time so no consumer has to re-derive it.
 SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
-    "schema:ScholarlyArticle": frozenset({}),
+    "schema:ScholarlyArticle": frozenset({"pulse:hasCitationCount"}),
+    "pulse:CitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationCountDate"}
+    ),
     "pulse:Contribution": frozenset(
         {
             "pulse:contributionTo",
@@ -580,7 +643,9 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "schema:publisher",
         }
     ),
-    "org:Membership": frozenset({"org:organization", "org:role", "time:hasEnd"}),
+    "org:Membership": frozenset(
+        {"org:organization", "org:role", "time:hasBeginning", "time:hasEnd"}
+    ),
     "pulse:OrganizationProfile": frozenset(
         {
             "pulse:organizationHandle",
@@ -613,5 +678,8 @@ SINGLE_VALUED_BY_TARGET_CLASS: dict[str, frozenset[str]] = {
             "pulse:repositoryHandle",
             "pulse:repositoryStars",
         }
+    ),
+    "pulse:YearlyCitationCount": frozenset(
+        {"pulse:citationCount", "pulse:citationYear"}
     ),
 }

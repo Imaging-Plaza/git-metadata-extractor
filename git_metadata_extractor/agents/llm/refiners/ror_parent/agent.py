@@ -19,7 +19,6 @@ candidate ids verbatim (or null) — it never invents a ROR id.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from typing import Any
@@ -27,8 +26,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
-from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
-from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
+from git_metadata_extractor.agents.llm.refiners.call import run_refiner_call
+from git_metadata_extractor.agents.llm.runtime import V2LLMRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -151,24 +150,15 @@ class RorParentSelectorAgent:
             len(candidate_ids),
             len(tools or []),
         )
-        try:
-            llm_result = await asyncio.wait_for(
-                run_refiner_prompt(
-                    self._llm_runtime,
-                    system_prompt=_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    output_type=RorParentSelectorPatch,
-                    tools=tools or [],
-                ),
-                timeout=self._llm_call_timeout_seconds,
-            )
-        except TimeoutError as exc:
-            message = (
-                f"{identifier} — ror_parent selector LLM call timed out after "
-                f"{self._llm_call_timeout_seconds:.1f}s"
-            )
-            logger.exception(message)
-            raise LLMRuntimeError(message) from exc
+        llm_result = await run_refiner_call(
+            self._llm_runtime,
+            timeout=self._llm_call_timeout_seconds,
+            what=f"{identifier} — ror_parent selector LLM call",
+            system_prompt=_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            output_type=RorParentSelectorPatch,
+            tools=tools or [],
+        )
 
         if isinstance(llm_result.payload, RorParentSelectorPatch):
             patch = llm_result.payload

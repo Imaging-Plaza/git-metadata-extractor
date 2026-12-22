@@ -6,6 +6,120 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.4.0] — 2026-12-07
+
+The raw layer now records how each source answered and when, and the
+store-side unifier acts on it: a value that a newer, answered harvest of the
+same source stops asserting leaves `graph:canonical` with a tombstone in
+`graph:prov`, and stars, forks, name, licence and description take the
+latest observed value. Each GME version is now its own `prov:SoftwareAgent`
+(`urn:pulse:agent:git-metadata-extractor:<version>`): queries that matched
+the old fixed IRI need the new pattern. Snapshot file metadata leaves the
+graph and stays in the run report. The ontology is pinned to the
+open-pulse-ontology `v3.0.0` release, which now contains what patches 10 and
+11 added. Cached extractions are recomputed once, because the mapping
+policy versions changed. A slow provider no longer stalls the server, and
+the GIMIE sidecar retries dropped GitHub connections; rebuild its image.
+
+### Added
+
+- **Each raw-layer output says how its source answered.** A
+  `pulse:ExtractionOutput` now carries `pulse:retrievalStatus`: answered,
+  partially answered, refused or skipped (ontology patch 11). Every source the
+  run asked, and GitHub, ORCID, ROR and Infoscience always, gets an output
+  even when it found nothing. Before, a source that refused every call and a
+  source that answered it held no record both left no trace. A "not found"
+  answer counts as an answer; a rate limit, a permission error or a WAF
+  challenge counts as a refusal.
+- **The store-side unifier withdraws what a source stops asserting.** When a
+  newer run over the same seed gets an *answered* output from a source that
+  still describes the entity, values only the older records asserted leave
+  `graph:canonical`. Each gets a tombstone in `graph:prov`
+  (`prov:invalidatedAtTime`, `prov:wasInvalidatedBy`, and the last output that
+  asserted it). Refused, partial and skipped outputs withdraw nothing, nor do
+  outputs stored before this release. Running totals and extremes
+  (`pulse:contributionCount`, contribution dates) are never withdrawn. An
+  entity a source stops describing altogether is not withdrawn yet.
+- **The latest harvest wins for values that drift.** Stars, forks, name,
+  licence and description now take the most recently observed value (rule
+  `latest-observation`) instead of the one from the most complete record.
+  The time is the snapshot's when the output used one, else the output's, else
+  the run start.
+- **The provider cache remembers when it fetched each entry.** A cache hit
+  reports that time to the evidence trace as `gme:fetchedAt`, so a run can say
+  how old the data it served was. Entries cached before this release have no
+  fetch time and stay unknown rather than estimated.
+
+### Changed
+
+- **Each version of GME is its own software agent.** The run description's
+  `prov:SoftwareAgent` was always `urn:pulse:agent:git-metadata-extractor`,
+  so a store holding runs from 3.0.0 and 4.3.0 had one agent with two
+  versions, against the shape's one-version limit, and could not say which
+  version made which run. The IRI now names the version
+  (`urn:pulse:agent:git-metadata-extractor:4.4.0`), as the ontology's own
+  example does. Queries that matched the old IRI need the new pattern; runs
+  already stored keep the old one.
+- **A tie is recorded as a tie.** When equally complete records, or records
+  harvested at the same moment, disagree on a value, the unifier still picks
+  one by a stable order but records the choice with rule `tie` instead of
+  `most-complete-source`.
+- **The ontology is pinned to its v3.0.0 release.** The submodule moved from
+  `83074e9` on `develop` plus local patches 10 and 11 to the `v3.0.0` tag
+  (`881dfea`), which contains both (sdsc-ordes/open-pulse-ontology#28). The
+  patch files are deleted. The only content difference is `owl:versionInfo`, so
+  the generated context's `context_version` and `ontology_version` now say
+  `v3.0.0` instead of `v3.0.0-develop`, and the models are otherwise unchanged.
+- **Mapping policy versions:** `policies/ontology.yaml` 3 and
+  `policies/merge.yaml` 2. The mapping fingerprint is part of the pipeline and
+  verdict cache keys, so cached extractions are recomputed once.
+
+### Removed
+
+- **Snapshot file metadata leaves the graph.** Since 4.3.0 a
+  `pulse:SourceSnapshot` and its original export carried
+  `schema:additionalProperty` → `schema:PropertyValue` name/value nodes for the
+  Rete file's format, engine and HTTP validators (ETag, Last-Modified) and for
+  the evidence behind an export's version and date. The ontology names none of
+  these, so they leave `extraction_run` and the substrate's meta graph. The run
+  report's `source_snapshots` still carries all of them. The ontology's
+  `v3.0.0` release no longer declares the property either.
+
+### Fixed
+
+- **Raw-layer outputs say when they were made.** Each
+  `pulse:ExtractionOutput` in the substrate now carries
+  `prov:generatedAtTime`, the moment its slice was projected. It is not the
+  time the source was read: a provider-cache hit can supply data fetched up to
+  30 days earlier. The fetch time is now in the evidence trace (see Added).
+- **The store's canonical graph keeps a person's profile URL.** `/v2/extract`
+  puts a person's URL on the matching platform profile (for example
+  `https://github.com/<login>` on the GitHub profile), but the raw layer filled
+  the profile's URL only from the account's homepage. The canonical graph the
+  unifier builds from the raw layer therefore lost it. Both projections now use
+  the same rule.
+- **A slow provider no longer freezes the whole server.** The rule-based
+  organization agent called GitHub and ROR directly on the event loop, so one
+  slow request stalled every concurrent extraction and every `/v2/jobs` poll
+  until it returned. On a network that drops connections that was long enough
+  for polling clients to time out. Those calls, and the same mistake in the
+  LLM person agent, the LLM `query_orcid` tool and the repository agent's
+  fallback path, now run in a worker thread. So do three post-agent stages'
+  lookups: the GitHub check of `@handle` organization names
+  (`validate_org_github_handles`, which held the server for 136 s on one
+  dropped connect), the GitHub organization check in `resolve_company_to_ror`
+  and the ROR parent search in `github_handle_parents`. A test now fails when
+  an agent or a stage calls a provider on the event loop.
+- **The GIMIE sidecar survives dropped connections.** gimie sends its GitHub
+  requests with no timeout and no retry, so each dropped connect blocked for
+  about two minutes and then failed the whole extraction. The sidecar now
+  gives them a 5 s connect timeout, 4 connect retries and a 60 s read timeout,
+  adjustable with `GIMIE_HTTP_CONNECT_TIMEOUT_SECONDS`,
+  `GIMIE_HTTP_CONNECT_RETRIES` and `GIMIE_HTTP_READ_TIMEOUT_SECONDS`. Only
+  connects are retried, so a request is never sent twice. The image tag is now
+  `gme-gimie-api:0.7.2-gme.1`, so existing `0.7.2` images are rebuilt instead
+  of reused.
+
 ## [4.3.0] — 2026-12-04
 
 Infoscience can now be read from its snapshot while GitHub, ROR and ORCID

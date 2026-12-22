@@ -1,0 +1,323 @@
+{
+  "id": "https://openalex.org/W4389520385",
+  "doi": "https://doi.org/10.18653/v1/2023.emnlp-main.674",
+  "publication_date": "2023-01-01",
+  "authorships": [
+    {
+      "author": {
+        "id": "https://openalex.org/A5081763612",
+        "display_name": "Saibo Geng",
+        "orcid": null
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I106785703",
+          "display_name": "Institut polytechnique de Grenoble",
+          "ror": "https://ror.org/05sbt2524",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I1294671590",
+          "display_name": "Centre National de la Recherche Scientifique",
+          "ror": "https://ror.org/02feahw73",
+          "type": "government",
+          "lineage": [
+            "https://openalex.org/I1294671590"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I4210104430",
+          "display_name": "Laboratoire d'Informatique de Grenoble",
+          "ror": "https://ror.org/01c8rcg82",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I1326498283",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I4210159245",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I5124864",
+          "display_name": "École Polytechnique Fédérale de Lausanne",
+          "ror": "https://ror.org/02s376052",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I2799323385",
+            "https://openalex.org/I5124864"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I899635006",
+          "display_name": "Université Grenoble Alpes",
+          "ror": "https://ror.org/02rx3b187",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I899635006"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "EPFL ♣ Université Grenoble Alpes , CNRS , Grenoble INP , LIG",
+          "institution_ids": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I5124864",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "raw_affiliation_string": "CMCS-EPFL - CMCS-EPFL (Switzerland)",
+          "institution_ids": [
+            "https://openalex.org/I5124864"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": "https://openalex.org/A5057031908",
+        "display_name": "Martin Josifoski",
+        "orcid": null
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I106785703",
+          "display_name": "Institut polytechnique de Grenoble",
+          "ror": "https://ror.org/05sbt2524",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I1294671590",
+          "display_name": "Centre National de la Recherche Scientifique",
+          "ror": "https://ror.org/02feahw73",
+          "type": "government",
+          "lineage": [
+            "https://openalex.org/I1294671590"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I4210104430",
+          "display_name": "Laboratoire d'Informatique de Grenoble",
+          "ror": "https://ror.org/01c8rcg82",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I1326498283",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I4210159245",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I5124864",
+          "display_name": "École Polytechnique Fédérale de Lausanne",
+          "ror": "https://ror.org/02s376052",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I2799323385",
+            "https://openalex.org/I5124864"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I899635006",
+          "display_name": "Université Grenoble Alpes",
+          "ror": "https://ror.org/02rx3b187",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I899635006"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "EPFL ♣ Université Grenoble Alpes , CNRS , Grenoble INP , LIG",
+          "institution_ids": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I5124864",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "raw_affiliation_string": "CMCS-EPFL - CMCS-EPFL (Switzerland)",
+          "institution_ids": [
+            "https://openalex.org/I5124864"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": "https://openalex.org/A5078829915",
+        "display_name": "Maxime Peyrard",
+        "orcid": "https://orcid.org/0000-0003-4782-6603"
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I106785703",
+          "display_name": "Institut polytechnique de Grenoble",
+          "ror": "https://ror.org/05sbt2524",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I1294671590",
+          "display_name": "Centre National de la Recherche Scientifique",
+          "ror": "https://ror.org/02feahw73",
+          "type": "government",
+          "lineage": [
+            "https://openalex.org/I1294671590"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I4210104430",
+          "display_name": "Laboratoire d'Informatique de Grenoble",
+          "ror": "https://ror.org/01c8rcg82",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I1326498283",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I4210159245",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I5124864",
+          "display_name": "École Polytechnique Fédérale de Lausanne",
+          "ror": "https://ror.org/02s376052",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I2799323385",
+            "https://openalex.org/I5124864"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I899635006",
+          "display_name": "Université Grenoble Alpes",
+          "ror": "https://ror.org/02rx3b187",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I899635006"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "EPFL ♣ Université Grenoble Alpes , CNRS , Grenoble INP , LIG",
+          "institution_ids": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I5124864",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "raw_affiliation_string": "GETALP - Groupe d’Étude en Traduction Automatique/Traitement Automatisé des Langues et de la Parole (Laboratoire LIG - Bâtiment IMAG - 700 avenue Centrale, CS 40700 - 38058 Grenoble cedex 9 - France)",
+          "institution_ids": [
+            "https://openalex.org/I4210104430"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": "https://openalex.org/A5101446790",
+        "display_name": "Robert West",
+        "orcid": "https://orcid.org/0000-0002-3984-1232"
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I106785703",
+          "display_name": "Institut polytechnique de Grenoble",
+          "ror": "https://ror.org/05sbt2524",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I1294671590",
+          "display_name": "Centre National de la Recherche Scientifique",
+          "ror": "https://ror.org/02feahw73",
+          "type": "government",
+          "lineage": [
+            "https://openalex.org/I1294671590"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I4210104430",
+          "display_name": "Laboratoire d'Informatique de Grenoble",
+          "ror": "https://ror.org/01c8rcg82",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I1326498283",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I4210159245",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I5124864",
+          "display_name": "École Polytechnique Fédérale de Lausanne",
+          "ror": "https://ror.org/02s376052",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I2799323385",
+            "https://openalex.org/I5124864"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I899635006",
+          "display_name": "Université Grenoble Alpes",
+          "ror": "https://ror.org/02rx3b187",
+          "type": "education",
+          "lineage": [
+            "https://openalex.org/I899635006"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "EPFL ♣ Université Grenoble Alpes , CNRS , Grenoble INP , LIG",
+          "institution_ids": [
+            "https://openalex.org/I106785703",
+            "https://openalex.org/I1294671590",
+            "https://openalex.org/I4210104430",
+            "https://openalex.org/I5124864",
+            "https://openalex.org/I899635006"
+          ]
+        },
+        {
+          "raw_affiliation_string": "CMCS-EPFL - CMCS-EPFL (Switzerland)",
+          "institution_ids": [
+            "https://openalex.org/I5124864"
+          ]
+        }
+      ]
+    }
+  ]
+}

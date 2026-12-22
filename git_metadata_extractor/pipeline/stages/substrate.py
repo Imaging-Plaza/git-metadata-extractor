@@ -83,7 +83,17 @@ _NAMES_SUBJECT: tuple[str, ...] = (
     "pulse:contributionTo",
     "schema:author",
 )
-_NAMED_BY_SUBJECT: tuple[str, ...] = ("org:hasMembership", "pulse:hasContribution")
+#: The reverse direction routes by the *copy* that names the dependent: an
+#: article's OpenAlex deposit and citation count are named by its OpenAlex
+#: slice, its Infoscience deposit by its Infoscience slice. A dependent's own
+#: dependents (the count's yearly parts) follow it.
+_NAMED_BY_SUBJECT: tuple[str, ...] = (
+    "org:hasMembership",
+    "pulse:hasContribution",
+    "pulse:hasDeposit",
+    "pulse:hasCitationCount",
+    "pulse:hasYearlyCitationCount",
+)
 
 #: Types that describe the *extraction* and therefore always belong in the meta
 #: graph, whatever else they carry.
@@ -100,7 +110,6 @@ _META_GRAPH_TYPES: frozenset[str] = frozenset(
         "pulse:SourceSnapshot",
         "prov:SoftwareAgent",
         "prov:Entity",
-        "schema:PropertyValue",
     },
 )
 
@@ -159,9 +168,9 @@ def group_by_output(
         # graphs, and only the copy's own anchor distinguishes them.
         own = node.get("pulse:partOfRun")
         # A citation document can describe a scholarly deposit without reading
-        # that platform. Its assertion belongs with the article's source slice.
+        # that platform. Its assertion belongs with the article slice naming it.
         deposit_source = (
-            _named_subject_graph(node, anchored)
+            claimed.get(node_id) or _named_subject_graph(node, anchored)
             if node.get("@type") == "pulse:Deposit" else None
         )
         target = (
@@ -220,28 +229,49 @@ def _claimed_dependents(
     nodes: Iterable[Mapping[str, Any]],
     anchored: Mapping[str, list[str]],
 ) -> dict[str, str]:
-    """Reverse index: dependent id -> the graph of the entity that claims it."""
+    """Reverse index: dependent id -> the graph of the entity that claims it.
+
+    Transitive: a dependent that names dependents of its own (an article's
+    citation count names its yearly parts) passes its graph on to them.
+    """
+    nodes = list(nodes)
     claimed: dict[str, str] = {}
     for node in nodes:
         graphs = anchored.get(str(node.get("@id")))
         if not graphs:
             continue
-        graph = graphs[0]
-        for key in _NAMED_BY_SUBJECT:
-            value = node.get(key)
-            for ref in value if isinstance(value, list) else [value]:
-                if isinstance(ref, dict) and ref.get("@id"):
-                    claimed.setdefault(str(ref["@id"]), graph)
+        # This copy's own graph: the slice that holds the reference.
+        part_of = node.get("pulse:partOfRun")
+        own = str(part_of.get("@id")) if isinstance(part_of, dict) else None
+        graph = own if own in graphs else graphs[0]
+        _claim(node, graph, claimed)
+    grew = True
+    while grew:
+        before = len(claimed)
+        for node in nodes:
+            node_id = str(node.get("@id"))
+            if node_id in claimed and not anchored.get(node_id):
+                _claim(node, claimed[node_id], claimed)
+        grew = len(claimed) > before
     return claimed
 
 
-def build_substrate(
+def _claim(node: Mapping[str, Any], graph: str, claimed: dict[str, str]) -> None:
+    for key in _NAMED_BY_SUBJECT:
+        value = node.get(key)
+        for ref in value if isinstance(value, list) else [value]:
+            if isinstance(ref, dict) and ref.get("@id"):
+                claimed.setdefault(str(ref["@id"]), graph)
+
+
+def build_substrate(  # noqa: PLR0913 — one keyword per piece of run context
     nodes: Iterable[Mapping[str, Any]],
     *,
     run_id: str,
     context: Mapping[str, Any],
     run_nodes: Iterable[Mapping[str, Any]] = (),
     generated_at: str | None = None,
+    retrieval: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Project `nodes` into the raw shapes and group them into named graphs.
 
@@ -253,13 +283,16 @@ def build_substrate(
     Returns a JSON-LD document whose top-level `@graph` holds one named-graph
     entry per `pulse:ExtractionOutput`, plus the meta graph. Empty graphs are
     dropped: a run that found nothing on a platform should not assert that it
-    has an empty slice there.
+    has an empty slice there. The output node itself stays in the meta graph
+    with its `pulse:retrievalStatus`, which says whether that nothing was an
+    answer.
     """
     raw = project_raw(
         nodes,
         run_id=run_id,
         run_nodes=run_nodes,
         generated_at=generated_at,
+        retrieval=retrieval,
     )
     by_graph = group_by_output(raw["@graph"], meta_graph=meta_graph_iri(run_id))
     return {

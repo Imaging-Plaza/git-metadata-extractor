@@ -1,6 +1,6 @@
 {
-  "context_version": "v3.0.0-develop",
-  "ontology_version": "open-pulse-ontology-v3.0.0-develop",
+  "context_version": "v3.1.0-develop",
+  "ontology_version": "open-pulse-ontology-v3.1.0-develop",
   "_generated": "Generated from the Open Pulse SHACL shapes by scripts/v2/generate_from_ontology.py. Do not edit by hand; run just ontology-models-generate.",
   "@context": {
     "pulse": "https://open-pulse.epfl.ch/ontology#",
@@ -63,6 +63,15 @@
     "pulse:branchCount": {
       "@type": "xsd:integer"
     },
+    "pulse:citationCount": {
+      "@type": "xsd:integer"
+    },
+    "pulse:citationCountDate": {
+      "@type": "xsd:date"
+    },
+    "pulse:citationYear": {
+      "@type": "xsd:integer"
+    },
     "pulse:codeOfConduct": {
       "@type": "@id"
     },
@@ -111,6 +120,10 @@
     "pulse:depositOf": {
       "@type": "@id"
     },
+    "pulse:describedBy": {
+      "@type": "@id",
+      "@container": "@set"
+    },
     "pulse:discipline": {
       "@type": "@id",
       "@container": "@set"
@@ -157,6 +170,9 @@
       "@type": "@id",
       "@container": "@set"
     },
+    "pulse:hasCitationCount": {
+      "@type": "@id"
+    },
     "pulse:hasContribution": {
       "@type": "@id",
       "@container": "@set"
@@ -189,6 +205,10 @@
     },
     "pulse:hasWiki": {
       "@type": "xsd:boolean"
+    },
+    "pulse:hasYearlyCitationCount": {
+      "@type": "@id",
+      "@container": "@set"
     },
     "pulse:identifierScheme": {
       "@type": "@id"
@@ -309,6 +329,9 @@
       "@type": "@id",
       "@container": "@set"
     },
+    "pulse:retrievalStatus": {
+      "@type": "@id"
+    },
     "pulse:ror": {
       "@container": "@set"
     },
@@ -339,10 +362,6 @@
     },
     "pulse:xetObjectCount": {
       "@type": "xsd:integer"
-    },
-    "schema:additionalProperty": {
-      "@type": "@id",
-      "@container": "@set"
     },
     "schema:author": {
       "@type": "@id",

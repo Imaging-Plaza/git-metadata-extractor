@@ -23,6 +23,8 @@ from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Tool
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ToolReturnPart
 
+from git_metadata_extractor.observation.evidence import model_inputs
+
 logger = logging.getLogger(__name__)
 _MIN_TEXT_BYTES = 128
 _MIN_PAYLOAD_BYTES = 512
@@ -198,16 +200,22 @@ def prepare_prompt(*, system_prompt, user_prompt, output_type, tools, budget):
 
 
 async def run_refiner_prompt(runtime, **kwargs):
-    """Keep test/runtime injection unchanged while scoping production safeguards."""
+    """Keep test/runtime injection unchanged while scoping production safeguards.
+
+    The evidence payload the model is shown becomes the call's recorded input:
+    the retrievals it was built from are what the decision rests on.
+    """
     try:
         budget = RefinerInputBudget.from_env()
     except ValueError as exc:
         message = f"Invalid refiner input budget: {exc}"
         raise _error(message) from exc
     kwargs["user_prompt"] = prepare_prompt(**kwargs, budget=budget)
+    payload = json.loads(kwargs["user_prompt"].partition("```json\n")[2].rsplit("\n```", 1)[0])
     token = active_budget.set(budget)
     try:
-        return await runtime.run_json_prompt(**kwargs)
+        with model_inputs(payload):
+            return await runtime.run_json_prompt(**kwargs)
     finally:
         active_budget.reset(token)
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
     observed_snapshot_lineage,
@@ -37,9 +38,25 @@ from git_metadata_extractor.schema.generated.provenance import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-#: The tool itself, as a `prov:SoftwareAgent`. Stable across runs, so it is an
-#: identity rather than a per-run node.
-SOFTWARE_AGENT_IRI = "urn:pulse:agent:git-metadata-extractor"
+#: Characters kept verbatim in an agent IRI segment. PEP 440 versions use only
+#: these, so a released version reads as itself; anything else is escaped.
+_IRI_SEGMENT_SAFE = ".-_~+!"
+
+
+def software_agent_iri(name: str, version: str) -> str:
+    """The `prov:SoftwareAgent` IRI for one version of the tool.
+
+    One IRI per version, as the ontology's own example does
+    (`pulse:GitMetadataExtractor2_3_1`): every run made by a version shares the
+    node, and two versions never do. A single version-less IRI gave the node
+    one `schema:softwareVersion` per version in any store holding runs from
+    both, which breaks the shape's `sh:maxCount 1` and leaves "which version
+    made this run?" answerable only inside that run's own meta graph.
+    """
+    return (
+        f"urn:pulse:agent:{quote(name, safe=_IRI_SEGMENT_SAFE)}"
+        f":{quote(version, safe=_IRI_SEGMENT_SAFE)}"
+    )
 
 
 def run_iri(run_id: str) -> str:
@@ -53,7 +70,7 @@ def software_agent(*, name: str, version: str) -> dict[str, Any]:
         **{"schema:name": name, "schema:softwareVersion": version},
     )
     return {
-        "@id": SOFTWARE_AGENT_IRI,
+        "@id": software_agent_iri(name, version),
         "@type": "prov:SoftwareAgent",
         **model.model_dump(by_alias=True, exclude_none=True),
     }
@@ -80,7 +97,7 @@ def build_extraction_run(  # noqa: PLR0913 — one keyword per recorded fact
         **{
             "prov:startedAtTime": started_at,
             "prov:endedAtTime": finished,
-            "pulse:extractedBy": SOFTWARE_AGENT_IRI,
+            "pulse:extractedBy": software_agent_iri(package_name, package_version),
             "pulse:extractionSeed": [seed for seed in seeds if seed],
             **({"prov:used": used} if used else {}),
         },
@@ -95,7 +112,7 @@ def build_extraction_run(  # noqa: PLR0913 — one keyword per recorded fact
     }
     # Two nodes, not one nested inside the other. `pulse:extractedBy` is
     # declared as a link, so the run carries the agent's IRI and the agent is a
-    # sibling node — the agent is shared across every run, and nesting it would
+    # sibling node — the agent is shared by every run of its version, and nesting it would
     # both duplicate it and require a class IRI (`prov:SoftwareAgent`) to be
     # used as a property name, which means nothing in RDF.
     return {
@@ -108,8 +125,8 @@ def build_extraction_run(  # noqa: PLR0913 — one keyword per recorded fact
 
 
 __all__ = [
-    "SOFTWARE_AGENT_IRI",
     "build_extraction_run",
     "run_iri",
     "software_agent",
+    "software_agent_iri",
 ]

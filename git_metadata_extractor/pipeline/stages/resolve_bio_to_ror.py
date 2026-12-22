@@ -57,12 +57,15 @@ import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
+from git_metadata_extractor.canonicalization.github import AT_HANDLE_MENTION_RE
 from git_metadata_extractor.models import InternalModel
 from git_metadata_extractor.pipeline.stages.resolve_company_to_ror import (
+    RorSearchCache,
     _existing_membership_keys,
     _existing_org_ids,
     _materialise,
     _person_canonical_id,
+    _read_location,
     _resolve_one,
 )
 from git_metadata_extractor.providers.ror_rag import (
@@ -160,6 +163,18 @@ DOMAIN_HINTS: dict[str, str] = {
     "ibm.com": "IBM Research",
 }
 
+# Anyone can have a page on these hosts, so they say nothing about the employer
+# even though their parent domain is in DOMAIN_HINTS.
+PUBLIC_SERVICE_HOSTS: frozenset[str] = frozenset({
+    "scholar.google.com",
+    "sites.google.com",
+    "docs.google.com",
+    "drive.google.com",
+    "groups.google.com",
+    "profiles.google.com",
+    "plus.google.com",
+})
+
 
 # Patterns that pull candidate org strings out of free-text bios.
 # Each captures a single group containing the candidate phrase.
@@ -169,8 +184,9 @@ _BIO_CANDIDATE_RES: tuple[re.Pattern[str], ...] = (
         r"\bat\s+(@?[A-Z][\w&\-]*(?:\s+[A-Z][\w&\-]*){0,4})",
         re.UNICODE,
     ),
-    # "@<handle>" — GitHub org / Twitter style references
-    re.compile(r"(?<!\w)@([A-Za-z][\w\-]+)", re.UNICODE),
+    # "@<handle>" — GitHub org / Twitter style references; standalone only
+    # (not an e-mail address, not `pkg@1.2.3` in a URL)
+    AT_HANDLE_MENTION_RE,
     # "<comma> <Cap phrase>" after a role
     re.compile(
         r",\s+(@?[A-Z][\w&\-]*(?:\s+[A-Z][\w&\-]*){0,4})\s*(?:[.,;]|$)",
@@ -304,7 +320,7 @@ def _blog_to_query(blog_url: str | None) -> str | None:
         host = (urlparse(s).hostname or "").lower()
     except Exception:  # noqa: BLE001 — best-effort parse
         return None
-    if not host:
+    if not host or host in PUBLIC_SERVICE_HOSTS:
         return None
     parts = host.split(".")
     # Walk left → right: `lab.compbio.epfl.ch` tries `lab.compbio.epfl.ch`,
@@ -341,7 +357,7 @@ async def run_resolve_bio_to_ror_stage(
         return BioAffiliationResult(persons_examined=0, persons_resolved=0, memberships_created=0, organizations_created=0, candidates_extracted=0, queries_attempted=0, queries_accepted=0, rejection_reasons={"provider_unavailable": 1})
 
     persons = reconciled.entities.get("persons") or []
-    cache: dict[str, Any] = {}
+    cache = RorSearchCache()
     reasons: dict[str, int] = {}
     candidates_extracted = 0
     resolved = 0
@@ -387,7 +403,9 @@ async def run_resolve_bio_to_ror_stage(
 
         candidate_hits: list[dict[str, Any]] = []
         for candidate in candidates:
-            hit, reason = await _resolve_one(provider, cache, candidate)
+            hit, reason = await _resolve_one(
+                provider, cache, candidate, location=_read_location(person),
+            )
             if hit is not None:
                 ror_id = hit.get("ror_id")
                 if isinstance(ror_id, str) and ror_id and not any(
@@ -420,8 +438,8 @@ async def run_resolve_bio_to_ror_stage(
         memberships_created=memberships_added,
         organizations_created=organizations_added,
         candidates_extracted=candidates_extracted,
-        queries_attempted=len(cache),
-        queries_accepted=sum(1 for v in cache.values() if v is not None),
+        queries_attempted=len(cache.hits),
+        queries_accepted=len(cache.accepted),
         rejection_reasons=reasons,
     )
     logger.info(

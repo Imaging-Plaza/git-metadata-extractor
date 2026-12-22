@@ -1,0 +1,162 @@
+{
+  "id": "https://openalex.org/W3111521801",
+  "doi": "https://doi.org/10.1038/s41592-020-01018-x",
+  "publication_date": "2020-12-14",
+  "authorships": [
+    {
+      "author": {
+        "id": "https://openalex.org/A5044561730",
+        "display_name": "Carsen Stringer",
+        "orcid": "https://orcid.org/0000-0002-9229-4100"
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I1344073410",
+          "display_name": "Howard Hughes Medical Institute",
+          "ror": "https://ror.org/006w34k90",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I195573530",
+          "display_name": "Janelia Research Campus",
+          "ror": "https://ror.org/013sk6x84",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "HHMI Janelia Research Campus, Ashburn, VA, USA",
+          "institution_ids": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": null,
+        "display_name": "Tim Wang",
+        "orcid": null
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I1344073410",
+          "display_name": "Howard Hughes Medical Institute",
+          "ror": "https://ror.org/006w34k90",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I195573530",
+          "display_name": "Janelia Research Campus",
+          "ror": "https://ror.org/013sk6x84",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "HHMI Janelia Research Campus, Ashburn, VA, USA",
+          "institution_ids": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": "https://openalex.org/A5081076635",
+        "display_name": "Michalis Michaelos",
+        "orcid": "https://orcid.org/0000-0002-3050-8388"
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I1344073410",
+          "display_name": "Howard Hughes Medical Institute",
+          "ror": "https://ror.org/006w34k90",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I195573530",
+          "display_name": "Janelia Research Campus",
+          "ror": "https://ror.org/013sk6x84",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "HHMI Janelia Research Campus, Ashburn, VA, USA",
+          "institution_ids": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ]
+    },
+    {
+      "author": {
+        "id": "https://openalex.org/A5084844011",
+        "display_name": "Marius Pachitariu",
+        "orcid": "https://orcid.org/0000-0001-7106-814X"
+      },
+      "institutions": [
+        {
+          "id": "https://openalex.org/I1344073410",
+          "display_name": "Howard Hughes Medical Institute",
+          "ror": "https://ror.org/006w34k90",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410"
+          ]
+        },
+        {
+          "id": "https://openalex.org/I195573530",
+          "display_name": "Janelia Research Campus",
+          "ror": "https://ror.org/013sk6x84",
+          "type": "facility",
+          "lineage": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ],
+      "affiliations": [
+        {
+          "raw_affiliation_string": "HHMI Janelia Research Campus, Ashburn, VA, USA. pachitarium@janelia.hhmi.org",
+          "institution_ids": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        },
+        {
+          "raw_affiliation_string": "HHMI Janelia Research Campus, Ashburn, VA, USA",
+          "institution_ids": [
+            "https://openalex.org/I1344073410",
+            "https://openalex.org/I195573530"
+          ]
+        }
+      ]
+    }
+  ]
+}

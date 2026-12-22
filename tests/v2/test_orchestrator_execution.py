@@ -2210,3 +2210,23 @@ def test_execute_hard_fails_when_llm_organization_root_runner_errors() -> None:
         )
 
     assert rule_org_calls == 0
+
+
+def test_an_infoscience_affiliation_is_marked_as_an_epfl_unit() -> None:
+    orchestrator = PipelineOrchestrator(retry_backoff_base=0)
+    person = AgentResult(
+        data={"org:hasMembership": ["https://orcid.org/0009-0006-5877-3518_NLP", "https://orcid.org/0009-0006-5877-3518_EPFL"]},
+        stats={"derivation": {"infoscience_affiliations": ["NLP"]}},
+    )
+    runtime_context = {
+        "context_bundle": ContextBundle(detected_type="repository"),
+        "url_info": _classification(),
+        "pipeline_outputs": {"person_agent:mismayil": person.data},
+        "pipeline_agent_results": {"person_agent:mismayil": person},
+    }
+    contexts = {
+        context["org_name"]: context
+        for context in orchestrator._organization_fanout_contexts(runtime_context, "repository")  # noqa: SLF001
+    }
+    assert contexts["NLP"].get("epfl_unit") is True
+    assert "epfl_unit" not in contexts["EPFL"]

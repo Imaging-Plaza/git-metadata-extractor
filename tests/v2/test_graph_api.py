@@ -432,6 +432,35 @@ def test_provenance_resolves_the_run_not_just_the_output(
     assert body["same_as"] == ["https://github.com/jane"]
 
 
+def test_a_withdrawn_value_says_when_and_by_which_run(
+    app: FastAPI,
+    store: Any,
+) -> None:
+    """A tombstone is not a chosen value: it has no rule, and it says so."""
+    store(
+        {
+            "wasDerivedFrom": [
+                {
+                    "p": _uri("http://schema.org/programmingLanguage"),
+                    "o": _lit("Shell"),
+                    "output": _uri("urn:pulse:output:run-a:github"),
+                    "run": _uri("urn:pulse:run:run-a"),
+                    "withdrawn": _lit("2026-12-07T09:00:00+00:00"),
+                    "withdrawnBy": _uri("urn:pulse:run:run-b"),
+                },
+            ],
+        },
+    )
+
+    _status, body = _get(app, "/v2/graph/provenance", subject=ORCID_IRI)
+
+    [record] = body["records"]
+    assert record["observation_kind"] is None
+    assert record["run"] == "urn:pulse:run:run-a"
+    assert record["withdrawn_at"] == "2026-12-07T09:00:00+00:00"
+    assert record["withdrawn_by"] == "urn:pulse:run:run-b"
+
+
 def test_no_records_means_nothing_was_contested(app: FastAPI, store: Any) -> None:
     """Not "no provenance" — the distinction matters and is easy to misread.
 

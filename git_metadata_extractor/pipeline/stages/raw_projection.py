@@ -33,21 +33,27 @@ checks that against the real TTL rather than trusting this docstring.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
 from git_metadata_extractor.mapping import load_policy, map_fields
 from git_metadata_extractor.pipeline.stages.canonical_projection import (
+    PERSON_PROFILE_KEYS,
+    _as_list,
     _host_and_path,
     _is_empty,
     _platform_for,
+    article_companions,
     bare_doi,
     bare_handle,
     bare_orcid,
     deposit_iri,
     organization_ror,
     profile_iri,
+    profile_urls,
 )
+from git_metadata_extractor.pipeline.stages.retrieval_status import SKIPPED
 from git_metadata_extractor.pipeline.stages.snapshot_lineage import (
     observed_snapshot_lineage,
     snapshot_lineage,
@@ -63,7 +69,7 @@ from git_metadata_extractor.validation.metadata import strip_internal_metadata
 _ONTOLOGY_POLICY = load_policy("policies.ontology")
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -195,7 +201,13 @@ def _raw_profile(
     node: Mapping[str, Any],
     organization: bool,
 ) -> dict[str, Any] | None:
-    """A `Raw*ProfileShape` node carrying everything the platform told us."""
+    """A `Raw*ProfileShape` node carrying everything the platform told us.
+
+    A person's profile also takes the person's `schema:url` values on its own
+    host, through the same rule the canonical projection applies
+    (`profile_urls`). Without it the store-side canonical graph, which is built
+    from this layer, could not reproduce the profile URL `/v2/extract` returns.
+    """
     platform, instance, handle = _platform_for(handle_value)
     if platform is None or not handle:
         return None
@@ -224,6 +236,16 @@ def _raw_profile(
         email = node.get("schema:email")
         if not _is_empty(email):
             profile["schema:email"] = email if isinstance(email, list) else [email]
+        own_host = profile_urls(_as_list(node.get("schema:url")), handle_value)
+        if own_host:
+            # Beside, not instead of, the account's own homepage (`_blog`).
+            merged: dict[str, Any] = {}
+            for ref in [*_as_list(profile.get("schema:url")), *own_host]:
+                merged.setdefault(
+                    str(ref.get("@id") if isinstance(ref, dict) else ref),
+                    ref,
+                )
+            profile["schema:url"] = list(merged.values())
 
     if instance:
         profile["pulse:platformInstance"] = {"@id": instance}
@@ -263,7 +285,7 @@ def _deposit(node: Mapping[str, Any], article_iri: str) -> dict[str, Any] | None
 def _project_person(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     out = _base(node, "schema:Person")
     profiles: list[dict[str, Any]] = []
-    for key in ("pulse:githubUsername", "pulse:infosciencePersonIdentifier"):
+    for key in PERSON_PROFILE_KEYS:
         profile = _raw_profile(
             handle_value=node.get(key),
             subject_iri=out["@id"],
@@ -355,6 +377,20 @@ def _project_contribution(node: Mapping[str, Any]) -> dict[str, Any]:
     return _base(node, "pulse:Contribution")
 
 
+#: Marks a deposit a citation document described (`_project_article`). Internal,
+#: so the raw graph never carries it.
+_DESCRIBED_BY_DOCUMENT = "_described_by_document"
+
+
+def _cited_by_document(source: Mapping[str, Any]) -> bool:
+    """Whether a GitHub repository's citation document is what described this article."""
+    citation_source = source.get("_citation_source")
+    if not isinstance(citation_source, dict) or not citation_source.get("document"):
+        return False
+    platform, _instance, _first = _platform_for(citation_source.get("repository"))
+    return platform == "pulse:GitHub"
+
+
 def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict]]:
     """An article plus the platform record it was found in.
 
@@ -379,11 +415,24 @@ def _project_article(node: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict
     if not _is_empty(keywords):
         out["pulse:keyword"] = keywords
 
-    deposit = _deposit(node, out["@id"])
-    if deposit is not None:
-        out["pulse:hasDeposit"] = [{"@id": deposit["@id"]}]
-        return out, [deposit]
-    return out, []
+    # The deposit read from the article's own fields, and any the article
+    # describes inline (its OpenAlex record), plus its citation count nodes.
+    # Each deposit reference sits in the slice of its own platform, except one
+    # a citation document named: the document, not that platform, said it.
+    first = _deposit(node, out["@id"])
+    if first is not None and _cited_by_document(node):
+        first[_DESCRIBED_BY_DOCUMENT] = True
+    deposits, counts = article_companions(
+        node,
+        out["@id"],
+        deposit_mapping="raw.deposit",
+        first_deposit=first,
+    )
+    if deposits:
+        out["pulse:hasDeposit"] = [{"@id": d["@id"]} for d in deposits]
+    if counts:
+        out["pulse:hasCitationCount"] = [{"@id": counts[0]["@id"]}]
+    return out, [*deposits, *counts]
 
 
 _PAIR = {
@@ -477,7 +526,7 @@ def _registry_platform(iri: Any) -> str | None:
     return _REGISTRY_PLATFORM_BY_HOST.get(host) if host else None
 
 
-def _platform_of(  # noqa: C901, PLR0911
+def _platform_of(  # noqa: PLR0911
     entity: Mapping[str, Any],
     profiles: list[dict[str, Any]],
     source: Mapping[str, Any],
@@ -499,11 +548,8 @@ def _platform_of(  # noqa: C901, PLR0911
     anchor only what it cannot attribute — so the ROR in the example above now
     lands in the ROR slice while the GitHub-described properties stay here.
     """
-    citation_source = source.get("_citation_source")
-    if entity.get("@type") == "schema:ScholarlyArticle" and isinstance(citation_source, dict):
-        platform, _instance, _first = _platform_for(citation_source.get("repository"))
-        if platform == "pulse:GitHub" and citation_source.get("document"):
-            return platform
+    if entity.get("@type") == "schema:ScholarlyArticle" and _cited_by_document(source):
+        return "pulse:GitHub"
     if profiles:
         from_profile = profiles[0].get("pulse:platform")
         if from_profile:
@@ -627,13 +673,28 @@ def _output_for(  # noqa: PLR0913 — one keyword per piece of run context
     return output
 
 
-def project_raw(
+def _record_retrieval(
+    retrieval: Mapping[str, str] | None,
+    outputs: dict[str, dict[str, Any]],
+    mint: Callable[[str], dict[str, Any]],
+) -> None:
+    """Give every platform the run asked an output, and every output a status."""
+    if retrieval is None:
+        return
+    for platform in retrieval:
+        mint(platform)
+    for platform, output in outputs.items():
+        output["pulse:retrievalStatus"] = retrieval.get(platform, SKIPPED)
+
+
+def project_raw(  # noqa: PLR0913 — one keyword per piece of run context
     nodes: Iterable[Mapping[str, Any]],
     *,
     run_id: str,
     run_nodes: Iterable[Mapping[str, Any]] = (),
     run_iri: str | None = None,
     generated_at: str | None = None,
+    retrieval: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Project entities into the raw shapes, grouped by extraction output.
 
@@ -655,6 +716,13 @@ def project_raw(
     can only resolve if the run node is in the graph being validated — a
     dangling reference is a violation, not a forward declaration. It is also
     what makes a substrate graph self-describing once loaded into the store.
+
+    `retrieval` is `platform -> pulse:retrievalStatus` for this run, from
+    `retrieval_status.observed_retrieval_statuses`. When given, every platform
+    in it gets an output even if it holds no entity, and every output gets a
+    status (`Skipped` for a platform no call reached). That is what tells a
+    source that refused apart from one that answered it holds nothing. `None`
+    means the run was not observed, and no output claims a status.
     """
     run_nodes = list(run_nodes)
     if run_iri is None:
@@ -695,8 +763,10 @@ def project_raw(
             # One node per asserting source. `split_by_source` leaves anything
             # it cannot attribute on the anchor slice, so an entity with a
             # single source comes back as the single node it always was.
+            # A deposit a citation document described stays with the anchor.
+            routed = [p for p in profiles if not p.get(_DESCRIBED_BY_DOCUMENT)]
             for platform, node_slice in _slices(
-                out, profiles, anchor=anchor, document_author=document_author, document_origin=document_origin,
+                out, routed, anchor=anchor, document_author=document_author, document_origin=document_origin,
             ):
                 output = _output_for(
                     platform,
@@ -711,6 +781,19 @@ def project_raw(
 
         for profile in profiles:
             minted[profile["@id"]] = profile
+
+    _record_retrieval(
+        retrieval,
+        outputs,
+        partial(
+            _output_for,
+            outputs=outputs,
+            snapshots=snapshots,
+            run_id=run_id,
+            run_iri=run_iri,
+            generated_at=generated_at,
+        ),
+    )
 
     if skipped:
         logger.info("raw_projection: skipped unmapped types %s", skipped)

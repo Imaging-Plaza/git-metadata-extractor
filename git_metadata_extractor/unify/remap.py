@@ -14,7 +14,9 @@ Three rewrites, and the last two are the ones that are easy to miss:
    by `{a}__{b}` over their endpoints, so renaming an endpoint changes the
    *identity* of the edge, not just a field inside it. Rewriting the reference
    and leaving the id is how you get a membership whose id claims one person
-   and whose `schema:author` claims another.
+   and whose `schema:author` claims another. A reference *to* an edge (a
+   person's `org:hasMembership`) is rebuilt the same way, or it names the
+   edge's old id.
 3. **Selections.** `merge` records what it chose *before* this pass runs, so a
    `Selection` whose winner is a reference can name an IRI that the remap then
    replaces. The provenance writer quotes that value into
@@ -59,11 +61,23 @@ def alias_map(entities: Iterable[MergedEntity]) -> dict[str, str]:
     }
 
 
+def remapped(ref: str, mapping: Mapping[str, str]) -> str:
+    """`ref` after the remap: renamed itself, then, if it is an edge's
+    composite id, rebuilt through its endpoints exactly as the edge's own id
+    is. An alias of an edge names the edge's canonical id, which is itself
+    rebuilt, so both steps apply."""
+    return _remap_composite_id(mapping.get(ref, ref), mapping)
+
+
+def _remap_scalar(value: Any, mapping: Mapping[str, str]) -> Any:
+    return remapped(value, mapping) if isinstance(value, str) else value
+
+
 def _remap_value(value: Any, mapping: Mapping[str, str]) -> Any:
     if isinstance(value, dict):
         ref = value.get("@id")
-        if isinstance(ref, str) and ref in mapping:
-            return {**value, "@id": mapping[ref]}
+        if isinstance(ref, str) and (new := remapped(ref, mapping)) != ref:
+            return {**value, "@id": new}
         return {key: _remap_value(item, mapping) for key, item in value.items()}
     if isinstance(value, list):
         return [_remap_value(item, mapping) for item in value]
@@ -71,7 +85,7 @@ def _remap_value(value: Any, mapping: Mapping[str, str]) -> Any:
 
 
 def _remap_composite_id(iri: str, mapping: Mapping[str, str]) -> str:
-    """Rebuild a `{a}__{b}` id from its remapped endpoints.
+    """Rebuild a `{a}__{b}` (or `{a}__{b}__{qualifier}`) id from its remapped endpoints.
 
     Split on `__` only. A single `_` is accepted when *parsing* legacy graphs
     per the id conventions, but splitting on it here would shred any IRI
@@ -81,10 +95,16 @@ def _remap_composite_id(iri: str, mapping: Mapping[str, str]) -> str:
     if COMPOSITE_SEPARATOR not in iri:
         return iri
     left, _, right = iri.partition(COMPOSITE_SEPARATOR)
+    qualifier = ""
+    if right not in mapping and COMPOSITE_SEPARATOR in right:
+        # A membership's `{person}__{org}__{qualifier}`: the qualifier (start
+        # date, end date or role) tells it from the person's others in the org.
+        right, separator, rest = right.partition(COMPOSITE_SEPARATOR)
+        qualifier = f"{separator}{rest}"
     new_left, new_right = mapping.get(left, left), mapping.get(right, right)
     if (new_left, new_right) == (left, right):
         return iri
-    return f"{new_left}{COMPOSITE_SEPARATOR}{new_right}"
+    return f"{new_left}{COMPOSITE_SEPARATOR}{new_right}{qualifier}"
 
 
 def remap_entities(
@@ -111,7 +131,37 @@ def remap_entities(
             _remap_selection(selection, mapping, subject=entity.iri)
             for selection in entity.selections
         )
+        entity.withdrawals = _remap_withdrawals(entity, mapping)
     return items
+
+
+def _remap_withdrawals(entity: Any, mapping: Mapping[str, str]) -> tuple[Any, ...]:
+    """Withdrawals rewritten like selections, minus those the rename dissolved.
+
+    An older record that pointed at `https://github.com/jdoe` and a newer one
+    pointing at `https://orcid.org/...` for the same person disagree only in
+    name. Once the remap makes them one IRI, the "withdrawn" reference is the
+    one canonical still holds, so no tombstone is owed.
+    """
+    out = []
+    for withdrawal in entity.withdrawals:
+        value = (
+            remapped(str(withdrawal.value), mapping)
+            if withdrawal.is_reference
+            else withdrawal.value
+        )
+        held = entity.properties.get(withdrawal.prop)
+        items = held if isinstance(held, list) else [held]
+        if any(
+            (item.get("@id") if isinstance(item, dict) else item) == value
+            for item in items
+            if item is not None
+        ):
+            continue
+        out.append(
+            withdrawal.model_copy(update={"subject": entity.iri, "value": value}),
+        )
+    return tuple(out)
 
 
 def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str) -> Any:
@@ -120,7 +170,7 @@ def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str
     The subject is taken from the entity rather than remapped, because a
     composite id is rebuilt from its endpoints and is not itself in `mapping`.
     """
-    winner = mapping.get(str(selection.winner), selection.winner)
+    winner = _remap_scalar(selection.winner, mapping)
     # Losers that remap onto the winner were never a disagreement: two runs
     # named the same entity differently, and resolving identity dissolved the
     # conflict. Keeping them would report a contested value whose winner and
@@ -129,7 +179,7 @@ def _remap_selection(selection: Any, mapping: Mapping[str, str], *, subject: str
     losers = tuple(
         remapped
         for loser in selection.losers
-        if (remapped := mapping.get(str(loser), loser)) != winner
+        if (remapped := _remap_scalar(loser, mapping)) != winner
     )
     if (subject, winner, losers) == (selection.subject, selection.winner, selection.losers):
         return selection
@@ -162,7 +212,7 @@ def stale_references(
                 ref
                 for value in entity.properties.values()
                 for ref in _references(value)
-                if ref in known
+                if ref in known or _remap_composite_id(ref, mapping) != ref
             },
         )
         if stale:
@@ -234,5 +284,6 @@ __all__ = [
     "alias_map",
     "dangling_references",
     "remap_entities",
+    "remapped",
     "stale_references",
 ]

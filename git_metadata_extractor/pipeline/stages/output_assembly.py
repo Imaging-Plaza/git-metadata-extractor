@@ -324,9 +324,18 @@ def _drop_person_url_self_loops(entities: list[dict[str, Any]]) -> None:
 
 
 def _promote_project_citations(entities: list[Any]) -> None:
-    # The strict intermediate's citation slot is scalar/DOI-only. Promote
-    # source-declared primary references after that gate; canonical/raw shapes
-    # accept arbitrary citation IRIs without requiring an Article node.
+    """Write a repository's own papers to `pulse:describedBy` and `schema:citation`.
+
+    The strict intermediate's citation slot is scalar/DOI-only. Promote
+    source-declared primary references after that gate; canonical/raw shapes
+    accept arbitrary citation IRIs without requiring an Article node.
+
+    `_project_citations` holds only the papers the repository asks to be cited
+    for itself (CITATION.cff preferred-citation, CITATION.bib, a README "How to
+    cite" section). `schema:citation` also collects every article linked later
+    (`_link_articles_to_root_repo`), so only `pulse:describedBy` still says
+    which paper is the software's own: the one its citations are counted for.
+    """
     for repository in entities:
         if not isinstance(repository, dict) or repository.get("type") != "schema:SoftwareSourceCode":
             continue
@@ -335,12 +344,22 @@ def _promote_project_citations(entities: list[Any]) -> None:
             continue
         existing = repository.get("schema:citation")
         citations = list(existing) if isinstance(existing, list) else [existing] if existing else []
+        described: list[str] = []
         for citation in declared:
             iri = citation.get("iri") if isinstance(citation, dict) else None
-            if isinstance(iri, str) and iri.startswith(("https://doi.org/", "https://arxiv.org/abs/")) and iri not in citations:
+            if not (
+                isinstance(iri, str)
+                and iri.startswith(("https://doi.org/", "https://arxiv.org/abs/"))
+            ):
+                continue
+            if iri not in described:
+                described.append(iri)
+            if iri not in citations:
                 citations.append(iri)
         if citations:
             repository["schema:citation"] = citations
+        if described:
+            repository["pulse:describedBy"] = described
 
 
 def _link_articles_to_root_repo(

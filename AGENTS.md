@@ -119,10 +119,12 @@ hybrid refiners. Sources owns `config/scholar-snapshots.json` and its upstream
 metadata; GME uses only authenticated HTTP. Discovery is not record-use evidence.
 Actual queries carry both the observed Rete file identity and original upstream
 dataset/export metadata. Preserve the `ExtractionRun prov:used SourceSnapshot
-prov:wasDerivedFrom prov:Entity` chain, keeping export dates, rebuild timestamps
-and HTTP Last-Modified separate. Remote artifact queries are never pipeline
-cached without revalidating their identities; snapshot LLM/hybrid lookup bypasses
-that cache. See `docs/snapshot-sources.md` and ontology patch 10.
+prov:wasDerivedFrom prov:Entity` chain, keeping export dates and rebuild
+timestamps separate; file metadata (format, engine, HTTP validators) stays in
+the run report, never in a `schema:additionalProperty` bag. Remote artifact
+queries are never pipeline cached without revalidating their identities;
+snapshot LLM/hybrid lookup bypasses that cache. See `docs/snapshot-sources.md`
+and ontology patch 10.
 
 Refiner entrypoints use `agents/llm/refiners/input_budget.py` to bound initial
 evidence, tool returns and accumulated model history. Keep identities and source
@@ -316,6 +318,9 @@ llm_critic          [LLM, gated] drop-suggestion stage (off by default)
 refine_with_llm     [hybrid]   whitelisted-field patches over rule-based output
 guarantee_repo_author          use an existing Person owner as author, otherwise warn
 validate_org_github_handles    stamp or drop @handle-named orgs using GitHub
+software_project_memberships   drop Memberships in pulse:SoftwareProject orgs
+                               (GitHub-only orgs; a ROR/Infoscience org loses
+                               the type and keeps its members)
 strict_validation              per-entity strict JSON Schema check
 output_assembly                assemble_output: split graph into
                                root + related + excluded
@@ -323,6 +328,11 @@ critic_exclusions              fold critic-dropped entities into excluded
 link_veracity       [LLM, gated] verify every URL via Selenium fetch + LLM;
                                on failure promote_failed_id_entities +
                                apply_link_pruning_to_assembled_output
+described_by_articles [gated]  V2_DESCRIBED_BY_ARTICLES_ENABLED: each paper a
+                               repository declares (pulse:describedBy) becomes
+                               an article from its OpenAlex record, with its
+                               citation count, count date and yearly counts;
+                               fails open, leaving bare IRIs
 validate_articles              drop placeholder/sentinel-DOI articles
 author_class_validation        validate_author_classes: drop schema:author refs
                                whose target is missing or not a schema:Person
@@ -344,6 +354,8 @@ org_unit_inference             infer_org_units: deterministic name-token
 demote_github_props_to_units   move github-only props off ROR-identified orgs
 fork_parent_stubs              emit_fork_parent_stubs: materialise the
                                upstream repo of a fork
+software_project_memberships_guard  drop any Membership still in a
+                               pulse:SoftwareProject org, with a warning
 article_source_org_inference   attribute articles to a source org
 rule_based_disciplines         deterministic discipline selection from EPFL
                                Graph source facts (repository root)
@@ -581,6 +593,20 @@ anchor an output. The EPFL Graph was excluded on the same reading until
 unit and publication records keyed by sciper, and that is entity data this
 service can attribute, so for those it is a source of record like any other.
 
+**Each output says how its source answered**, with `pulse:retrievalStatus`:
+`pulse:AnsweredRetrieval`, `PartiallyAnsweredRetrieval`, `RefusedRetrieval` or
+`SkippedRetrieval`. `pipeline/stages/retrieval_status.py` derives it from the
+request's evidence trace; the `retrieval_status` block of
+`policies/ontology.yaml` maps each provider service to its platform.
+
+- "Not found" (`ProviderNotFoundError`) is an answer. A rate limit, a
+  permission error or any other failure is a refusal. An LLM tool's unfinished
+  `attempted` record is neither.
+- Every platform the run asked gets an output in the meta graph, even with no
+  entity; GitHub, ORCID, ROR and Infoscience always do. This is what tells
+  "Infoscience refused" apart from "Infoscience has no record".
+- An output without a status claims nothing and never allows a withdrawal.
+
 Measured over `data/corpus/baseline` (119 runs): **119/119 conformant** against
 `ontology-shapes-raw.ttl` with **zero stranded entities**, 346 flat nodes →
 1,163 raw nodes across 2-5 named graphs per run — against 954 nodes and 2-4
@@ -682,6 +708,48 @@ function of the substrate, so the writer `DROP`s and rewrites it. Losing it
 costs one re-run; losing the substrate — which is append-only and never
 rewritten — loses data.
 
+**A newer answer replaces an older one** (`unify/history.py`). A record is
+*superseded* when a later output describes the same entity from the **same
+platform**, over the **same seeds**, with status **answered**. Values that only
+superseded records asserted leave canonical and get a tombstone in
+`graph:prov` (below).
+
+- An output's time is the `prov:generatedAtTime` of the snapshot it used, else
+  its own, else the run's `prov:startedAtTime` (`runner.read_outputs`).
+- `MAX`/`MIN` and `PER_RUN` properties are never withdrawn: 43 after 40 is a
+  newer total, not a withdrawn 40.
+- The same-seed rule stops a run over repository A from withdrawing
+  contributions to B.
+- Identity still comes from every record in the cluster.
+
+**Contributions are never withdrawn.** Contributor lists are incomplete:
+GitHub's is read to at most 300 linked accounts, and GIMIE's has no
+completeness data. Someone missing from a later list has usually just dropped
+past the cut-off.
+
+- `kept_when_absent` in `policies/merge.yaml` lists these properties
+  (`pulse:hasContribution`). `unify.merge` carries them forward from
+  superseded records and writes no tombstone.
+- A contribution reported by another seed's run is kept too.
+- A fork lists only its own contributors, not its parent's
+  (`context_gather._without_upstream_contributors`; coverage records
+  `fork_of` and `upstream_excluded`).
+- If absent entities are ever withdrawn, contributions must stay exempt;
+  `test_a_contribution_entity_a_newer_list_leaves_out_is_kept` checks this.
+
+Known limit: an entity a source stops describing altogether is never withdrawn,
+because the substrate cannot yet tell "asked and found nothing" from "never
+asked" at the level of one entity.
+
+**Recency beats completeness for values that drift.** For the
+`recency_properties` in `policies/merge.yaml` (`pulse:repositoryStars`,
+`pulse:repositoryForks`, `schema:name`, `schema:license`, `schema:description`)
+the value with the latest harvest time wins, with rule `latest-observation`.
+Other `SELECT` properties still prefer the most complete record. Two different
+values at the same latest time, or from equally complete records, are recorded
+with rule `tie` and decided by a stable order, so the choice is reproducible
+and visibly arbitrary.
+
 ## Provenance (`graph:prov`, since 2026-09-09)
 
 A value the unifier *chose* is a derived
@@ -704,7 +772,7 @@ repo's: `ontology-definitions-provenance.ttl` documents every annotation
 property with a worked `<< ?s ?p ?o >>` example *and* the query to read it
 back. Nothing here invents a term.
 
-Four rules worth knowing:
+Rules worth knowing:
 
 - **RDF-star is store-only.** rdflib 6.3.2 cannot serialise a quoted triple and
   pyshacl 0.28.1 cannot validate one, so the writer emits `INSERT DATA` text
@@ -722,6 +790,13 @@ Four rules worth knowing:
   carries them forward, so a re-observation bumps the counter and keeps the
   first date. Superseded values are pruned, which discards their history —
   the "cheap corner" the cost profile chooses over a full audit trail.
+- **Withdrawals are tombstones:** `<< s p o >> prov:wasDerivedFrom <the last
+  output that asserted it> ; prov:invalidatedAtTime <the replacing output's
+  harvest time> ; prov:wasInvalidatedBy <its run>`. Both are PROV-O terms,
+  documented in the provenance definitions. Tombstones are a pure
+  function of the substrate like canonical: every pass rewrites them, so a value
+  asserted again by a newer answer loses its tombstone. The prune leaves them
+  alone, because a triple missing from canonical is what they record.
 - **`pulse:samePersonAs` / `sameOrganizationAs` live here as plain triples**,
   not on the canonical node. The ontology says so, and the shapes require it:
   `PersonShape` is `sh:closed` and ignores only `( rdf:type owl:sameAs )`, which
@@ -740,7 +815,11 @@ Four rules worth knowing:
 Verified against `ghcr.io/oxigraph/oxigraph:0.4.11` — insert, upsert with a
 bumped counter, the ontology's documented read-back query, the prune, and
 eight adversarial literals (quotes, backslashes, newlines, braces, a literal
-`<< nested star >>`) all round-tripping. Built against fixtures by decision:
+`<< nested star >>`) all round-tripping. Oxigraph 0.5 stores the same insert as
+an RDF 1.2 reifier rather than a quoted-triple subject, so every read and delete
+goes through `annotated_triple`, which accepts both. Rerun the round trip
+against each version you deploy with
+`GME_TEST_OXIGRAPH_URL=<empty store> pytest -m live_store tests/v2/test_provenance_live.py`. Built against fixtures by decision:
 the 119-run corpus produces **zero** contested selections, so nothing real
 exercises this until a second platform is harvested.
 
@@ -855,9 +934,10 @@ anyone remembering to add a test.
 `/v2/graph/provenance` cannot be JSON-LD: `graph:prov` holds RDF-star quoted
 triples and the pinned rdflib cannot serialise one, so it answers with a flat
 list of records built from SPARQL bindings. That is permanent, not a stopgap.
-An empty `records` list means **no value on that subject was contested**, not
-that provenance is missing — which is what every subject answers on real data
-today.
+An empty `records` list means **no value on that subject was contested or
+withdrawn**, not that provenance is missing — which is what every subject
+answers on real data today. A withdrawn value's record carries `withdrawn_at`
+and `withdrawn_by` instead of an `observation_kind`.
 
 **Auth:** `/v2/extract` and `/v2/jobs/{id}` require
 `Authorization: Bearer <API_TOKEN>` (see the `API_TOKEN` row below). `/`,
@@ -879,6 +959,7 @@ other route must run `verify_token`.
 | `V2_AGENT_RUNTIME_DEFAULT` | `rule_based` | default runtime when `/v2/extract` omits `agent_runtime` |
 | `V2_USE_MOCK_PROVIDERS` | `true` | swap in mock GitHub/ORCID/Infoscience/ROR providers |
 | `V2_CANONICAL_OUTPUT_ENABLED` | `true` | `/v2/extract` returns the graph in the **v3 canonical shapes** — platform profiles instead of flat handles, bare identifiers, deposits. Set `false` to restore the v2-shaped output without a redeploy. See "Output shape" below. |
+| `V2_DESCRIBED_BY_ARTICLES_ENABLED` | `false` | `described_by_articles`: turn each paper a repository declares into a `schema:ScholarlyArticle` from its OpenAlex work record, with a `pulse:hasCitationCount`: a `pulse:CitationCount` holding the count, the date OpenAlex reported it, and one `pulse:YearlyCitationCount` per year. Records are cached for `V2_OPENALEX_CACHE_TTL_DAYS` (default `90`); authors are capped at `V2_DESCRIBED_BY_MAX_AUTHORS` (default `25`). Sends `OPENALEX_MAILTO` / `OPENALEX_API_KEY` when set. |
 | `V2_SUBSTRATE_ENABLED` | `false` | project the **raw/substrate layer**: the extracted entities in the v3 raw shapes, grouped into one named graph per `pulse:ExtractionOutput` (one platform's slice of one run) and returned as the `substrate` field beside `output`. Off by default — additive, and unconsumed until the store-side unifier. |
 | `V2_SUBSTRATE_STORE_URL` | unset | Oxigraph server root, e.g. `http://gme-oxigraph:7878`. With `V2_SUBSTRATE_ENABLED` on, each run's named graphs are POSTed there as N-Quads. Unset means the substrate is projected and returned but stored nowhere. Fails open: an unreachable store adds a warning, never costs the caller a graph. |
 | `V2_SUBSTRATE_VALIDATE` | `true` | validate each substrate slice against the **raw** shapes at write time. Reports, never refuses — the substrate is append-only and the only durable copy of what a run found, so losing a slice over one malformed entity is worse than keeping it. Turn off for a bulk backfill where the SHACL pass dominates. |
@@ -996,7 +1077,7 @@ The service owns all index configuration, storage and embedding operations.
 
 Three caches share a single SQLite DB (path: `V2_PROVIDER_CACHE_PATH`):
 
-1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed.
+1. **Provider cache** — gimie payloads, GitHub REST responses, ROR / ORCID / Infoscience hits. Deterministic, content-addressed. Each entry keeps the time it was fetched (`fetched_at`); a hit reports that time to the evidence trace as `gme:fetchedAt`. Rows from before the column stay `NULL`, which reads as unknown and is never estimated from the expiry.
 2. **Agent verdict cache** — LLM agent results keyed on agent name + identity. Skips a repeat LLM call for a known-good payload.
 3. **Pipeline cache** — full `/v2/extract` response for a given source URL.
 
@@ -1080,7 +1161,14 @@ an unrelated PR.
 - **Organization**: `https://ror.org/{id}` when ROR known, else `https://github.com/{handle}`, else `urn:pulse:{uuid}`
 - **Repository**: `https://github.com/{owner}/{name}`
 - **Article**: `https://doi.org/{doi}` when DOI known
-- **Membership**: `{person_id}__{org_id}` composite (**double** underscore)
+- **Membership**: `{person_id}__{org_id}` composite (**double** underscore).
+  A person's memberships in one organization with the same role and dates
+  (none included) are merged into one. When distinct ones remain, the undated
+  one (else the earliest) keeps `{person_id}__{org_id}` and each other gets
+  `{person_id}__{org_id}__{start date}` (else end date, else role slug; more of
+  them, then a hash, only on a clash); `identifiers["pulse:composite"]` stays
+  `{person_id}__{org_id}` and the person's `org:hasMembership` lists every id.
+  Never a UUID (`reconciliation.py::_rewrite_membership_identities`).
 - **Contribution**: `{person_id}__{repo_id}` composite (**double** underscore)
 
 Composites are built with `__` (see `rule_based/membership_agent.py:431`,
@@ -1150,6 +1238,9 @@ produce canonical SHACL warnings because the ontology still requires an author.
 - Async agents must offload synchronous provider I/O with `asyncio.to_thread` so
   fan-out and cancellation remain responsive. Preserve request ContextVars;
   cancellation does not forcibly terminate an already running provider thread.
+  The same holds for stages: `run_pipeline` calls a sync stage on the event
+  loop, so a stage that uses providers is async and offloads the calls.
+  `tests/v2/test_offload_provider_io.py` checks both.
 - Contributor coverage is evidence, not an ontology field. Keep partial or
   unavailable results out of the pipeline cache. GIMIE completeness is unknown;
   bounded REST pagination describes linked accounts only. Do not report an

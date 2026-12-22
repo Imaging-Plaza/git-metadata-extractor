@@ -275,7 +275,7 @@ class LLMPersonAgentV2:
         if github_username is not None:
             logger.info("%s — fetching GitHub profile", github_username)
             try:
-                github_user = providers.github.get_user(github_username)
+                github_user = await asyncio.to_thread(providers.github.get_user, github_username)
                 logger.info("%s — GitHub profile fetched", github_username)
             except Exception as exc:  # noqa: BLE001
                 # Transient GitHub API errors (502, rate limits) should not

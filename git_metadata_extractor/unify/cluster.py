@@ -25,12 +25,30 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
+from git_metadata_extractor.canonicalization.github import canonical_account_reference
+from git_metadata_extractor.canonicalization.membership import (
+    SEPARATOR,
+    membership_dates,
+    membership_iri,
+)
 from git_metadata_extractor.models import InternalModel
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from git_metadata_extractor.unify.policy import TypeResolver
+
+
+def identity_iri(iri: str) -> str:
+    """The form under which two spellings of one entity's IRI compare equal.
+
+    GitHub logins are case-insensitive, and the substrate is append-only: runs
+    before account IRIs were minted lowercase filed `https://github.com/EiffL`
+    where later runs file `https://github.com/eiffl`. Reading every run through
+    today's rule is what lets the two meet; the spelling a run used survives as
+    an alias of the canonical entity.
+    """
+    return canonical_account_reference(iri)
 
 
 class Record(InternalModel):
@@ -42,6 +60,24 @@ class Record(InternalModel):
     #: named graph is what attributes these triples to a source.
     graph: str
     properties: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def platform(self) -> str | None:
+        """The platform whose graph asserted this record, from the graph name.
+
+        Substrate graphs are `urn:pulse:output:{run}:{platform}`.
+        """
+        if not self.graph.startswith("urn:pulse:output:"):
+            return None
+        return self.graph.rsplit(":", 1)[-1] or None
+
+    @property
+    def run(self) -> str:
+        """The run whose output asserted this record: the graph name without
+        its platform. A graph of any other form stands for itself."""
+        if not self.graph.startswith("urn:pulse:output:"):
+            return self.graph
+        return self.graph.rsplit(":", 1)[0]
 
     def values(self, prop: str) -> list[Any]:
         """`prop`'s values as a flat list, references reduced to their IRI."""
@@ -58,6 +94,82 @@ class Record(InternalModel):
             elif item not in (None, ""):
                 out.append(item)
         return out
+
+    def with_identity_references(self) -> Record:
+        """This record with every reference it makes in `identity_iri` form.
+
+        Its own IRI is kept as the run wrote it, so the canonical entity can
+        list that spelling as an alias; what it points at is compared, chosen
+        between and remapped in one form only.
+        """
+        return self.model_copy(
+            update={"properties": {prop: _identity_refs(value) for prop, value in self.properties.items()}},
+        )
+
+
+    def renamed(self, mapping: Mapping[str, str]) -> Record:
+        """This record with its own IRI and its references renamed by `mapping`."""
+        return self.model_copy(
+            update={
+                "iri": mapping.get(self.iri, self.iri),
+                "properties": {
+                    prop: _renamed_refs(value, lambda iri: mapping.get(iri, iri))
+                    for prop, value in self.properties.items()
+                },
+            },
+        )
+
+
+def _identity_refs(value: Any) -> Any:
+    return _renamed_refs(value, identity_iri)
+
+
+def _renamed_refs(value: Any, rename: Callable[[str], str]) -> Any:
+    if isinstance(value, list):
+        return [_renamed_refs(item, rename) for item in value]
+    if isinstance(value, dict) and isinstance(value.get("@id"), str):
+        return {**value, "@id": rename(value["@id"])}
+    return value
+
+
+MEMBERSHIP = "org:Membership"
+
+
+def todays_membership_ids(records: Iterable[Record]) -> list[Record]:
+    """Every run's memberships under today's id rule, and its references to them.
+
+    A membership is `<person>__<org>` when undated and `__<hash(start|end)>`
+    when dated (`canonicalization.membership`). Runs before that rule gave a
+    person's first membership in an organisation the plain id, dated or not,
+    and labelled the others by start date or role. Read as they are, an old
+    dated `p__o` and a new undated `p__o` would be one membership with the
+    old dates, beside the new `p__o__<hash>` holding the same dates again.
+
+    An id names a membership only within the run that wrote it, so each run's
+    memberships are renamed with the dates that run gave them, together with
+    every reference the same run makes to them. The old spelling is not kept as
+    an alias: in another run it may name another membership. Runs that already
+    follow the rule come back unchanged.
+    """
+    items = list(records)
+    dates: dict[tuple[str, str], tuple[str, str]] = {}
+    for record in items:
+        if record.entity_type == MEMBERSHIP:
+            start, end = membership_dates(record.properties)
+            known_start, known_end = dates.get((record.run, record.iri), ("", ""))
+            dates[(record.run, record.iri)] = (known_start or start, known_end or end)
+    renames: dict[str, dict[str, str]] = {}
+    for (run, iri), (start, end) in dates.items():
+        parts = iri.split(SEPARATOR)
+        if len(parts) < 2:  # noqa: PLR2004 - a person and an organisation
+            continue
+        today = membership_iri(parts[0], parts[1], start, end)
+        if today != iri:
+            renames.setdefault(run, {})[iri] = today
+    return [
+        record.renamed(renames[record.run]) if record.run in renames else record
+        for record in items
+    ]
 
 
 class Cluster(InternalModel):
@@ -130,6 +242,8 @@ def _key_index(
 def cluster_records(
     records: Iterable[Record],
     resolver: TypeResolver,
+    *,
+    same_iri: Callable[[str], str] = identity_iri,
 ) -> list[Cluster]:
     """Cluster `records` of one type using `resolver`'s ordered match keys.
 
@@ -137,7 +251,9 @@ def cluster_records(
     about `https://orcid.org/0000-...` are describing one entity by
     construction, whatever their other properties say. That is the common case
     in practice — extraction resolves identity per request — and the match keys
-    are what add the cases it cannot see.
+    are what add the cases it cannot see. `same_iri` is the form in which IRIs
+    are compared: `identity_iri`, or for an edge the id it will have once its
+    endpoints are merged.
     """
     items = list(records)
     if not items:
@@ -148,7 +264,7 @@ def cluster_records(
     # Same IRI, same entity. Unconditional and first.
     by_iri: dict[str, list[int]] = {}
     for index, record in enumerate(items):
-        by_iri.setdefault(record.iri, []).append(index)
+        by_iri.setdefault(same_iri(record.iri), []).append(index)
     for indices in by_iri.values():
         for other in indices[1:]:
             finder.union(indices[0], other)
@@ -208,4 +324,5 @@ __all__ = [
     "Record",
     "cluster_records",
     "group_by_type",
+    "identity_iri",
 ]

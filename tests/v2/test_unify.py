@@ -29,14 +29,16 @@ from typing import Any
 
 import pytest
 
+from git_metadata_extractor.canonicalization.membership import membership_iri
 from git_metadata_extractor.unify.cluster import (
     Record,
     cluster_records,
     group_by_type,
+    todays_membership_ids,
 )
 from git_metadata_extractor.unify.merge import (
+    RULE_AUTHORITY,
     RULE_FIRST_STABLE,
-    RULE_MOST_COMPLETE_SOURCE,
     RULE_ONLY_CANDIDATE,
     contested_selections,
     merge_cluster,
@@ -386,7 +388,9 @@ def test_a_contested_single_value_picks_the_most_complete_source() -> None:
     selection = next(s for s in merged.selections if s.prop == "schema:name")
     assert selection.winner == "Jane Doe"
     assert selection.losers == ("jane",)
-    assert selection.rule == RULE_MOST_COMPLETE_SOURCE
+    # The ORCID record is also the most authoritative kind of IRI for a person,
+    # and that rule decides first.
+    assert selection.rule == RULE_AUTHORITY
     assert selection.source_graph == RUN_B
 
 
@@ -992,3 +996,364 @@ def test_two_runs_of_one_contribution_cluster_by_their_composite_id() -> None:
 
     assert report.by_type["pulse:Contribution"] == 1
     assert report.cross_graph_clusters == 1
+
+
+def _org(iri: str, graph: str, **props: Any) -> Record:
+    return Record(iri=iri, entity_type="org:Organization", graph=graph, properties=dict(props))
+
+
+VITA_GITHUB = "https://github.com/vita-epfl"
+VITA_UNIT = "https://infoscience.epfl.ch/entities/orgunit/8e3c94ac-a7ba-4206-9688-a73c59b5fc67"
+VITA_PROFILE = "urn:pulse:org-profile:github:vita-epfl"
+
+
+def test_an_infoscience_unit_names_and_identifies_the_lab_its_github_org_is() -> None:
+    """One repository files VITA under its Infoscience unit, another under its
+    GitHub org. Both carry the GitHub org profile, so they are one lab; the
+    unit is the better identity and the better source of its name, whichever
+    run came last."""
+    cluster = cluster_records(
+        [
+            _org(VITA_GITHUB, RUN_B, **{
+                "schema:name": ["VITA lab at EPFL"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+            _org(VITA_UNIT, RUN_A, **{
+                "schema:name": ["Visual Intelligence for Transportation Laboratory"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+        ],
+        RESOLVERS["org:Organization"],
+    )
+    assert len(cluster) == 1
+    merged = merge_cluster(cluster[0], default_policy())
+
+    assert merged.iri == VITA_UNIT
+    assert merged.aliases == (VITA_GITHUB,)
+    assert merged.properties["schema:name"] == ["Visual Intelligence for Transportation Laboratory"]
+    selection = next(s for s in merged.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+    assert selection.losers == ("VITA lab at EPFL",)
+
+
+def test_a_lower_ranked_record_still_gives_what_no_better_one_does() -> None:
+    cluster = cluster_records(
+        [
+            _org(VITA_GITHUB, RUN_B, **{
+                "schema:name": ["VITA lab at EPFL"],
+                "pulse:organizationType": [{"@id": "pulse:ResearchInstitution"}],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+            _org(VITA_UNIT, RUN_A, **{
+                "schema:name": ["Visual Intelligence for Transportation Laboratory"],
+                "pulse:hasOrganizationProfile": [{"@id": VITA_PROFILE}],
+            }),
+        ],
+        RESOLVERS["org:Organization"],
+    )[0]
+    merged = merge_cluster(cluster, default_policy())
+    assert merged.properties["pulse:organizationType"] == [{"@id": "pulse:ResearchInstitution"}]
+
+
+# --------------------------------------------------------------------------
+# GitHub accounts spelled in two cases
+# --------------------------------------------------------------------------
+
+
+def test_two_spellings_of_one_github_account_are_one_person() -> None:
+    """Runs before account IRIs were lowercase filed `HapeMask`; later runs file
+    `hapemask`. One account: the canonical entity takes the lowercase IRI and
+    keeps the old spelling as an alias, and its profile reference is one."""
+    merged, report = unify_records(
+        [
+            _person("https://github.com/HapeMask", RUN_A, **{
+                "schema:name": ["Gabe Schwartz"],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:HapeMask"}],
+            }),
+            _person("https://github.com/hapemask", RUN_B, **{
+                "schema:name": ["Gabe Schwartz"],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:hapemask"}],
+            }),
+        ],
+    )
+    assert report.by_type["schema:Person"] == 1
+    (person,) = merged
+    assert person.iri == "https://github.com/hapemask"
+    assert person.aliases == ("https://github.com/HapeMask",)
+    assert person.properties["pulse:hasProfile"] == [{"@id": "urn:pulse:profile:github:hapemask"}]
+
+
+def test_an_old_spelling_meets_an_orcid_person_through_its_profile() -> None:
+    """The ORCID person's run wrote the profile as `EiffL`; a later run knows
+    only the lowercase account. The profile is one account, so one person, and
+    both spellings of the account IRI point at the ORCID iD."""
+    merged, _ = unify_records(
+        [
+            _person(ORCID_IRI, RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:EiffL"}],
+            }),
+            _person("https://github.com/EiffL", RUN_A, **{
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:EiffL"}],
+            }),
+            _person("https://github.com/eiffl", RUN_B, **{
+                "pulse:hasProfile": [{"@id": "urn:pulse:profile:github:eiffl"}],
+            }),
+        ],
+    )
+    (person,) = merged
+    assert person.iri == ORCID_IRI
+    assert set(person.aliases) == {"https://github.com/EiffL", "https://github.com/eiffl"}
+
+
+def test_an_edge_filed_under_two_spellings_is_one_edge_renamed_with_its_person() -> None:
+    contributions = [
+        Record(
+            iri=f"https://github.com/{login}__https://github.com/acme/tool",
+            entity_type="pulse:Contribution",
+            graph=graph,
+            properties={
+                "pulse:contributionTo": [{"@id": "https://github.com/acme/tool"}],
+                "schema:author": [{"@id": f"https://github.com/{login}"}],
+            },
+        )
+        for login, graph in (("HapeMask", RUN_A), ("hapemask", RUN_B))
+    ]
+    person = _person("https://github.com/HapeMask", RUN_A, **{
+        "pulse:orcidIdentifier": [ORCID],
+    })
+    merged, report = unify_records([*contributions, person])
+
+    assert report.by_type["pulse:Contribution"] == 1
+    assert report.stale == {}
+    edge = next(e for e in merged if e.entity_type == "pulse:Contribution")
+    assert edge.iri == f"{ORCID_IRI}__https://github.com/acme/tool"
+    assert edge.properties["schema:author"] == {"@id": ORCID_IRI}
+
+
+def test_a_repository_keeps_its_spelling() -> None:
+    """Only account IRIs are case-folded: a repository IRI is not an account."""
+    merged, report = unify_records(
+        [
+            Record(iri="https://github.com/Acme/Tool", entity_type="schema:SoftwareSourceCode", graph=RUN_A),
+            Record(iri="https://github.com/acme/tool", entity_type="schema:SoftwareSourceCode", graph=RUN_B),
+        ],
+    )
+    assert report.by_type["schema:SoftwareSourceCode"] == EXPECTED_TWO
+    assert {e.iri for e in merged} == {"https://github.com/Acme/Tool", "https://github.com/acme/tool"}
+
+
+BIOP_UNIT = "https://infoscience.epfl.ch/entities/orgunit/939e45d9-7ba7-4f08-83c5-9f131eea32d1"
+INFOSCIENCE_RUN = "urn:pulse:output:run-a:infoscience"
+
+
+def test_the_platform_that_asserted_a_name_outranks_the_iri_it_is_filed_under() -> None:
+    """The GitHub graph files BIOP under its Infoscience unit, with GitHub's
+    display name; the Infoscience graph files the unit's own name under the
+    same IRI. Same IRI, so only the platform tells the records apart, and the
+    Infoscience record names the unit even when GitHub was observed later."""
+    cluster = cluster_records(
+        [
+            _org(BIOP_UNIT, INFOSCIENCE_RUN, **{"schema:name": ["BioImaging and Optics Core Facility"]}),
+            _org(BIOP_UNIT, RUN_B, **{"schema:name": ["BioImaging And Optics Platform (BIOP)"]}),
+        ],
+        RESOLVERS["org:Organization"],
+    )
+    (merged,) = [merge_cluster(c, default_policy()) for c in cluster]
+    assert merged.properties["schema:name"] == ["BioImaging and Optics Core Facility"]
+    selection = next(s for s in merged.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+
+
+SUPERMAXISTE_UNIT = "https://infoscience.epfl.ch/entities/person/c93eb528-4dc7-4532-99a7-37aaaaaaaaaa"
+
+
+def test_a_login_standing_in_for_a_name_loses_to_a_real_name_from_an_older_run() -> None:
+    """A later run that read only GitHub names the person by their login; an
+    earlier one knew their name. The login is a name only when nothing better
+    is known, so recency does not get to choose it."""
+    profile = {"pulse:hasProfile": [{"@id": "urn:pulse:profile:github:supermaxiste"}]}
+    merged, _ = unify_records(
+        [
+            _person(SUPERMAXISTE_UNIT, RUN_A, **{"schema:name": ["Stefan Milosavljevic"], **profile}),
+            _person(SUPERMAXISTE_UNIT, RUN_B, **{"schema:name": ["supermaxiste"], **profile}),
+        ],
+    )
+    (person,) = merged
+    assert person.properties["schema:name"] == ["Stefan Milosavljevic"]
+    selection = next(s for s in person.selections if s.prop == "schema:name")
+    assert selection.rule == RULE_AUTHORITY
+    assert selection.losers == ("supermaxiste",)
+
+
+def test_a_login_is_still_a_name_when_nothing_else_names_the_account() -> None:
+    merged, _ = unify_records(
+        [_person("https://github.com/supermaxiste", RUN_B, **{"schema:name": ["supermaxiste"]})],
+    )
+    assert merged[0].properties["schema:name"] == ["supermaxiste"]
+
+
+def test_a_name_that_only_resembles_the_login_is_a_name() -> None:
+    """`Maria Masid` spells the login `mariamasid` with a space: a real name."""
+    profile = {"pulse:hasProfile": [{"@id": "urn:pulse:profile:github:mariamasid"}]}
+    merged, _ = unify_records(
+        [
+            _person("https://github.com/mariamasid", RUN_A, **{"schema:name": ["Maria Masid"], **profile}),
+            _person("https://github.com/mariamasid", RUN_B, **{"schema:name": ["MariaMasid"], **profile}),
+        ],
+    )
+    assert merged[0].properties["schema:name"] == ["Maria Masid"]
+
+
+def test_a_reference_to_a_renamed_edge_follows_the_edge() -> None:
+    """The person is renamed to their ORCID iD, so their membership's id is
+    rebuilt from its endpoints; the person's own `org:hasMembership` must name
+    the rebuilt id, not the old one, or it dangles."""
+    old_edge = "https://github.com/eiffl__https://github.com/cosmostat"
+    merged, report = unify_records(
+        [
+            _person("https://github.com/eiffl", RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "org:hasMembership": [{"@id": old_edge}],
+            }),
+            Record(
+                iri=old_edge,
+                entity_type="org:Membership",
+                graph=RUN_A,
+                properties={
+                    "org:member": [{"@id": "https://github.com/eiffl"}],
+                    "org:organization": [{"@id": "https://github.com/cosmostat"}],
+                },
+            ),
+        ],
+    )
+    new_edge = f"{ORCID_IRI}__https://github.com/cosmostat"
+    by_iri = _by_iri(merged)
+    assert new_edge in by_iri
+    assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
+    assert report.stale == {}
+    assert old_edge not in {ref for refs in report.dangling.values() for ref in refs}
+
+
+IDIAP_ROR = "https://ror.org/05932h694"
+IDIAP_GITHUB = "https://github.com/idiap"
+
+
+def _membership(iri: str, graph: str, member: str, organization: str, **props: Any) -> Record:
+    return Record(
+        iri=iri,
+        entity_type="org:Membership",
+        graph=graph,
+        properties={"org:member": [{"@id": member}], "org:organization": [{"@id": organization}], **props},
+    )
+
+
+def test_two_records_of_one_edge_are_one_edge_once_their_endpoints_merge() -> None:
+    """One run files the organisation under its GitHub account, a later one
+    under its ROR id; both say Salim works there. Once the organisation is one
+    entity, so is the membership: one node, one start date, not two nodes that
+    share an IRI and two `time:hasBeginning` values the shape forbids."""
+    salim = "https://github.com/salimkayal"
+    org_profile = {"pulse:hasOrganizationProfile": [{"@id": "urn:pulse:org-profile:github:idiap"}]}
+    merged, report = unify_records(
+        [
+            _org(IDIAP_GITHUB, RUN_A, **{"schema:name": ["Idiap"], **org_profile}),
+            _org(IDIAP_ROR, RUN_B, **{"pulse:ror": [IDIAP_ROR], **org_profile}),
+            _person(salim, RUN_A, **{"schema:name": ["Salim Kayal"]}),
+            _membership(
+                membership_iri(salim, IDIAP_GITHUB, "2021-03-01"), RUN_A, salim, IDIAP_GITHUB,
+                **{"time:hasBeginning": ["2021-03-01"]},
+            ),
+            _membership(
+                membership_iri(salim, IDIAP_ROR, "2021-03-01"), RUN_B, salim, IDIAP_ROR,
+                **{"time:hasBeginning": ["2021-03-01"]},
+            ),
+        ],
+    )
+    edge = membership_iri(salim, IDIAP_ROR, "2021-03-01")
+    edges = [e for e in merged if e.entity_type == "org:Membership"]
+    assert [e.iri for e in edges] == [edge]
+    # Named by its final id from the start: no alias of the edge is that id.
+    assert edge not in alias_map(merged)
+    assert edges[0].properties["time:hasBeginning"] == "2021-03-01"
+    assert edges[0].properties["org:organization"] == {"@id": IDIAP_ROR}
+    assert report.by_type["org:Membership"] == 1
+    assert report.stale == {}
+
+
+def test_a_reference_to_an_edges_old_spelling_follows_the_edge() -> None:
+    """The edge's records used two spellings of the person, and the person is
+    then renamed to their ORCID iD. A reference to either spelling of the edge
+    lands on its final id."""
+    old_edge = "https://github.com/EiffL__https://github.com/cosmostat"
+    new_edge = f"{ORCID_IRI}__https://github.com/cosmostat"
+    merged, report = unify_records(
+        [
+            _person("https://github.com/EiffL", RUN_A, **{
+                "pulse:orcidIdentifier": [ORCID],
+                "org:hasMembership": [{"@id": old_edge}],
+            }),
+            _membership(old_edge, RUN_A, "https://github.com/EiffL", "https://github.com/cosmostat"),
+            _membership(
+                "https://github.com/eiffl__https://github.com/cosmostat", RUN_B,
+                "https://github.com/eiffl", "https://github.com/cosmostat",
+            ),
+        ],
+    )
+    by_iri = _by_iri(merged)
+    assert by_iri[ORCID_IRI].properties["org:hasMembership"] == [{"@id": new_edge}]
+    assert [e.iri for e in merged if e.entity_type == "org:Membership"] == [new_edge]
+    assert report.stale == {}
+
+
+def test_an_older_runs_dated_membership_meets_the_same_position_under_todays_id() -> None:
+    """Runs before memberships were keyed by their dates gave a dated ORCID
+    position the plain id. Today that id is the undated GitHub affiliation and
+    the position is `__<hash>`: the old record joins the position, and the
+    affiliation keeps no date it never had."""
+    old, new = "urn:pulse:output:run-a:orcid", "urn:pulse:output:run-b:orcid"
+    person, org = "https://orcid.org/0000-0002-1825-0097", "https://ror.org/02s376052"
+    plain = f"{person}__{org}"
+    dated = membership_iri(person, org, "2011-09-01")
+    start = {"time:hasBeginning": ["2011-09-01"]}
+    merged, _report = unify_records([
+        Record(iri=person, entity_type="schema:Person", graph=old,
+               properties={"org:hasMembership": [{"@id": plain}]}),
+        _membership(plain, old, person, org, **start),
+        Record(iri=person, entity_type="schema:Person", graph=new,
+               properties={"org:hasMembership": [{"@id": dated}, {"@id": plain}]}),
+        _membership(dated, new, person, org, **start),
+        _membership(plain, new, person, org),
+    ])
+    memberships = {e.iri: e for e in merged if e.entity_type == "org:Membership"}
+    assert set(memberships) == {dated, plain}
+    assert memberships[dated].properties["time:hasBeginning"] == "2011-09-01"
+    assert set(memberships[dated].graphs) == {old, new}
+    assert "time:hasBeginning" not in memberships[plain].properties
+    assert list(memberships[plain].graphs) == [new]
+    assert plain not in memberships[dated].aliases
+    [holder] = [e for e in merged if e.iri == person]
+    assert {ref["@id"] for ref in holder.properties["org:hasMembership"]} == {dated, plain}
+
+
+def test_an_older_runs_role_labelled_membership_is_the_undated_one() -> None:
+    old, new = "urn:pulse:output:run-a:github", "urn:pulse:output:run-b:github"
+    person, org = "https://github.com/ada", "https://ror.org/02s376052"
+    merged, _report = unify_records([
+        _membership(f"{person}__{org}__postdoc", old, person, org, **{"org:role": ["Postdoc"]}),
+        _membership(f"{person}__{org}", new, person, org),
+    ])
+    [membership] = [e for e in merged if e.entity_type == "org:Membership"]
+    assert membership.iri == f"{person}__{org}"
+    assert set(membership.graphs) == {old, new}
+
+
+def test_a_run_that_follows_todays_membership_rule_is_read_as_it_is() -> None:
+    graph = "urn:pulse:output:run-b:orcid"
+    person, org = "https://orcid.org/0000-0002-1825-0097", "https://ror.org/02s376052"
+    records = [
+        _membership(membership_iri(person, org, "2011-09-01"), graph, person, org,
+                    **{"time:hasBeginning": ["2011-09-01"]}),
+        _membership(f"{person}__{org}", graph, person, org),
+    ]
+    assert todays_membership_ids(records) == records

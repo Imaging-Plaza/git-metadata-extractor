@@ -1,6 +1,6 @@
 schema_version: 1
 name: policies.ontology
-version: '2'
+version: '3'
 raw_passthrough:
   schema:Person:
   - schema:name
@@ -19,6 +19,7 @@ raw_passthrough:
   - schema:author
   - schema:license
   - schema:citation
+  - pulse:describedBy
   - schema:dateCreated
   - schema:programmingLanguage
   - pulse:ownedBy
@@ -64,6 +65,7 @@ canonical_passthrough:
   - schema:author
   - schema:license
   - schema:citation
+  - pulse:describedBy
   - schema:dateCreated
   - schema:programmingLanguage
   - pulse:ownedBy
@@ -89,6 +91,7 @@ canonical_passthrough:
   - pulse:gitAuthorEmail
 iri_properties:
 - pulse:codeOfConduct
+- pulse:describedBy
 - pulse:externalReference
 - pulse:fundingConfig
 - pulse:publicCodeManifest
@@ -120,14 +123,25 @@ platforms:
   infoscience.epfl.ch:
     platform: pulse:Infoscience
     username_index: -1
+  # A paper's record (W…) and its authors (A…), read for a repository's
+  # declared papers (`described_by_articles`).
+  openalex.org:
+    platform: pulse:OpenAlex
+    username_index: -1
 registry_platforms:
   ror.org: pulse:ROR
 source_by_property:
   pulse:orcidIdentifier: pulse:ORCID
   pulse:ror: pulse:ROR
+  # Only OpenAlex counts citations, so an article's count sits in the OpenAlex
+  # slice even when another source (Infoscience, a CITATION.cff) described it.
+  pulse:hasCitationCount: pulse:OpenAlex
+# References to companion nodes that name their own platform, routed value by
+# value: a person's profiles, and an article's deposits.
 profile_ref_properties:
 - pulse:hasProfile
 - pulse:hasOrganizationProfile
+- pulse:hasDeposit
 source_url_fields:
 - pulse:infoscienceArticleIdentifier
 index_backed_platforms:
@@ -147,3 +161,29 @@ part_of_run_types:
 - schema:Person
 - schema:ScholarlyArticle
 - schema:SoftwareSourceCode
+retrieval_status:
+  # Provider name in an evidence query's service -> the platform it asks.
+  platform_by_service:
+    github: pulse:GitHub
+    github_rag: pulse:GitHub
+    orcid: pulse:ORCID
+    orcid_rag: pulse:ORCID
+    ror: pulse:ROR
+    ror_rag: pulse:ROR
+    infoscience: pulse:Infoscience
+    infoscience_rag: pulse:Infoscience
+    huggingface_rag: pulse:HuggingFace
+    openalex: pulse:OpenAlex
+    openalex_rag: pulse:OpenAlex
+    zenodo_rag: pulse:Zenodo
+    snsf_rag: pulse:SNSF
+    swissubase_rag: pulse:SWISSUbase
+    renkulab_rag: pulse:RenkuLab
+    epfl_graph_rag: pulse:EPFLGraph
+    ethz_research_collection_rag: pulse:ETHZResearchCollection
+  # The sources every extraction consults; each gets a status in every run.
+  always_reported:
+  - pulse:GitHub
+  - pulse:ORCID
+  - pulse:ROR
+  - pulse:Infoscience

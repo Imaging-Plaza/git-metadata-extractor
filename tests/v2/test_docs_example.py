@@ -105,9 +105,12 @@ def test_example_nodes_match_the_generated_models() -> None:
         model = MODELS_BY_TARGET_CLASS[node["@type"]]
         model.model_validate(_model_body(node, model))
     # Every kind of thing GME produces appears; Project is documented as not
-    # produced yet.
+    # produced yet, and citation counts only with
+    # `V2_DESCRIBED_BY_ARTICLES_ENABLED`, which the example run had off.
     assert {node["@type"] for node in graph} == set(MODELS_BY_TARGET_CLASS) - {
         "schema:Project",
+        "pulse:CitationCount",
+        "pulse:YearlyCitationCount",
     }
 
 

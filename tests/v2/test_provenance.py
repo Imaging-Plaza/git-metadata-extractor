@@ -19,7 +19,8 @@ What is asserted here is the statement text, which is checkable offline. That
 the statements do what they claim against a real RDF-star store was verified
 separately against `ghcr.io/oxigraph/oxigraph:0.4.11` — insert, upsert with a
 bumped counter, the ontology's documented read-back query, and the prune — and
-recorded in §3k of `REFACTOR_HANDOFF.md`. Neither the pinned rdflib (6.3.2) nor
+recorded in §3k of `REFACTOR_HANDOFF.md`. `test_provenance_live.py` repeats that
+round trip on demand, against 0.4 and 0.5 alike. Neither the pinned rdflib (6.3.2) nor
 pyshacl (0.28.1) can process a quoted triple, so there is no offline substitute
 for that half.
 """
@@ -34,6 +35,7 @@ from rdflib import Graph
 
 from git_metadata_extractor.unify.cluster import Record
 from git_metadata_extractor.unify.merge import (
+    RULE_AUTHORITY,
     RULE_FIRST_STABLE,
     RULE_MOST_COMPLETE_SOURCE,
 )
@@ -44,9 +46,11 @@ from git_metadata_extractor.unify.provenance import (
     OBSERVATION_COUNT,
     OBSERVATION_KIND,
     PROV_GRAPH,
+    RDF_REIFIES,
     WAS_DERIVED_FROM,
     Annotation,
     ExistingAnnotation,
+    annotated_triple,
     annotations_for,
     build_statements,
     prune_statement,
@@ -130,7 +134,8 @@ def test_a_contested_value_is_recorded(conflicting_runs: list[Record]) -> None:
     assert len(names) == 1
     assert names[0].subject == ORCID_IRI
     assert names[0].value == "Jane Doe"
-    assert names[0].kind == RULE_MOST_COMPLETE_SOURCE
+    # The ORCID record is the more authoritative kind of IRI for a person.
+    assert names[0].kind == RULE_AUTHORITY
     # The *output*, not the run: the ontology is specific that
     # `prov:wasDerivedFrom` names one platform's slice, because that is the
     # granularity which answers "which source said this".
@@ -342,14 +347,15 @@ def test_the_pass_clears_only_what_it_restates(
 
     `graph:prov` is also where a later phase would put other provenance, and
     dropping the graph to rewrite the annotations would take that with it. So
-    the clears are bounded by `isTRIPLE(?t)` for the star annotations and by
-    predicate for the `sameAs` edges.
+    the clears are bounded to annotated triples (`annotated_triple`, either
+    store encoding) for the annotations and by predicate for the `sameAs`
+    edges.
     """
     statements = _statements(conflicting_runs)
     deletes = [s for s in statements if s.lstrip().startswith(("DELETE", "PREFIX")) and "DELETE" in s]
 
     assert len(deletes) == EXPECTED_DELETE_STATEMENTS
-    assert any("isTRIPLE(?t)" in s for s in deletes)
+    assert any(annotated_triple() in s for s in deletes)
     assert any("samePersonAs" in s for s in deletes)
     assert not any("DROP" in s for s in statements)
 
@@ -475,10 +481,27 @@ def test_the_prune_joins_against_the_canonical_graph() -> None:
     statement = prune_statement(CANONICAL_GRAPH)
 
     assert f"GRAPH <{PROV_GRAPH}>" in statement
-    assert f"GRAPH <{CANONICAL_GRAPH}>" in statement
+    assert f"GRAPH <{CANONICAL_GRAPH}> {{ ?s ?p ?o }}" in statement
     assert "FILTER NOT EXISTS" in statement
-    assert "TRIPLE(?s, ?p, ?o)" in statement
-    assert "isTRIPLE(?t)" in statement
+    assert annotated_triple() in statement
+    # A per-annotation scan of the canonical graph outlasted the client
+    # timeout on a live store; the triple is looked up, never compared.
+    assert "TRIPLE(?s, ?p, ?o)" not in statement
+
+
+def test_annotated_triple_reads_both_store_encodings() -> None:
+    """RDF-star (Oxigraph 0.4) and RDF 1.2 (Oxigraph 0.5) store one insert differently.
+
+    0.4 keeps the quoted triple as the annotation's subject; 0.5 makes the
+    subject a reifier that `rdf:reifies` the triple term. Matching only the
+    first silently found nothing on 0.5: no counter carried forward, no clear,
+    no prune.
+    """
+    fragment = annotated_triple()
+
+    assert f"?x <{RDF_REIFIES}> ?reified" in fragment
+    assert "IF(isTRIPLE(?x), ?x, ?reified)" in fragment
+    assert "FILTER(isTRIPLE(?t))" in fragment
 
 
 def test_chunking_bounds_the_statement_size() -> None:
@@ -552,6 +575,9 @@ def test_annotations_for_is_pure(conflicting_runs: list[Record]) -> None:
     assert [dict(entity.properties) for entity in merged] == before
 
 
+EXPECTED_RENAMES = 2
+
+
 def test_a_surviving_conflict_annotates_the_remapped_value() -> None:
     """The annotation has to quote the triple `graph:canonical` actually holds.
 
@@ -616,7 +642,8 @@ def test_a_surviving_conflict_annotates_the_remapped_value() -> None:
         ],
     )
 
-    assert report.remapped_references == 1
+    # The organization, and the membership whose id is built from it.
+    assert report.remapped_references == EXPECTED_RENAMES
     annotation = next(
         item for item in annotations_for(merged) if item.prop == "org:organization"
     )

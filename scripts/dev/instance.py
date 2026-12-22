@@ -49,7 +49,7 @@ STATE_FILE = STATE_DIR / "state.json"
 LOG_FILE = STATE_DIR / "server.log"
 DEFAULT_OUT_DIR = REPO_ROOT / "data" / "dev-instance"
 
-GIMIE_IMAGE = os.getenv("GIMIE_API_IMAGE", "gme-gimie-api:0.7.2")
+GIMIE_IMAGE = os.getenv("GIMIE_API_IMAGE", "gme-gimie-api:0.7.2-gme.1")
 GIMIE_CONTAINER = "gme-dev-gimie-api"
 GIMIE_INTERNAL_PORT = 15400
 

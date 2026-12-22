@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -369,9 +370,15 @@ class RepositoryAgentV2:
             if isinstance(gathered_citations, list):
                 source_citations = gathered_citations
         else:
-            repository = providers.github.get_repository(full_name)
-            contributors = providers.github.get_contributors(full_name)
-            languages = providers.github.get_languages(full_name)
+            repository = await asyncio.to_thread(
+                providers.github.get_repository,
+                full_name,
+            )
+            contributors = await asyncio.to_thread(
+                providers.github.get_contributors,
+                full_name,
+            )
+            languages = await asyncio.to_thread(providers.github.get_languages, full_name)
             aux_files = {}
 
         if source_citations is None:

@@ -163,3 +163,62 @@ def test_a_row_missing_a_binding_is_skipped(missing: str) -> None:
     assert [(record.iri, record.properties) for record in records] == [
         (JANE, {"schema:name": ["Jane"]}),
     ]
+
+
+# --------------------------------------------------------------------------
+# read_outputs: each output's time, status and seeds
+# --------------------------------------------------------------------------
+
+
+def _outputs(rows: list[dict[str, Any]]) -> Any:
+    from git_metadata_extractor.unify.runner import read_outputs  # noqa: PLC0415
+
+    body = json.dumps({"head": {"vars": []}, "results": {"bindings": rows}})
+    store = OxigraphStore(
+        "http://oxigraph:7878",
+        transport=httpx.MockTransport(lambda _request: httpx.Response(200, text=body)),
+    )
+    return asyncio.run(read_outputs(store))
+
+
+XSD_DATETIME = "http://www.w3.org/2001/XMLSchema#dateTime"
+
+
+def test_an_output_is_timed_by_its_snapshot_before_itself() -> None:
+    """The harvest time: a Rete build is older than the run that read it."""
+    rows = [
+        {
+            "out": _uri(RUN_A),
+            "run": _uri("urn:pulse:run:run-a"),
+            "platform": _uri(f"{PULSE}Infoscience"),
+            "status": _uri(f"{PULSE}AnsweredRetrieval"),
+            "generated": _literal("2026-12-07T09:58:41Z", XSD_DATETIME),
+            "snapshot": _literal("2026-11-14T09:00:00+00:00", XSD_DATETIME),
+            "started": _literal("2026-12-07T09:55:00Z", XSD_DATETIME),
+            "seed": _literal(seed),
+        }
+        for seed in ("https://github.com/a/one", "https://github.com/a/two")
+    ]
+    [info] = _outputs(rows).values()
+
+    assert info.observed_at.isoformat() == "2026-11-14T09:00:00+00:00"
+    assert info.seeds == frozenset(
+        {"https://github.com/a/one", "https://github.com/a/two"},
+    )
+    assert info.answered
+    assert info.platform == f"{PULSE}Infoscience"
+
+
+def test_an_output_without_its_own_time_falls_back_to_the_run_start() -> None:
+    [info] = _outputs(
+        [
+            {
+                "out": _uri(RUN_B),
+                "run": _uri("urn:pulse:run:run-b"),
+                "started": _literal("2026-12-02T14:38:15", XSD_DATETIME),
+            },
+        ],
+    ).values()
+    assert info.observed_at.isoformat() == "2026-12-02T14:38:15+00:00"
+    assert info.status is None
+    assert not info.answered

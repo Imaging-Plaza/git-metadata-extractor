@@ -262,3 +262,52 @@ def test_org_with_existing_ror_is_skipped() -> None:
     # entity in the graph is the github org we started with.
     assert selector.calls == 0
     assert len(updated.related_entities) == 1
+
+
+_MICROSOFT = "https://ror.org/00d0nc645"
+_MICROSOFT_NORWAY = "https://ror.org/03jtz4s80"
+
+
+class _RORWithRecords(_FakeRORProvider):
+    """Also serves whole records, as the parent of a branch is fetched by id."""
+
+    def __init__(self, hits: list[dict[str, Any]], records: dict[str, dict[str, Any]]) -> None:
+        super().__init__(hits)
+        self._records = records
+
+    def get_organization(self, ror_id: str) -> dict[str, Any]:
+        return dict(self._records[ror_id])
+
+
+def test_a_github_organisation_named_after_an_organisation_is_not_its_national_branch() -> None:
+    # Runs j and k merged GitHub's `microsoft` into "Microsoft (Norway)", the
+    # first national branch the search listed: it carries the same name.
+    norway = {
+        "id": _MICROSOFT_NORWAY,
+        "name": "Microsoft (Norway)",
+        "aliases": [],
+        "acronyms": [],
+        "types": ["company"],
+        "country": {"country_code": "NO", "country_name": "Norway"},
+        "relationships": {"parent": {"id": _MICROSOFT, "name": "Microsoft (United States)"}},
+    }
+    united_states = {
+        "id": _MICROSOFT,
+        "name": "Microsoft (United States)",
+        "aliases": [],
+        "acronyms": [],
+        "types": ["company"],
+        "country": {"country_code": "US", "country_name": "United States"},
+    }
+    gh = {**_gh_org("microsoft"), "schema:name": "Microsoft"}
+
+    updated, warnings = _run(
+        AssembledOutput(root_entity=None, related_entities=[gh], excluded_entities=[]),
+        providers=SimpleNamespace(ror=_RORWithRecords([norway], {_MICROSOFT: united_states})),
+        parent_selector=None,
+    )
+
+    ids = {entity.get("id") for entity in updated.related_entities if isinstance(entity, dict)}
+    assert _MICROSOFT in ids
+    assert _MICROSOFT_NORWAY not in ids
+    assert any("national branch" in warning for warning in warnings)

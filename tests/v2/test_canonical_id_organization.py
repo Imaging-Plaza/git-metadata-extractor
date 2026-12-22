@@ -198,3 +198,34 @@ def test_resolve_organization_id_output_is_strict_enum_compatible(
     result = validator.validate("organization", organization)
 
     assert result.is_valid is True
+
+
+def test_a_handle_in_the_identifier_slot_is_not_a_ror_id() -> None:
+    """A rescued stub once carried its name as schema:identifier; merged into
+    lab-cosmo it made the IRI https://ror.org/@lab-cosmo and the org was dropped."""
+    organization = {
+        "identifiers": {
+            "pulse:ror": None,
+            "pulse:infoscienceOrganizationIdentifier": "e0958e27-867a-42ef-be82-c21f7a15df4f",
+            "pulse:githubOrganizationHandle": "https://github.com/lab-cosmo",
+        },
+        "schema:identifier": "@lab-cosmo",
+    }
+
+    canonical_id, id_source = resolve_organization_id(organization)
+
+    assert canonical_id == (
+        "https://infoscience.epfl.ch/entities/orgunit/e0958e27-867a-42ef-be82-c21f7a15df4f"
+    )
+    assert id_source == "pulse:infoscienceOrganizationIdentifier"
+
+
+def test_only_a_ror_id_moves_into_schema_identifier_on_merge() -> None:
+    from git_metadata_extractor.pipeline.stages.reconciliation import _merge_organization_payload
+
+    canonical = {"identifiers": {"pulse:githubOrganizationHandle": "https://github.com/lab-cosmo"}}
+    _merge_organization_payload(canonical, {"identifiers": {}, "schema:identifier": "@lab-cosmo"})
+    assert canonical.get("schema:identifier") is None
+
+    _merge_organization_payload(canonical, {"identifiers": {"pulse:ror": "https://ror.org/02s376052"}})
+    assert canonical["schema:identifier"] == "https://ror.org/02s376052"

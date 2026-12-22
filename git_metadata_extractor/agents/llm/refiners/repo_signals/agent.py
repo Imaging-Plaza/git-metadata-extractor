@@ -16,14 +16,17 @@ on failure (best-effort, never raises).
 
 from __future__ import annotations
 
-import asyncio
 import logging
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from git_metadata_extractor.agents.llm._loader import load_prompt
-from git_metadata_extractor.agents.llm.refiners.input_budget import run_refiner_prompt
-from git_metadata_extractor.agents.llm.runtime import LLMRuntimeError, V2LLMRuntime
+from git_metadata_extractor.agents.llm.refiners.call import run_refiner_call
+from git_metadata_extractor.agents.llm.runtime import (
+    LLMRuntimeError,
+    LLMTimeoutError,
+    V2LLMRuntime,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,22 +94,16 @@ async def run_repo_signals(
 
     logger.info("%s — calling repo_signals LLM", identifier)
     try:
-        llm_result = await asyncio.wait_for(
-            run_refiner_prompt(
-                runtime,
-                system_prompt=_SYSTEM_PROMPT,
-                user_prompt=user_prompt,
-                output_type=RepoSignalsPatch,
-                tools=[],
-            ),
+        llm_result = await run_refiner_call(
+            runtime,
             timeout=llm_call_timeout_seconds,
+            what=f"{identifier} — repo_signals LLM call",
+            system_prompt=_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            output_type=RepoSignalsPatch,
+            tools=[],
         )
-    except TimeoutError:
-        logger.warning(
-            "%s — repo_signals LLM call timed out after %.1fs",
-            identifier,
-            llm_call_timeout_seconds,
-        )
+    except LLMTimeoutError:
         return None
     except LLMRuntimeError:
         logger.warning("%s — repo_signals LLM runtime error", identifier, exc_info=True)

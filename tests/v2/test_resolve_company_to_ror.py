@@ -127,7 +127,7 @@ def test_accept_rejects_when_gap_small_and_name_does_not_match():
     ]
     winner, reason = _accept(hits, "google")  # query doesn't match either
     assert winner is None
-    assert "no exact-name match" in reason
+    assert "not named in the text" in reason
 
 
 # ---------------------------------------------------------------------------
@@ -333,3 +333,175 @@ def test_api_env_flag_treats_other_values_as_on(value, monkeypatch):
 
     monkeypatch.setenv("V2_RESOLVE_COMPANY_TO_ROR", value)
     assert v2_api._resolve_company_to_ror_enabled() is True
+
+
+# ---------------------------------------------------------------------------
+# Name evidence, shared acronyms and handles
+# ---------------------------------------------------------------------------
+
+
+def _hit(  # noqa: PLR0913 - one keyword per ROR field
+    name: str,
+    score: float,
+    ror: str,
+    *,
+    aliases: str = "",
+    acronyms: str = "",
+    location: str = "",
+) -> dict[str, Any]:
+    """A hit shaped like the sources service returns it: aliases, acronyms and
+    location only exist as labelled lines of the snippet."""
+    lines = [name]
+    if aliases:
+        lines.append(f"Aliases: {aliases}")
+    if acronyms:
+        lines.append(f"Acronyms: {acronyms}")
+    if location:
+        lines.append(f"Location: {location}")
+    return {
+        "name": name,
+        "score": score,
+        "types": ["education"],
+        "ror_id": f"https://ror.org/{ror}",
+        "snippet": "\n".join(lines),
+    }
+
+
+SAN_DIEGO = _hit(
+    "San Diego Supercomputer Center", 0.66, "04mg3nk07",
+    acronyms="SDSC", location="San Diego, California, United States",
+)
+SWISS = _hit(
+    "Swiss Data Science Center", 0.64, "02hdt9m26",
+    acronyms="SDSC", location="Lausanne, Vaud, Switzerland",
+)
+
+
+def _resolve(company: str, hits: list[dict[str, Any]], location: str | None = None) -> list[str]:
+    person: dict[str, Any] = {"id": "p1", "_company": company}
+    if location:
+        person["_location"] = location
+    reconciled = ReconciledEntities(entities={"persons": [person]})
+    _run(reconciled, _StubProvider(hits={_clean_query(company): hits}))
+    return _membership_org_ids(reconciled, person_id="p1")
+
+
+def test_moderate_score_is_accepted_when_the_name_is_in_the_text():
+    oxford = _hit("University of Oxford", 0.61, "052gg0110")
+    assert _resolve("University of Oxford, Dept. of Statistics", [oxford]) == [
+        "https://ror.org/052gg0110",
+    ]
+    qualcomm = _hit("Qualcomm (United States)", 0.63, "002zrf773", aliases="Qualcomm Inc.")
+    assert _resolve("Qualcomm AI Research", [qualcomm]) == ["https://ror.org/002zrf773"]
+
+
+def test_a_hit_the_text_does_not_name_is_rejected_at_any_score():
+    other = _hit("Institute of Computer Vision", 0.61, "0000000x1")
+    assert _resolve("Freelance vision engineer", [other]) == []
+    other["score"] = 0.95
+    assert _resolve("Freelance vision engineer", [other]) == []
+
+
+def test_a_text_naming_a_university_is_not_a_company_of_that_name():
+    # ROR's "Heidelberg (Poland)" is a company; "Universität Heidelberg" names
+    # a university.
+    company = {**_hit("Heidelberg (Poland)", 0.80, "05xcp0f40"), "types": ["company"]}
+    assert _resolve("Universität Heidelberg", [company]) == []
+    assert _resolve("Heidelberg", [company]) == ["https://ror.org/05xcp0f40"]
+
+
+def test_handle_needs_the_higher_score_even_when_the_name_matches():
+    epfl = _hit("EPFL", 0.62, "02s376052")
+    assert _resolve("@EPFL-Open-Science", [epfl]) == []
+    assert _resolve("EPFL Open Science", [epfl]) == ["https://ror.org/02s376052"]
+
+
+@pytest.mark.parametrize(
+    ("location", "expected"),
+    [
+        ("Zürich, Switzerland", ["https://ror.org/02hdt9m26"]),
+        ("San Diego, CA", ["https://ror.org/04mg3nk07"]),
+        ("Berlin, Germany", []),
+        (None, []),
+    ],
+)
+def test_shared_acronym_is_settled_only_by_the_persons_location(location, expected):
+    assert _resolve("SDSC", [SAN_DIEGO, SWISS], location) == expected
+
+
+def test_shared_acronym_does_not_matter_when_the_full_name_is_given():
+    text = "San Diego Supercomputer Center (SDSC)"
+    assert _resolve(text, [SAN_DIEGO, {**SWISS, "score": 0.5}]) == [
+        "https://ror.org/04mg3nk07",
+    ]
+
+
+def test_same_acronym_resolves_per_person_with_one_search():
+    reconciled = ReconciledEntities(
+        entities={
+            "persons": [
+                {"id": "p1", "_company": "SDSC", "_location": "Lausanne"},
+                {"id": "p2", "_company": "SDSC", "_location": "San Diego"},
+                {"id": "p3", "_company": "SDSC"},
+            ],
+        },
+    )
+    provider = _StubProvider(hits={"SDSC": [SAN_DIEGO, SWISS]})
+    result = _run(reconciled, provider)
+    assert provider.queries == ["SDSC"]
+    assert _membership_org_ids(reconciled, person_id="p1") == ["https://ror.org/02hdt9m26"]
+    assert _membership_org_ids(reconciled, person_id="p2") == ["https://ror.org/04mg3nk07"]
+    assert _membership_org_ids(reconciled, person_id="p3") == []
+    assert (result.queries_attempted, result.queries_accepted) == (1, 1)
+
+
+CNRS_FRANCE = _hit(
+    "Centre National de la Recherche Scientifique", 0.73, "02feahw73",
+    acronyms="CNRS", location="Paris, Île-de-France, France",
+)
+CNRS_LEBANON = _hit(
+    "National Council for Scientific Research", 0.66, "01h3p4f56",
+    acronyms="CNRS", location="Beirut, Beyrouth, Lebanon",
+)
+
+
+def test_shared_acronym_goes_to_the_clearly_best_known_holder_without_other_evidence():
+    assert _resolve("CNRS", [CNRS_FRANCE, CNRS_LEBANON]) == ["https://ror.org/02feahw73"]
+    assert _resolve("CNRS", [CNRS_FRANCE, CNRS_LEBANON], "Copenhagen") == [
+        "https://ror.org/02feahw73",
+    ]
+    assert _resolve("CNRS", [CNRS_FRANCE, CNRS_LEBANON], "Beirut") == [
+        "https://ror.org/01h3p4f56",
+    ]
+
+
+def test_shared_acronym_goes_to_the_holder_already_in_the_graph():
+    better_known = {**SAN_DIEGO, "score": 0.75}
+    person: dict[str, Any] = {"id": "p1", "_company": "SDSC"}
+    reconciled = ReconciledEntities(
+        entities={
+            "persons": [person],
+            "organizations": [{"id": "https://ror.org/02hdt9m26", "type": "org:Organization"}],
+        },
+    )
+    _run(reconciled, _StubProvider(hits={"SDSC": [better_known, SWISS]}))
+    assert _membership_org_ids(reconciled, person_id="p1") == ["https://ror.org/02hdt9m26"]
+
+
+def test_a_country_is_not_the_organisation_named_after_it():
+    # A bio "From Tokyo, Japan." made the Research Institute of Japan an
+    # employer: its one distinctive word is the country it is in.
+    institute = _hit("Research Institute of Japan", 0.70, "052q6w778", location="Tokyo, Japan")
+    assert _resolve("Japan", [institute]) == []
+    winner, reason = _accept([institute], "Japan")
+    assert winner is None
+    assert "country" in reason
+    assert _resolve("Research Institute of Japan", [institute]) == ["https://ror.org/052q6w778"]
+
+
+def test_an_acronym_inside_a_one_word_brand_does_not_name_the_record():
+    # WojciechMazur's company "VirtusLab" took the Inria facility VIRTUS.
+    hits = [_hit("VIRTUS: Nous, virtuels", 0.80, "03p28de55", acronyms="VIRTUS", location="Rennes, Brittany, France")]
+    winner, reason = _accept(hits, "VirtusLab")
+    assert winner is None
+    assert "not named" in reason

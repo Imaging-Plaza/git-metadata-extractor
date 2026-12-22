@@ -4,6 +4,7 @@ import re
 import uuid
 from typing import Any
 
+from git_metadata_extractor.canonicalization.github import github_account_iri
 from git_metadata_extractor.canonicalization.infoscience import (
     infoscience_article_iri,
     infoscience_org_iri,
@@ -23,6 +24,7 @@ INFOSCIENCE_PUBLICATION_BASE_URI = "https://infoscience.epfl.ch/entities/publica
 GITHUB_BASE_URI = "https://github.com/"
 ORCID_BASE_URI = "https://orcid.org/"
 ROR_BASE_URI = "https://ror.org/"
+_ROR_ID = re.compile(r"[0-9a-z]{9}")
 DOI_BASE_URI = "https://doi.org/"
 
 PERSON_UUID_NAMESPACE = uuid.UUID("bfc0a4f9-2ef5-59eb-9bf8-76ef425de91e")
@@ -128,7 +130,7 @@ def _existing_resolution(
     elif normalized_source == "pulse:githubUsername":
         normalized_github_username = _normalize_github_handle(entity_id)
         if normalized_github_username is not None:
-            normalized_id = f"{GITHUB_BASE_URI}{normalized_github_username}"
+            normalized_id = _github_iri(normalized_github_username)
     elif normalized_source == "pulse:ror":
         normalized_ror = _normalize_ror(entity_id)
         if normalized_ror is not None:
@@ -144,7 +146,7 @@ def _existing_resolution(
     elif normalized_source == "pulse:githubOrganizationHandle":
         normalized_github_handle = _normalize_github_handle(entity_id)
         if normalized_github_handle is not None:
-            normalized_id = f"{GITHUB_BASE_URI}{normalized_github_handle}"
+            normalized_id = _github_iri(normalized_github_handle)
     elif normalized_source == "pulse:githubRepositoryHandle":
         normalized_repository_handle = _normalize_repository_handle(entity_id)
         if normalized_repository_handle is not None:
@@ -176,13 +178,24 @@ def _normalize_orcid(orcid: str | None) -> str | None:
 
 
 def _normalize_ror(ror: str | None) -> str | None:
+    """The 9-character ROR id in `ror`, or None: a name or an `@handle` in an
+    identifier slot is not a ROR id and must not become `https://ror.org/<it>`."""
     if ror is None:
         return None
-    candidate = ror
-    lower_candidate = candidate.lower()
-    if lower_candidate.startswith(ROR_BASE_URI):
+    candidate = ror.strip()
+    if candidate.lower().startswith(ROR_BASE_URI):
         candidate = candidate.rsplit("/", maxsplit=1)[-1]
-    return _clean_text(candidate.lower())
+    candidate = candidate.lower()
+    return candidate if _ROR_ID.fullmatch(candidate) else None
+
+
+def _github_iri(handle: str | None) -> str | None:
+    """Identity IRI of a GitHub account from a normalized handle: lowercase,
+    as `github_account_iri`. A handle outside GitHub's grammar keeps the
+    plain URL form it always had, lowercased the same way."""
+    if handle is None:
+        return None
+    return github_account_iri(handle) or f"{GITHUB_BASE_URI}{handle.lower()}"
 
 
 def _normalize_github_handle(handle: str | None) -> str | None:
@@ -342,8 +355,9 @@ def resolve_person_id(person: dict[str, Any]) -> tuple[str, str]:
             ("pulse:githubUsername", "githubUsername"),
         ),
     )
-    if github_username is not None:
-        return f"{GITHUB_BASE_URI}{github_username}", "pulse:githubUsername"
+    github_iri = _github_iri(github_username)
+    if github_iri is not None:
+        return github_iri, "pulse:githubUsername"
 
     fallback_uuid = _deterministic_uuid(
         PERSON_UUID_NAMESPACE,
@@ -398,11 +412,9 @@ def _resolve_organization_hierarchy_candidate(
             ("pulse:githubOrganizationHandle", "githubOrganizationHandle"),
         ),
     )
-    if github_org_handle is not None:
-        return (
-            f"{GITHUB_BASE_URI}{github_org_handle}",
-            "pulse:githubOrganizationHandle",
-        )
+    github_iri = _github_iri(github_org_handle)
+    if github_iri is not None:
+        return github_iri, "pulse:githubOrganizationHandle"
 
     fallback_uuid = _deterministic_uuid(
         ORGANIZATION_UUID_NAMESPACE,
