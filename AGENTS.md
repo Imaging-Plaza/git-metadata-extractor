@@ -593,19 +593,19 @@ anchor an output. The EPFL Graph was excluded on the same reading until
 unit and publication records keyed by sciper, and that is entity data this
 service can attribute, so for those it is a source of record like any other.
 
-**Each output says how its source answered** — `pulse:retrievalStatus`, from
-ontology patch 11: `pulse:AnsweredRetrieval`, `PartiallyAnsweredRetrieval`,
-`RefusedRetrieval` or `SkippedRetrieval`. `pipeline/stages/retrieval_status.py`
-derives it from the request's evidence trace, and the `retrieval_status` block
-of `policies/ontology.yaml` maps each provider service to its platform. A
-`ProviderNotFoundError` is an answer ("no such record"), a rate limit, a
-permission error or any other failure is a refusal, and an LLM tool's
-unsettled `attempted` record counts as neither. Every platform the run asked,
-and GitHub, ORCID, ROR and Infoscience always, gets an output in the meta
-graph even when it holds no entity. That is what tells "Infoscience refused"
-apart from "Infoscience has no record". An output with no status (built outside
-a request, or stored before the patch) claims nothing and never licenses a
-withdrawal.
+**Each output says how its source answered**, with `pulse:retrievalStatus`:
+`pulse:AnsweredRetrieval`, `PartiallyAnsweredRetrieval`, `RefusedRetrieval` or
+`SkippedRetrieval`. `pipeline/stages/retrieval_status.py` derives it from the
+request's evidence trace; the `retrieval_status` block of
+`policies/ontology.yaml` maps each provider service to its platform.
+
+- "Not found" (`ProviderNotFoundError`) is an answer. A rate limit, a
+  permission error or any other failure is a refusal. An LLM tool's unfinished
+  `attempted` record is neither.
+- Every platform the run asked gets an output in the meta graph, even with no
+  entity; GitHub, ORCID, ROR and Infoscience always do. This is what tells
+  "Infoscience refused" apart from "Infoscience has no record".
+- An output without a status claims nothing and never allows a withdrawal.
 
 Measured over `data/corpus/baseline` (119 runs): **119/119 conformant** against
 `ontology-shapes-raw.ttl` with **zero stranded entities**, 346 flat nodes →
@@ -708,31 +708,34 @@ function of the substrate, so the writer `DROP`s and rewrites it. Losing it
 costs one re-run; losing the substrate — which is append-only and never
 rewritten — loses data.
 
-**A newer answer replaces an older one** (`unify/history.py`, since
-2026-12-07). `runner.read_outputs` reads each output's platform, status, seeds
-and harvest time: the `prov:generatedAtTime` of the snapshot it used, else its
-own, else the run's `prov:startedAtTime`. Within a cluster a record is
-*superseded* when a later output from the **same platform**, over the **same
-seed set**, with status **answered**, also describes the entity. Values that
-only superseded records asserted leave canonical and get a tombstone in
-`graph:prov` (below). `MAX`/`MIN` and `PER_RUN` properties are never
-withdrawn: 43 after 40 is a newer total, not a withdrawn 40. The same-seed rule
-keeps a run over repository A from withdrawing the contributions to B that
-`UNION` accumulated. Identity still comes from every record in the cluster.
+**A newer answer replaces an older one** (`unify/history.py`). A record is
+*superseded* when a later output describes the same entity from the **same
+platform**, over the **same seeds**, with status **answered**. Values that only
+superseded records asserted leave canonical and get a tombstone in
+`graph:prov` (below).
 
-**Contributions are never withdrawn** (decision D2, 2026-12-21). The
-`kept_when_absent` list in `policies/merge.yaml` (`pulse:hasContribution`)
-names `UNION` properties a newer answer cannot withdraw: GitHub's contributor
-list is read to at most 300 linked accounts, GIMIE's has no completeness
-metadata, so someone missing from a later list has usually dropped past the
-cut-off. `unify.merge` carries those values forward from superseded records
-under their own graph, and writes no tombstone. The same decision keeps a
-contribution another seed's run reported, and has extraction list a fork's
-contributors less its parent's (`context_gather._without_upstream_contributors`;
-coverage records `fork_of` and `upstream_excluded`). The `pulse:Contribution`
-entities stay only because absent entities are never withdrawn (below):
-withdrawing them (D1 b) must exempt contributions too, which
-`test_a_contribution_entity_a_newer_list_leaves_out_is_kept` checks.
+- An output's time is the `prov:generatedAtTime` of the snapshot it used, else
+  its own, else the run's `prov:startedAtTime` (`runner.read_outputs`).
+- `MAX`/`MIN` and `PER_RUN` properties are never withdrawn: 43 after 40 is a
+  newer total, not a withdrawn 40.
+- The same-seed rule stops a run over repository A from withdrawing
+  contributions to B.
+- Identity still comes from every record in the cluster.
+
+**Contributions are never withdrawn.** Contributor lists are incomplete:
+GitHub's is read to at most 300 linked accounts, and GIMIE's has no
+completeness data. Someone missing from a later list has usually just dropped
+past the cut-off.
+
+- `kept_when_absent` in `policies/merge.yaml` lists these properties
+  (`pulse:hasContribution`). `unify.merge` carries them forward from
+  superseded records and writes no tombstone.
+- A contribution reported by another seed's run is kept too.
+- A fork lists only its own contributors, not its parent's
+  (`context_gather._without_upstream_contributors`; coverage records
+  `fork_of` and `upstream_excluded`).
+- If absent entities are ever withdrawn, contributions must stay exempt;
+  `test_a_contribution_entity_a_newer_list_leaves_out_is_kept` checks this.
 
 Known limit: an entity a source stops describing altogether is never withdrawn,
 because the substrate cannot yet tell "asked and found nothing" from "never
@@ -790,7 +793,7 @@ Rules worth knowing:
 - **Withdrawals are tombstones:** `<< s p o >> prov:wasDerivedFrom <the last
   output that asserted it> ; prov:invalidatedAtTime <the replacing output's
   harvest time> ; prov:wasInvalidatedBy <its run>`. Both are PROV-O terms,
-  documented in the provenance definitions by patch 11. Tombstones are a pure
+  documented in the provenance definitions. Tombstones are a pure
   function of the substrate like canonical: every pass rewrites them, so a value
   asserted again by a newer answer loses its tombstone. The prune leaves them
   alone, because a triple missing from canonical is what they record.

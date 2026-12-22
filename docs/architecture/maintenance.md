@@ -7,11 +7,12 @@ is [`mapping/config/README.txt`](https://github.com/Imaging-Plaza/git-metadata-e
 
 ## The contracts are separate
 
-The HTTP API is `/v2`. Default canonical output uses the **pinned v3.0.0
-ontology release**, which its generated context identifies as `v3.0.0`. The
-source is the immutable gitlink at `vendor/open-pulse-ontology`, with approved
-changes not yet released upstream in `ontology/patches/` (none at `v3.0.0`).
-Older agent JSON Schemas remain a separate contract.
+The HTTP API is `/v2`. Default canonical output uses the **pinned ontology**:
+a `develop` commit after the `v3.0.0` release, which the generated context
+identifies as `v3.1.0-develop`. The source is the immutable gitlink at
+`vendor/open-pulse-ontology`. Approved changes not yet upstream go in
+`ontology/patches/` (none today). Older agent JSON Schemas remain a separate
+contract.
 
 Generation and post-processing also have distinct owners:
 

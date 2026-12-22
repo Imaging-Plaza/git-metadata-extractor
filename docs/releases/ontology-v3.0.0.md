@@ -2,7 +2,7 @@
 
 !!! warning "Historical design reference"
     This preserved proposal and its linked generated assets predate the
-    open-pulse-ontology v3.0.0 release the extractor now pins. Draft terms listed
+    open-pulse-ontology v3.0.0 release. Draft terms listed
     here are not a statement of today's output contract. The extractor generates
     its default canonical output from `vendor/open-pulse-ontology` plus any
     approved repository patches.
